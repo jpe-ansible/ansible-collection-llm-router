@@ -2,7 +2,7 @@
 
 Deploys **Open WebUI** (the guest `hermes-chat`) as the chat front-end for the local
 LLM, talking to **Ollama** (the guest) and fronted by **Traefik** at
-`https://llm.<PROXMOX_SUBDOMAIN>` (e.g. `https://pve.example.com`).
+`https://llm.<PROXMOX_SUBDOMAIN>`.
 
 ## Installation
 
