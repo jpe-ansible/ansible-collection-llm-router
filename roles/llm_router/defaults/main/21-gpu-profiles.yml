@@ -1,0 +1,114 @@
+---
+# GPU profile views over the model registry: the GPU tier, the medium
+# deployment's capability group and members, the profile-keyed model and alias lookups,
+# and the small, medium and max capability targets. Every value is a projection of the
+# registry in 20-registry.yml; no model id is typed here.
+# Pro6000: separate physical GPU serving tier. It is inventory-gated like the
+# CPU pool so this proxy never advertises a backend without a tofu-tagged host.
+llm_router_gpu_models: >-
+  {{ llm_router_registry_enabled | selectattr('tier', 'equalto', 'gpu')
+     | rejectattr('profile', 'equalto', 'speech') | list }}
+# Audio entries are separate from the shared GPU model list because the Ada
+# guest is excluded from normal GPU-member load balancing. They render only
+# when an audio-opted-in host declares the speech profile co-resident.
+llm_router_gpu_audio_models: >-
+  {%- set ns = namespace(models=[]) -%}
+  {%- for profile in llm_router_registry_enabled | selectattr('tier', 'equalto', 'gpu')
+        | selectattr('profile', 'equalto', 'speech') | selectattr('mode', 'defined') -%}
+  {%- set ns.models = ns.models + [profile] -%}
+  {%- for route in profile.co_resident_routes | default([]) -%}
+  {%- set ns.models = ns.models + [profile | combine(route)] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.models }}
+_llm_router_gpu_audio_deployment_targets_source: >-
+  {%- set ns = namespace(out=[]) -%}
+  {%- for member in llm_router_gpu_audio_members -%}
+  {%- for m in llm_router_gpu_audio_models if m.profile in member.co_resident -%}
+  {%- set ns.out = ns.out + [{
+        'profile': m.profile,
+        'client_model_id': m.client_model_id,
+        'mode': m.mode,
+        'host': member.host,
+        'port': member.speech_port,
+        'accelerator': member.accelerator,
+        'api_base': 'http://' ~ member.endpoint_host ~ ':' ~ (member.speech_port | string) ~ '/v1'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.out }}
+llm_router_gpu_audio_deployment_targets: "{{ _llm_router_gpu_audio_deployment_targets_source }}"
+# One deployment per (llm_gpu_group member, shared or direct GPU entry it serves). Port: the
+# entry's api_port_key when it declares one; otherwise the member's serving port,
+# plus one for a co-resident profile on that member.
+_llm_router_gpu_deployment_targets_source: >-
+  {%- set ns = namespace(out=[]) -%}
+  {%- for member in llm_router_gpu_members -%}
+  {%- for m in (llm_router_gpu_models + llm_router_direct_gpu_models) | unique(attribute='profile')
+        if m.profile == member.active or m.profile in member.co_resident -%}
+  {%- set port = (tofu_data.constants.service_ports[m.api_port_key]
+        if m.api_port_key is defined
+        else member.port + (1 if m.profile in member.co_resident else 0)) -%}
+  {%- set ns.out = ns.out + [{
+        'profile': m.profile,
+        'client_model_id': m.client_model_id,
+        'api_base': 'http://' ~ member.endpoint_host ~ ':' ~ (port | string) ~ '/v1'}] -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.out }}
+llm_router_gpu_deployment_targets: "{{ _llm_router_m_gpu_deployment_targets }}"
+llm_router_gpu_profile_base_urls: >-
+  {{ llm_router_gpu_deployment_targets | items2dict(key_name='profile', value_name='api_base') }}
+# Each member's label is its guest variable llm_gpu_accelerator, read from that
+# guest's inventory (group_vars/all default, llm_gpu_legacy_group override).
+llm_router_gpu_profile_accelerators: >-
+  {%- set ns = namespace(out={}) -%}
+  {%- for member in llm_router_gpu_members -%}
+  {%- for profile in [member.active] + member.co_resident -%}
+  {%- set _ = ns.out.update({profile: hostvars[member.host].llm_gpu_accelerator}) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.out }}
+llm_router_vllm_medium_registry_entry: >-
+  {{ llm_router_model_registry | selectattr('tier', 'equalto', 'gpu')
+     | selectattr('route_group', 'defined')
+     | selectattr('route_group', 'equalto', 'medium') | first }}
+llm_router_vllm_medium_model: "{{ llm_router_vllm_medium_registry_entry.client_model_id }}"
+llm_router_vllm_medium_route_alias: >-
+  {{ llm_router_vllm_medium_registry_entry.route_group }}
+llm_router_vllm_medium_route_enabled: >-
+  {{ llm_router_vllm_medium_enabled | bool
+     and llm_router_vllm_medium_model in (llm_router_gpu_models
+         | map(attribute='client_model_id') | list) }}
+llm_router_vllm_medium_route_models: >-
+  {{ llm_router_gpu_models | selectattr('client_model_id', 'equalto', llm_router_vllm_medium_model) | list
+     if llm_router_vllm_medium_route_enabled | bool else [] }}
+llm_router_gpu_profile_aliases: >-
+  {%- set ns = namespace(out=[]) -%}
+  {%- for m in llm_router_model_registry | selectattr('tier', 'equalto', 'gpu') -%}
+  {%- set ns.out = ns.out + (m.stable_aliases | default([])) -%}
+  {%- endfor -%}
+  {{ ns.out }}
+llm_router_gpu_model_aliases_by_profile: >-
+  {%- set ns = namespace(out={}) -%}
+  {%- for m in llm_router_gpu_models -%}
+  {%- set _ = ns.out.update({m.profile: m.route_group | default(m.client_model_id)}) -%}
+  {%- endfor -%}
+  {{ ns.out }}
+# GPU-first small tier: while the small profile is not the active one, the
+# small tier (the judge role, and the complexity router's simple and medium
+# tiers) resolves to the medium deployment on the GPU host, not the routine
+# model. The judge role keeps the routine model as its fallback. With no GPU
+# profile active this resolves to the routine model exactly as before.
+llm_router_gpu_small_model: >-
+  {{ (llm_router_gpu_models | selectattr('route_group', 'equalto', 'small')
+      | sort(attribute='order') | map(attribute='route_group') | first)
+     | default(llm_router_routine_model) }}
+llm_router_gpu_medium_model: "{{ llm_router_primary_model }}"
+llm_router_gpu_medium_b_model: "{{ llm_router_gpu_model_aliases_by_profile.get('medium-b', llm_router_small_model) }}"
+# The complexity router targets tagged physical deployments. Stable aliases are
+# for callers that select a profile directly; LiteLLM's auto-router needs each
+# tier target to resolve to a tagged model-list entry.
+llm_router_hermes_gpu_fast_target: >-
+  {{ llm_router_gpu_small_model }}
+llm_router_hermes_gpu_medium_target: >-
+  {{ llm_router_gpu_medium_model }}

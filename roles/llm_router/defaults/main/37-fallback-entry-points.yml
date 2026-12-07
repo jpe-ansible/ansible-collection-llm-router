@@ -1,0 +1,163 @@
+---
+# Entry points and the depth bound. The context-window escape (which used to
+# live here too) is 37-context-window-escape.yml — split out purely for the
+# token-budget gate, same file otherwise; see that file's own header.
+#
+# Split out of 35-hermes-cloud.yml, which owns WHICH cloud tiers are
+# credentialed and HOW the fallback chain is ordered. This file owns a
+# different question: what names a caller can put in a request and how far a
+# fallback walk may travel. An agent changing one need not read the other.
+#
+# Everything here is a lazy projection over the chain vars in 35-, so load
+# order between the files does not matter.
+#
+# THESE KEYS REACH THE RUNTIME; the rendered file is authoritative for them.
+# Worth stating because 00-identity.yml notes that role deployments live in
+# the database, which reads as though anything rendered here is inert. Two
+# different things:
+#
+#   * ROLE routing (the seeded consumer roles, tasks/seed-roles.yml) is owned by
+#     the database and the Admin UI after seeding; their targets remain UI-owned.
+#   * `router_settings.fallbacks` is read from the rendered config and synced
+#     from Git on every converge. Other router_settings fields are fully seeded
+#     only on first seed or `rebuild`; in `initial`, their UI values are kept.
+#
+# So editing these vars changes live behaviour after a converge. Verifying a
+# change means reading the rendered config (or the row the converge pushed),
+# not assuming either one wins by default.
+
+# Every name a caller can type that reaches a servable large-tier model: each
+# servable client_model_id plus every rendered alias. These are ENTRY POINTS,
+# named directly by a caller, not rungs reached from a chain — and the two maps
+# below are looked up under the name AS TYPED, so each name needs its own key.
+#
+# ALL servable entries, not only the primary. Callers name the routine model's
+# alias, the small tier's id and the OCR id directly; an entry point with no
+# key here makes a busy slot terminal for that caller while the same slot,
+# reached as a rung, would fall through.
+#
+# Projected from the servable set and the rendered alias map (50-servable.yml)
+# rather than raw `stable_aliases`, so it can only name something the proxy
+# advertises. This includes the conditional alias for an unrendered local
+# small capability; stable aliases on other non-servable entries remain roles.
+#
+# The OCR id and its alias are keyed too, and the key must not be read as
+# "OCR has cloud coverage": the cloud rungs are text-model groups, so a request
+# carrying image content may be refused there and the chain then fails through
+# rather than terminating — better than terminal, not a working OCR fallback.
+# The free rung's upstream is a vision-capable model and may in fact serve such
+# a request; that is unverified and not relied on.
+llm_router_entry_point_names: >-
+  {{ ((llm_router_all_servable_models
+       | reject('in', llm_router_ci_luna_groups | default([])) | list)
+      + (llm_router_model_group_aliases | list
+         | reject('in', llm_router_direct_route_aliases) | list)
+      + llm_router_auto_router_ids)
+     | unique | list }}
+
+# Which entry points have ZDR evidence: a local deployment or an explicit
+# registry assertion, excluding the free class. A missing field is retaining.
+# config.yaml.j2 uses this to remove non-ZDR free rungs from the entry point's
+# own ladder.
+llm_router_zdr_entry_point_names: >-
+  {%- set _out = [] -%}
+  {%- for _name in llm_router_entry_point_names -%}
+  {%- set _target = llm_router_model_group_aliases.get(_name, _name) -%}
+  {%- set _override = llm_router_entry_point_fallback_overrides.get(_name) -%}
+  {%- if _target in llm_router_zdr_asserted_group_names
+        and (_override is none
+             or _override | difference(llm_router_zdr_asserted_group_names) | length == 0) -%}
+  {%- set _discard = _out.append(_name) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ _out }}
+
+# Depth bound for the WHOLE walk, not for one chain.
+#
+# `fallback_depth` counts rung ATTEMPTS along the current path, NOT nesting:
+# run_async_fallback increments once per attempted target and carries the
+# running total into the nested call, whose base case
+# (`fallback_depth >= max_fallbacks`) then refuses to descend. Several chains
+# render here — the main one, a per-cloud-group return to the primary, and the
+# entry-point chains above — so a bound taken from one chain's length caps the
+# others silently.
+#
+# The bound is the number of DISTINCT ATTEMPT KEYS the walk can spend, which is
+# two sets added together. An already-attempted key is skipped BEFORE the
+# increment (`attempted_targets`, shared by reference for the request), so no
+# path can outlast their total.
+#
+#   1. Every distinct NAME used as a fallback target anywhere in the map.
+#      Today: the chain plus the primary, which only the per-cloud-group
+#      entries introduce and which need a credentialed rung.
+#
+#   2. One ORDER-BASED retarget per budgeted group THAT IS ITSELF A TARGET.
+#      When a failing group has more than one `order` value, litellm prepends
+#      `{"model": <group>, "_target_order": <next order>}` to that group's
+#      fallback list (router.py:6318-6352, litellm 1.98.0); each such dict
+#      hashes to its own attempt key (fallback_event_handlers.py:146-168) and
+#      spends one unit of depth. The budgeted groups render two orders — the
+#      paid member at 1 and the local survivor at 2 (model-list.yaml.j2).
+#      But the lookup is by the name the walk is CURRENTLY under
+#      (`get_model_list(model_name=original_model_group)`, :6326), so a
+#      budgeted group contributes a retarget only when the walk can be under
+#      its name — i.e. when it appears in set 1. The provider routers' budgeted
+#      sub-groups never do: the walk stays under the router's own name while
+#      it selects among them. Counting those would over-state the bound.
+#
+# Only the base case at run_async_fallback ENTRY reads this bound; the loop
+# never re-checks it. So a top-level chain is always walked in full and the
+# bound governs how far NESTED chains may descend — which is where the
+# entry-point and per-group chains live.
+#
+# The union includes every DB-seeded role name, its selected capability, and
+# its declared fallback targets. Per-capability member retargets are counted
+# separately because LiteLLM adds one attempt for each later deployment order.
+#
+# Still a fallback bound, not a retry budget; same-provider retries stay zero.
+llm_router_database_role_chain_names: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for role in llm_router_role_deployments -%}
+  {%- set ns.names = ns.names + [role.role, role.model] + (role.fallbacks | list) -%}
+  {%- endfor -%}
+  {{ ns.names | unique | list }}
+llm_router_fallback_target_names: >-
+  {{ (_llm_router_m_hermes_default_fallback_chain
+      + ([llm_router_primary_model]
+         if (llm_router_hermes_cloud_only_fallback_groups
+             + llm_router_opencode_fallback_groups
+             + llm_router_openrouter_free_groups) | length > 0 else [])
+      + llm_router_database_role_chain_names
+      + (llm_router_entry_point_fallback_overrides.values() | flatten | list))
+     | unique | list }}
+llm_router_capability_order_retarget_count: >-
+  {%- set ns = namespace(count=0) -%}
+  {%- for group in llm_router_capability_registry_members
+        | map(attribute='route_group') | unique | list -%}
+  {%- set orders = llm_router_capability_registry_members
+        | selectattr('route_group', 'equalto', group)
+        | map(attribute='order') | unique | list -%}
+  {%- if orders | length > 1 -%}
+  {%- set ns.count = ns.count + orders | length - 1 -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.count }}
+llm_router_max_fallbacks: >-
+  {{ llm_router_fallback_target_names | length
+     + llm_router_capability_order_retarget_count | int }}
+
+# Opt-in since litellm 1.102.0 (litellm/proxy/auth/fallback_model_access.py,
+# wired at proxy_server.py via fallback_access_check=router_fallback_access_check
+# — absent before 1.100.0). While true, EVERY fallback target LiteLLM's router
+# walk is about to attempt — at every recursion depth, same/off-chain alike —
+# is re-checked against the calling key's own allowed-models list
+# (can_key_call_resolved_model, the identical check request auth already ran
+# against the top-level model name); an unauthorized target is skipped, not
+# attempted. Requests with no key in metadata (internal health checks) pass
+# through unrestricted. Fails closed: an exception during the lookup itself
+# skips the target rather than attempting it.
+#
+# Re-authorizes every hop regardless of which chain surfaced it; it does not
+# change the fallback walk's own re-keying behavior (see 00-identity.yml —
+# no upstream fix, no ETA).
+llm_router_enforce_fallback_model_access: true

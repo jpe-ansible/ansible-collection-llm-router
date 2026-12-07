@@ -1,0 +1,161 @@
+---
+# --- PER-CALLER VIRTUAL KEYS -------------------------------------------------
+# One key per caller class instead of every consumer sharing the master key.
+# Buys per-caller attribution in the spend logs and revocation of one tool
+# without rotating everything.
+#
+# `daily_budget` (this role's own field name) becomes /key/generate's
+# `max_budget` + `budget_duration: 24h` in tasks/seed-keys.yml. Existing keys
+# are resynced only in explicit rebuild mode by
+# tasks/reconcile-key-budgets.yml —
+# model_max_budget is the one LiteLLM field this stays away from: it is
+# enterprise-licensed and the API rejects it, but a flat max_budget with
+# budget_duration is a plain field this deployment honors (probed live:
+# POST /key/generate with both set returns 200). Budget-exhaustion recovery
+# below the key ceiling is still the local survivor member in each budgeted
+# group (model-list.yaml.j2) — the key budget is an outer per-caller cap, not
+# a substitute for that. assert-budget-backing.yml extends to require the
+# router database before any key here carries a daily_budget, the same way
+# it already requires Redis before a provider budget.
+#
+# Existing model allowlists reconcile to this registry-derived seed on every
+# converge; an entry can set `models_authoritative: false` to retain additive
+# UI extensions. Routes and attribution metadata remain UI-owned in `initial`.
+#
+# Values are generated at the consumer's own tier and read here, never minted
+# by this role — see tasks/seed-keys.yml. An unseeded consumer renders an
+# empty value and is skipped, so this list is safe to carry before the
+# generating half exists. The Hermes cron fleet's OWN inbound key (as opposed
+# to the per-profile keys below, which are outbound to the router) is absent
+# for a different reason — its credential lives in the local-llm domain, not
+# apps.
+#
+# Scopes are DERIVED from the registry rather than hand-listed. A retired
+# alias cannot linger in a key's allowlist because it stops being derived.
+
+# Everything a human chat UI may select: every servable model, every stable
+# alias, and every running agent.
+# Self-arms the same way llm_router_openrouter_budget_limit does: honestly
+# 0 (and so filtered out everywhere as "no budget") until the router
+# database is actually in the inventory, so no key here ever advertises a
+# ceiling assert-budget-backing.yml would then have to fail the build over.
+#
+# The operator's per-key DAILY cap, in USD, applied to every budgeted key
+# below. A key's spend resets each 24 hours (budget_duration 24h); the provider
+# ceiling (llm_router_openrouter_budget_limit, weekly, in
+# inventory/group_vars/llm_router_group.yml) is a separate number.
+# assert-budget-backing.yml requires the daily cap to stay strictly below that
+# weekly ceiling, so one consumer cannot be ABLE to drain the provider ceiling
+# by itself. Honestly 0 (no budget) until the router database is in the
+# inventory.
+_llm_router_key_daily_budget: >-
+  {{ 1.0 if (llm_router_db_host | default('') | trim | length > 0) else 0 }}
+
+# Every Hermes key's DAILY cap (the profile keys, hermes-private and donna), in
+# USD: one 24-hour window, no weekly window. The cron fleet behind these keys
+# runs around the clock, so it gets a
+# higher daily cap than the shared one above; the same strictly-below-the-
+# provider-ceiling rule (assert-budget-backing.yml) applies to it.
+_llm_router_hermes_profile_daily_budget: >-
+  {{ 2.0 if (llm_router_db_host | default('') | trim | length > 0) else 0 }}
+
+# Every name a call to hermes_brain_model can land on: the entry point
+# itself plus its whole fallback chain, single-sourced from the same var
+# config.yaml.j2 renders the entry's own fallback list from. Unfiltered —
+# llm_router_enforce_fallback_model_access re-checks the key on EVERY hop,
+# not only the ones config.yaml.j2 gives their own top-level entry, so a
+# key missing any chain member is refused the moment the walk reaches it.
+# None of these names is a servable id, a stable alias, or a seeded role
+# (hermes_agent's own entries always route through hermes_brain_model, never
+# any of these directly), so none of the other three scope-all members ever
+# picked them up on their own — 59-key-scopes.yml widens a key holding the
+# entry point to the rest of this set, the same way it widens a role.
+_llm_router_directly_callable_ladder_names_source: >-
+  {{ (llm_router_hermes_router_ids + (_llm_router_m_hermes_default_fallback_chain | list)) | unique | list }}
+_llm_router_directly_callable_ladder_names: "{{ _llm_router_m_directly_callable_ladder_names }}"
+
+# General role names (55-roles.yml) are added so a full-scope key can call
+# seeded model_groups distinct from the alias map above. The dedicated large
+# role stays scoped to Hermes profiles and local-agent keys.
+# Agent-only route groups are registry-marked so they can be omitted from
+# human/full-scope keys and added explicitly to agent key projections.
+llm_router_agent_only_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for entry in llm_router_model_registry -%}
+  {%- if 'agent-only' in (entry.tags | default([])) and entry.route_group is defined -%}
+  {%- set _ = ns.groups.append(entry.route_group) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups | unique | list }}
+
+# Sandbox-only physical model ids stay out of every general key scope; the
+# sandbox consumer receives them explicitly in 56a-target-keys.yml.
+llm_router_sandbox_only_model_ids: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for entry in llm_router_registry_enabled
+        if 'sandbox-only' in (entry.tags | default([])) -%}
+  {%- set ns.names = ns.names + [entry.client_model_id] -%}
+  {%- endfor -%}
+  {{ ns.names | unique | list }}
+
+# The sensitivity role is granted only to the workstation keys that call it
+# (56b-workstation-keys.yml), and the dedicated large role only to Hermes profile
+# and local-agent keys; do not fan either out through the full-scope key set.
+_llm_router_key_scope_all_source: >-
+  {{ (llm_router_all_servable_models
+      + (llm_router_model_group_aliases | list
+         | reject('in', llm_router_direct_route_aliases)
+         | reject('equalto', llm_router_subagent_public_name) | list)
+      + (llm_router_hermes_agents | list)
+      + (llm_router_role_deployments | map(attribute='role')
+         | reject('in', ['sensitivity', 'large']) | list)
+      + _llm_router_directly_callable_ladder_names + llm_router_studio_model_names)
+     | reject('in', llm_router_agent_only_groups + llm_router_sandbox_only_model_ids
+                      + llm_router_benchmark_only_model_names)
+     | unique | list }}
+_llm_router_key_scope_all: "{{ _llm_router_m_key_scope_all }}"
+# The scope above names the router's own judge role. A caller key that must reach
+# only ZDR rungs drops that role, so no judge fallback chain is reachable through it.
+_llm_router_key_scope_without_judge: "{{ _llm_router_key_scope_all | reject('equalto', 'judge') | list }}"
+
+# Chat UIs must not offer embedding or registry-tagged non-chat model groups.
+# Exclude each entry's client name, route names and stable/direct aliases from
+# the key itself, so its authenticated /v1/models response is the chat menu's
+# source of truth for currently authorized models.
+_llm_router_non_chat_model_names: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for entry in llm_router_registry_enabled
+       if entry.embedding | default(false) | bool
+          or 'non-chat' in (entry.tags | default([])) -%}
+  {%- set ns.names = ns.names + [entry.client_model_id]
+        + ([entry.route_group] if entry.route_group is defined else [])
+        + ([entry.fallback_group] if entry.fallback_group is defined else [])
+        + (entry.stable_aliases | default([]))
+        + (entry.direct_route_aliases | default([])) -%}
+  {%- endfor -%}
+  {%- for alias, target in llm_router_model_group_aliases.items()
+       if target in ns.names -%}
+  {%- set ns.names = ns.names + [alias] -%}
+  {%- endfor -%}
+  {{ ns.names | unique | list }}
+_llm_router_key_scope_chat_without_judge: >-
+  {{ _llm_router_key_scope_without_judge
+     | reject('in', _llm_router_non_chat_model_names) | list }}
+
+# Private CI can call local registry aliases whose targets it already allows.
+# Aliases with dedicated fallback policy and direct routes stay separately scoped.
+llm_router_ci_local_model_aliases: >-
+  {{ llm_router_model_group_aliases | dict2items
+     | selectattr('value', 'in',
+         [llm_router_small_model, llm_router_primary_model, llm_router_large_model])
+     | rejectattr('key', 'in',
+         (llm_router_direct_route_aliases + (llm_router_entry_point_fallback_overrides | list)))
+     | map(attribute='key') | list }}
+
+# On-demand rotation switch for tasks/seed-keys.yml: empty on every ordinary
+# converge. Names the alias(es) above whose live key should be deleted and
+# re-minted this run, after ansible-proxmox-apps has already regenerated the
+# matching *_llm_router_key OpenBao value (its own
+# openbao_seed_rotate_fields switch) — e.g.
+# -e llm_router_rotate_key_aliases=['n8n'].
+llm_router_rotate_key_aliases: []

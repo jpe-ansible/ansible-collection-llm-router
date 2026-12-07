@@ -1,0 +1,121 @@
+---
+# Converge-time verification that what the registry CLAIMS is served actually
+# is — the network half. Rationale for the check existing at all, and every
+# projection it reads, are in defaults/main/52-probe.yml.
+#
+# SPLIT FROM ITS ADJUDICATION DELIBERATELY. The probes below need a network
+# and a credential; assert-servable-parity.yml needs neither, so a test can
+# import the judge with hand-built fixtures and make it FAIL. A check that can
+# only ever skip where it is tested is not a check.
+#
+# `check_mode: false` also runs the bounded completion prechecks; listing probes
+# remain read-only for the same reason
+# assert-endpoint-dns.yml sets it: a GET against a model listing changes
+# nothing, and a check-mode run that skipped them would report a verification
+# it never performed.
+#
+# `failed_when: false` on both, deliberately, and it is the safety property
+# this file exists to hold rather than an oversight. An unreachable gate (the
+# serving host asleep, rebooting, or off the network) and an unseeded optional
+# tier are both legitimate states that mean "cannot check", never "check
+# failed". The judge classifies each result and fails only on a real
+# disagreement; letting the module fail here would block a converge for a
+# reason unrelated to the change being deployed.
+#
+# `no_log: true` keeps the bearer out of a verbose run's task arguments. It
+# suppresses display only — the registered results the judge reads are intact.
+
+# Same probe plan as the normal servable verification, with an explicit
+# registry opt-in for entries that must be reached before their routes render.
+- name: Pre-render probe entries that require a model listing
+  ansible.builtin.uri:
+    url: "{{ item.endpoint }}"
+    headers: "{{ {'Authorization': 'Bearer ' ~ llm_router_llm_large_bearer} if item.tier == 'local-large' else {} }}"
+    timeout: "{{ item.first_byte_timeout }}"
+  loop: "{{ llm_router_probe_prechecks }}"
+  loop_control:
+    label: "{{ item.route_name }}"
+  register: _llm_router_precheck_responses
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Pre-render load-and-serve probe for listed local models
+  ansible.builtin.uri:
+    url: "{{ item.endpoint | regex_replace('/models$', '/chat/completions') }}"
+    method: POST
+    headers: "{{ {'Authorization': 'Bearer ' ~ llm_router_llm_large_bearer} if item.tier == 'local-large' else {} }}"
+    body_format: json
+    body:
+      model: "{{ item.model }}"
+      messages:
+        - role: user
+          content: '.'
+      max_tokens: "{{ llm_router_probe_completion_tokens }}"
+      stream: false
+    timeout: "{{ item.first_byte_timeout }}"
+  loop: "{{ llm_router_probe_prechecks }}"
+  loop_control:
+    label: "{{ item.route_name }}"
+  when: item.model in _llm_router_precheck_listed_models
+  vars:
+    _llm_router_precheck_listed_models: >-
+      {%- set ns = namespace(models=[]) -%}
+      {%- for result in _llm_router_precheck_responses.results | default([]) -%}
+      {%- if result.status | default(0) | int == 200
+            and result.item.model in (result.json.data | default([]) | map(attribute='id') | list) -%}
+      {%- set ns.models = ns.models + [result.item.model] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.models }}
+  register: _llm_router_completion_precheck_responses
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Gate shared local lanes on their load-and-serve results
+  ansible.builtin.import_tasks: assert-serving-prechecks.yml
+
+- name: Probe the large-tier serving gate's own model listing
+  ansible.builtin.uri:
+    url: "{{ llm_router_llm_large_base_url }}/models"
+    headers:
+      Authorization: "Bearer {{ llm_router_llm_large_bearer }}"
+    timeout: "{{ llm_router_probe_timeout }}"
+  register: _llm_router_gate_models
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Probe each GPU serving endpoint model listing
+  ansible.builtin.uri:
+    url: "{{ item }}/models"
+    timeout: "{{ llm_router_probe_timeout }}"
+  loop: "{{ llm_router_gpu_deployment_targets | map(attribute='api_base') | unique | list }}"
+  register: _llm_router_gpu_probe_responses
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+  when: llm_router_gpu_models | length > 0
+
+- name: Probe each credentialed remote tier's own model listing
+  ansible.builtin.uri:
+    url: "{{ item.endpoint }}"
+    headers:
+      Authorization: >-
+        Bearer {{ (bao_local_llm_secrets | default({}, true))[item.key_field]
+                  | default(lookup('env', item.credential_env), true) }}
+    timeout: "{{ llm_router_probe_timeout }}"
+  loop: "{{ llm_router_remote_probes | selectattr('has_credential') | list }}"
+  register: _llm_router_remote_models
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Adjudicate every probe result against the registry
+  ansible.builtin.import_tasks: assert-servable-parity.yml

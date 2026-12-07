@@ -1,0 +1,48 @@
+---
+# Per-workstation local-proxy keys. Split out of 56-virtual-keys.yml for the
+# per-file token budget; concatenated into _llm_router_declared_virtual_keys
+# there, so they seed and widen exactly like every static key.
+_llm_router_workstation_virtual_keys:
+  # The primary workstation's local proxy, separate from the shared
+  # litellm-local key so its spend and requests carry their own alias and it
+  # can be revoked alone. The `&local`, `&zdr`, `!free`, and `!retains` tags
+  # constrain every fallback hop to a local ZDR deployment.
+  # It also carries the direct chat and speech routes the workstation's
+  # `-homelab` fallbacks call.
+  # `models_authoritative` so a live key granted a retaining/free name before this
+  # boundary loses it on the next converge.
+  - alias: litellm-local-workstation
+    value: "{{ bao_apps_secrets.litellm_local_workstation_llm_router_key | default('', true) }}"
+    allowed_classes: [local]
+    models: >-
+      {{ ([llm_router_small_model, llm_router_small_capability_name,
+           llm_router_primary_model, llm_router_large_model, 'sensitivity']
+          + llm_router_optional_capability_models
+          + llm_router_direct_route_aliases
+          + (llm_router_gpu_audio_models | map(attribute='client_model_id') | list)) | unique | list }}
+    models_authoritative: true
+    metadata:
+      allowed_passthrough_routes: ["/v1/systemone"]
+    tags: ['&zdr', '!free', '!retains', '&local']
+    router_settings:
+      enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
+  # The workstation's local proxy forwards the complexity router with this key.
+  # It holds that router, its tier groups and the local and subscription rungs
+  # of its fallback ladder; the per-hop key check refuses the paid rungs. A tier
+  # can be a retaining subscription rung, so the key is public-class; the keys
+  # above stay local. The same proxy sends it, so it takes that caller's trust.
+  - alias: litellm-local-fusion
+    value: "{{ bao_apps_secrets.litellm_local_fusion_llm_router_key | default('', true) }}"
+    trust_caller: litellm-local-workstation
+    allowed_classes: [local, sub]
+    models: >-
+      {{ (llm_router_auto_router_ids
+          + (llm_router_d1_auto_router_tiers.values() | map('trim') | list)
+          + (llm_router_hermes_default_fallback_chain
+             | select('in', llm_router_d1_rungs_by_class['local'] + llm_router_d1_rungs_by_class['sub'])
+             | list))
+         | unique | list }}
+    models_authoritative: true
+    sensitivity_tag: '&sensitivity:public'
+    daily_budget: "{{ _llm_router_key_daily_budget }}"

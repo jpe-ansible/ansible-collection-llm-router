@@ -1,0 +1,41 @@
+{# CPU llama.cpp pool — one loop over tiers; backends from
+   llm_router_cpu_pool_backend_urls_by_tier (tofu tags → inventory ips). #}
+{% from 'model-list-extra-body.yaml.j2' import local_extra_body with context %}
+{% for tier, models in [
+  ('cpu-moe', llm_router_cpu_moe_models),
+  ('cpu-9b', llm_router_cpu_9b_models),
+] %}
+{% for m in models %}
+{% for base in llm_router_cpu_pool_backend_urls_by_tier[tier] | default([]) %}
+{% for priority_tier in llm_router_priority_tiers %}
+  - model_name: {{ m.route_group | default(m.client_model_id) }}
+    litellm_params:
+      tags: {{ deployment_tags(m, 'local', priority_tier) }}
+      model: {{ litellm_model(m) }}
+      api_base: {{ base }}
+      api_key: {{ llm_router_light_api_key }}
+      use_chat_completions_api: true
+      # Same base value the serving host's llama_cpp role uses for -np
+      # (inventory/group_vars/llm_cpu_pool_group.yml).
+      max_parallel_requests: {{ m.max_parallel_requests
+                                 | default(hostvars[(groups['llm_cpu_pool_group'] | default([]))[0]].llama_cpp_parallel
+                                           if (groups['llm_cpu_pool_group'] | default([]) | length > 0)
+                                           else llm_router_local_max_parallel_requests) }}
+{% if m.order is defined %}
+      order: {{ m.order }}
+{% endif %}
+{{ local_bounds(m, priority_tier) }}
+{{ local_extra_body(m, priority_tier.priority) }}
+    model_info:
+      accelerator: {{ llm_router_llm_light_accelerator }}
+      allow_fail_open: false
+      disable_background_health_check: true
+{% if m.context_window is defined %}
+      max_input_tokens: {{ m.context_window }}
+      max_tokens: {{ m.max_output_tokens | default(m.context_window) }}
+{% endif %}
+{{- delegation_hints(m) }}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endfor %}

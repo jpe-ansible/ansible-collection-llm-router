@@ -1,0 +1,246 @@
+---
+# Read-only inspection after the shared consumer-seeding play. The only POST
+# below targets the existing alert webhook; no LiteLLM mutation endpoint is
+# called here.
+- name: Compare live router state with the rendered Git baseline
+  when:
+    - llm_router_db_host | default('', true) | length > 0
+    - llm_router_store_model_in_db | default(false) | bool
+  block:
+    - name: Read the first page of live virtual keys
+      ansible.builtin.uri:
+        url: >-
+          {{ 'http://127.0.0.1:' ~ llm_router_api_port ~ '/key/list?page=1'
+             ~ '&size=' ~ llm_router_drift_key_page_size
+             ~ '&return_full_object=true&include_team_keys=true&include_created_by_keys=true' }}
+        method: GET
+        headers:
+          Authorization: "Bearer {{ llm_router_master_key }}"
+        status_code: 200
+        return_content: true
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      register: _llm_router_drift_keys_page_1
+      # Read-only; a check run needs the live value to preview key drift.
+      check_mode: false
+      no_log: true
+
+    - name: Read remaining virtual-key pages
+      ansible.builtin.uri:
+        url: >-
+          {{ 'http://127.0.0.1:' ~ llm_router_api_port ~ '/key/list?page=' ~ item
+             ~ '&size=' ~ llm_router_drift_key_page_size
+             ~ '&return_full_object=true&include_team_keys=true&include_created_by_keys=true' }}
+        method: GET
+        headers:
+          Authorization: "Bearer {{ llm_router_master_key }}"
+        status_code: 200
+        return_content: true
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      loop: "{{ range(2, (_llm_router_drift_keys_page_1.json.total_pages | default(1) | int) + 1) | list }}"
+      loop_control:
+        label: "page {{ item }}"
+      register: _llm_router_drift_key_pages
+      # Read-only; a check run needs the live value to preview every key page.
+      check_mode: false
+      when: (_llm_router_drift_keys_page_1.json.total_pages | default(1) | int) > 1
+      no_log: true
+
+    - name: Read live router settings
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ llm_router_api_port }}/router/settings"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ llm_router_master_key }}"
+        status_code: 200
+        return_content: true
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      register: _llm_router_drift_router_settings
+      # Read-only; a check run needs the live value to preview router settings.
+      check_mode: false
+      no_log: true
+
+    - name: Read live UI settings
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ llm_router_api_port }}/get/ui_settings"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ llm_router_master_key }}"
+        status_code: 200
+        return_content: true
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      register: _llm_router_drift_ui_settings
+      # Read-only; a check run needs the live value to preview UI settings.
+      check_mode: false
+      no_log: true
+
+    - name: Read the rendered router config baseline
+      ansible.builtin.slurp:
+        src: "{{ llm_router_config_file }}"
+      register: _llm_router_drift_rendered_config
+      no_log: true
+
+    - name: Read the live model deployments for the role report
+      ansible.builtin.import_tasks: read-model-rows.yml
+
+    # Role targets remain Admin-UI owned once seeded; fallback ladders are
+    # compared with the rendered Git map below.
+    - name: Read the live fallback order of each declared role
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ llm_router_api_port }}/fallback/{{ item.role }}?fallback_type=general"
+        headers:
+          Authorization: "Bearer {{ llm_router_master_key }}"
+        status_code: [200, 404]
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      loop: "{{ _llm_router_drift_live_roles }}"
+      loop_control:
+        label: "{{ item.role }}"
+      register: _llm_router_drift_role_fallbacks
+      # Read-only; a check run needs the live value to preview role ladders.
+      check_mode: false
+      no_log: true
+
+    - name: Report each live role that differs from its seed
+      ansible.builtin.debug:
+        msg: "{{ _llm_router_drift_role_report }}"
+      when: _llm_router_drift_role_report | length > 0
+
+    - name: Project the live key records
+      ansible.builtin.import_tasks: drift-live-keys.yml
+
+    - name: Project the expected key records
+      ansible.builtin.import_tasks: drift-expected-keys.yml
+
+    - name: Build the rendered router settings baseline
+      ansible.builtin.import_tasks: drift-expected-router-settings.yml
+
+    - name: Filter live setting values by provenance
+      ansible.builtin.import_tasks: drift-live-settings.yml
+
+    - name: Build the rendered router and UI setting baselines
+      ansible.builtin.set_fact:
+        _llm_router_drift_expected_settings: >-
+          {{ [
+            {
+              'name': 'router setting',
+              'git_file': llm_router_drift_router_settings_git_file,
+              'expected': _llm_router_drift_router_settings_baseline,
+              'live': _llm_router_drift_live_router_settings
+            },
+            {
+              'name': 'UI setting',
+              'git_file': llm_router_drift_ui_settings_git_file,
+              'expected': llm_router_ui_settings_baseline,
+              'live': _llm_router_drift_live_ui_settings
+            }
+          ] }}
+      no_log: true
+
+    - name: Compare sanitized live state with the Git baselines
+      ansible.builtin.import_tasks: drift-compare.yml
+
+    - name: Summarize sanitized drift findings once
+      ansible.builtin.set_fact:
+        _llm_router_drift_summary: >-
+          {{ _llm_router_drift_messages
+             | jpe_ansible.llm_router.drift_notification_summary(llm_router_drift_state_file) }}
+      no_log: true
+
+    - name: Check for a persisted router drift state
+      ansible.builtin.stat:
+        path: "{{ llm_router_drift_state_file }}"
+      register: _llm_router_drift_state_stat
+      no_log: true
+
+    - name: Read the persisted router drift state when present
+      ansible.builtin.slurp:
+        src: "{{ llm_router_drift_state_file }}"
+      register: _llm_router_drift_state_slurp
+      when: _llm_router_drift_state_stat.stat.exists | default(false)
+      no_log: true
+
+    - name: Parse the persisted router drift state
+      ansible.builtin.set_fact:
+        _llm_router_drift_state: >-
+          {{ (_llm_router_drift_state_slurp.content | b64decode | from_json)
+             if (_llm_router_drift_state_stat.stat.exists | default(false)) else {} }}
+      no_log: true
+
+    - name: Derive the router drift transition
+      ansible.builtin.set_fact:
+        _llm_router_drift_stored_fingerprint: >-
+          {{ (_llm_router_drift_state | default({}, true)).get('fingerprint', '')
+             | default('', true) | string }}
+        _llm_router_drift_alert_required: >-
+          {{ ((_llm_router_drift_summary.total | int > 0
+               and _llm_router_drift_summary.fingerprint
+                   != ((_llm_router_drift_state | default({}, true)).get('fingerprint', '')
+                       | default('', true) | string))
+              or (_llm_router_drift_summary.total | int == 0
+                  and ((_llm_router_drift_state | default({}, true)).get('fingerprint', '')
+                       | default('', true) | string | length > 0))) }}
+        _llm_router_drift_alert_text: >-
+          {{ _llm_router_drift_summary.text
+             if _llm_router_drift_summary.total | int > 0
+             else 'LiteLLM router drift cleared' }}
+      no_log: true
+
+    - name: Require the configured router alert path for a transition
+      ansible.builtin.fail:
+        msg: >-
+          Router drift alert transition requires llm_router_alert_webhook_url,
+          but it is empty.
+      when:
+        - _llm_router_drift_alert_required | bool
+        - llm_router_alert_webhook_url | default('') | trim | length == 0
+
+    - name: Send one low-priority router drift transition notification
+      ansible.builtin.uri:
+        url: "{{ llm_router_alert_webhook_url ~ '?template=yes&message=%7B%7B.text%7D%7D' }}"
+        method: POST
+        headers:
+          Content-Type: application/json
+          Priority: low
+        body_format: json
+        body:
+          text: "{{ _llm_router_drift_alert_text }}"
+        status_code: [200, 201, 202]
+        timeout: "{{ llm_router_seed_request_timeout }}"
+      when:
+        - _llm_router_drift_alert_required | bool
+        - not ansible_check_mode
+      no_log: true
+
+    - name: Create the router drift state directory before writing state
+      ansible.builtin.file:
+        path: "{{ llm_router_drift_state_file | dirname }}"
+        state: directory
+        mode: "0750"
+      when:
+        - not ansible_check_mode
+        - _llm_router_drift_summary.total | int > 0
+        - _llm_router_drift_summary.fingerprint != _llm_router_drift_stored_fingerprint
+      no_log: true
+
+    - name: Persist the router drift fingerprint and findings after an alert
+      ansible.builtin.copy:
+        dest: "{{ llm_router_drift_state_file }}"
+        content: >-
+          {{ {'fingerprint': _llm_router_drift_summary.fingerprint,
+              'items': _llm_router_drift_summary.items}
+             | to_nice_json }}
+        mode: "0600"
+      when:
+        - not ansible_check_mode
+        - _llm_router_drift_summary.total | int > 0
+        - _llm_router_drift_summary.fingerprint != _llm_router_drift_stored_fingerprint
+      no_log: true
+
+    - name: Clear the router drift state after recovery
+      ansible.builtin.file:
+        path: "{{ llm_router_drift_state_file }}"
+        state: absent
+      when:
+        - not ansible_check_mode
+        - _llm_router_drift_summary.total | int == 0
+        - _llm_router_drift_stored_fingerprint | length > 0
+      no_log: true

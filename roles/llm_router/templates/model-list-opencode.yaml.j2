@@ -1,0 +1,51 @@
+{# Subscription tier — one deployment per registry entry, credential-gated.
+   Split out of model-list.yaml.j2 when that file crossed its per-file token
+   budget, following the seam that file already uses for the light tier and the
+   Hermes agents: one tier per file, so an agent changing this tier reads this
+   file and not every other tier as well. Per .token-limits.yaml the remedy for
+   an over-budget file is a split along a real seam, never a raised budget.
+
+   Included by model-list.yaml.j2, which owns the macros and the surrounding
+   tiers; `delegation_hints` and `litellm_model` resolve from that context. #}
+  # --- Subscription tier ---
+  # Each registry entry renders one physical deployment. Entries with the
+  # same route_group form an ordered fallback set; standalone entries use
+  # their client_model_id.
+  #
+  # OpenCode Go requires an x-opencode-session header; one stable value per
+  # deployment is formed from the configured prefix and client-facing model id.
+{% for m in llm_router_opencode_models %}
+{% set _oc_env = m.credential_env %}
+{% set _oc_key = _llm_router_m_resolved_credentials.get(_oc_env, '') %}
+{% if _oc_key | length > 0 %}
+  - model_name: {{ m.route_group | default(m.client_model_id) }}
+    litellm_params:
+      tags: {{ deployment_tags(m) }}
+      model: {{ litellm_model(m) }}
+      api_base: {{ m.api_base | default(llm_router_opencode_base_url) }}
+      api_key: os.environ/{{ _oc_env }}
+{% if m.api_mode | default('chat') != 'responses' %}
+      use_chat_completions_api: true
+{% endif %}
+      extra_headers:
+        x-opencode-session: "{{ llm_router_opencode_session_prefix }}-{{ m.client_model_id | regex_replace('/', '-') }}"
+      order: {{ m.order | default(llm_router_opencode_default_order) }}
+      rpm: {{ m.rpm }}
+      tpm: {{ m.tpm }}
+      max_parallel_requests: {{ m.max_parallel_requests | default(llm_router_opencode_max_parallel_requests) }}
+    model_info:
+      accelerator: {{ llm_router_cloud_accelerator }}
+      allow_fail_open: false
+      # A background probe is a real paid completion against the subscription
+      # quota, every interval, on every router; passive recovery (allowed_fails
+      # plus cooldown) already re-admits a failed deployment.
+      disable_background_health_check: true
+{% if m.api_mode is defined %}
+      mode: {{ m.api_mode }}
+{% endif %}
+      max_input_tokens: {{ m.context_window }}
+      max_output_tokens: {{ m.max_output_tokens }}
+      max_tokens: {{ m.max_output_tokens }}
+{{- delegation_hints(m) }}
+{% endif %}
+{% endfor %}

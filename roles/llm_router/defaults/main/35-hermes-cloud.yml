@@ -1,0 +1,203 @@
+---
+# Hermes complexity routing and credential-gated provider fallback groups.
+# The shared D1 class ladder below serves entry points and new database roles;
+# local-only callers keep their explicit empty chains.
+llm_router_hermes_virtual_models: >-
+  {{ llm_router_registry_enabled
+     | selectattr('tier', 'equalto', 'hermes-router')
+     | rejectattr('client_model_id', 'in', llm_router_benchmark_only_model_names)
+     | list }}
+llm_router_hermes_cloud_models: >-
+  {{ llm_router_registry_enabled
+     | selectattr('tier', 'equalto', 'hermes-cloud') | list }}
+
+llm_router_hermes_cloud_rpm: 12
+llm_router_hermes_cloud_tpm: 500000
+llm_router_hermes_cloud_max_parallel_requests: 2
+llm_router_hermes_cloud_monthly_budget_period: 1mo
+
+# Credentialed projection is the only enabled cloud inventory. Registry order
+# owns provider preference, and one key is shared by all models for a provider.
+# Members of one route group follow their explicit registry rank, at the
+# position of the group's first registry entry.
+llm_router_hermes_cloud_models_credentialed: >-
+  {%- set ns = namespace(credentialed=[], models=[], groups=[]) -%}
+  {%- for m in llm_router_hermes_cloud_models -%}
+  {%- set key = _llm_router_m_resolved_credentials.get(m.credential_env, '') -%}
+  {%- set api_base = _llm_router_m_resolved_api_bases.get(m.client_model_id, '') -%}
+  {%- if (key | length > 0)
+        or (m.provider == 'chatgpt'
+            and ((llm_router_chatgpt_auth_file_present | default(false) | bool)
+                 or ((llm_router_chatgpt_relay_ready | default(false) | bool)
+                     and m.review_private_only is not defined))) -%}
+  {%- if m.api_base_field is not defined or api_base | length > 0 -%}
+  {%- set resolved = m | combine({'api_base': api_base}) if m.api_base_field is defined else m -%}
+  {%- set ns.credentialed = ns.credentialed + [resolved] -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- for m in ns.credentialed -%}
+  {%- if m.route_group is not defined -%}
+  {%- set ns.models = ns.models + [m] -%}
+  {%- elif m.route_group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [m.route_group] -%}
+  {%- set ns.models = ns.models + (ns.credentialed | selectattr('route_group', 'defined')
+        | selectattr('route_group', 'equalto', m.route_group)
+        | sort(attribute='route_rank') | list) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.models }}
+
+# Local chat capabilities, in registry order. Same-name hardware members are
+# selected by LiteLLM's deployment order before this cross-capability ladder.
+llm_router_hermes_local_fallback_models: >-
+  {%- set _models = llm_router_capability_members
+       | selectattr('route_group', 'in',
+           [llm_router_small_model, llm_router_primary_model, llm_router_large_model])
+       | list -%}
+  {{ _models if llm_router_studio_profiles_enabled | bool
+     else (_models | rejectattr('tier', 'equalto', 'local-large') | list) }}
+llm_router_local_fallback_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_local_fallback_models -%}
+  {%- set group = m.fallback_group | default(m.route_group | default(m.client_model_id)) -%}
+  {%- if group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+# Paid cloud (credential-gated) fallback groups, registry order. Kept as its
+# own var — not just inlined into the combined one below — because
+# assert-budget-backing.yml needs a way to ask "is there a PAID leg" without
+# the local leg (which is never budgeted) tripping it, and because the assert
+# in assert.yml wants to check the combined chain's exact composition
+# (local-then-cloud) against its two parts independently.
+llm_router_hermes_cloud_only_fallback_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed | rejectattr('hermes_chain', 'defined') -%}
+  {%- set group = m.fallback_group | default(m.route_group | default(m.client_model_id)) -%}
+  {%- if m.client_model_id not in llm_router_benchmark_only_model_names
+        and group not in llm_router_benchmark_only_model_names -%}
+  {%- if group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+# NOTE ON NAMING: the hermes_cloud_* names below are historical. They now
+# build the WHOLE post-primary Hermes fallback chain, hermes-local legs
+# included, not only credential-gated cloud ones — kept unrenamed per the
+# repo's existing "vllm" tier-name precedent (a rename here would churn the
+# tests for no functional gain).
+#
+# Local legs are free, on-network attempts, so they go as early as they can
+# usefully be tried. That is NOT unconditionally first: a leg narrower than the
+# primary cannot serve what the primary just refused, so placing one ahead of a
+# rung that can spends an attempt — and a unit of the shared max_fallbacks
+# budget — on a rung that was never going to answer. Under the default policy
+# below, only WIDE local legs lead; narrow ones go last. If every local leg is
+# narrow, no local leg is first.
+#
+# Order is composed by concatenation, never a re-sort — a plain `+` preserves
+# each side's own registry order within its half.
+# Window of the primary. A fallback rung narrower than this cannot rescue a
+# request the primary refused for any reason OTHER than size -- the request was
+# always going to be too big for it.
+llm_router_hermes_primary_context_window: >-
+  {{ (llm_router_registry_enabled
+      | selectattr('client_model_id', 'equalto',
+          llm_router_primary_serving_model)
+      | map(attribute='context_window') | list | first) | default(0) }}
+
+# Local groups are split for context-window escape construction. D1 places the
+# local class before subscriptions and paid ZDR; wide local groups lead the
+# class, followed by the narrower local groups.
+#
+#   primary 429s (a RATE error, not a size error) -> the ordinary `fallbacks`
+#   chain engages -> the next rung is a narrow leg -> the request is oversized
+#   for THAT leg -> pre-call checks raise ContextWindowExceededError, and that
+#   rung is spent without ever having been able to answer.
+#
+# CORRECTED against litellm 1.98.0. This block previously said the context
+# error is treated as terminal, that the whole chain dies there, and that
+# `context_window_fallbacks` "is not consulted for an error raised by a
+# fallback leg". All three are false:
+#
+#   * the map IS consulted, keyed on the failing LEG's own name;
+#   * a re-raise there is caught by the enclosing walk, which ADVANCES;
+#   * max_fallbacks is read only at run_async_fallback ENTRY
+#     (fallback_event_handlers.py:317), never inside its loop — so it bounds
+#     how deep NESTED chains descend and can never cut a top-level chain short.
+#
+# That last point rules out a cause an earlier revision of this comment
+# offered. An overflow observed 2026-09-01 against a 32768 leg, with wider
+# cloud rungs listed but not reached, was NOT budget exhaustion: those rungs
+# sit at the top level of hermes-default's chain, which the budget cannot
+# truncate. Two causes remain un-excluded, and either fits the symptom:
+#
+#   * a DEPTH-0 raise on a partial map (router.py:6413-6414). The caller typed
+#     hermes-default; the map existed for the narrow leg but hermes-default was
+#     not yet a key in what the router had LOADED, so the primary's own
+#     overflow re-raised before the ordinary chain was ever entered — "every
+#     rung listed, none reached" is exactly that;
+#   * the router was not running the rendered file. router_settings persisted
+#     in the database shadowed the file until tasks/sync-router-settings.yml
+#     made the render authoritative, and that landed 2026-09-02 — one day
+#     after. "Verified present in the deployed config" described the file,
+#     not the row.
+#
+llm_router_hermes_local_narrow_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_local_fallback_models -%}
+  {%- set group = m.fallback_group | default(m.route_group | default(m.client_model_id)) -%}
+  {%- if (m.context_window | default(0) | int)
+         < (_llm_router_m_hermes_primary_context_window | int)
+     and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+llm_router_hermes_local_wide_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for group in _llm_router_m_local_fallback_groups -%}
+  {%- if group not in _llm_router_m_hermes_local_narrow_groups
+     and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+# One class-ordered ladder for every entry point. Registry classes determine
+# membership, and each class preserves the catalog's provider/model order.
+# The key's model allowlist and inherited deployment tags apply on every
+# fallback selection; `enforce_fallback_model_access` remains the second
+# check for group names.
+llm_router_hermes_cloud_fallback_groups: >-
+  {{ _llm_router_m_d1_ladder_groups }}
+
+# The full post-entry chain shared by Hermes, stable aliases, and direct
+# model entry points.
+llm_router_hermes_default_fallback_chain: >-
+  {{ _llm_router_m_hermes_cloud_fallback_groups }}
+
+# Cloud groups that carry a spend ceiling. No local member sits inside them:
+# an over-budget group empties, the router raises during selection, and that
+# raise is caught by the same fallback walk as any other error
+# (router.py::async_function_with_fallbacks, litellm 1.98.0), so the group's
+# own `fallbacks` entry — a local rung — answers. Local first is FALLBACK
+# ORDER, never membership of a cloud group.
+llm_router_hermes_cloud_budgeted_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       if m.client_model_id not in llm_router_benchmark_only_model_names
+          and (m.route_group | default(m.client_model_id)) not in llm_router_benchmark_only_model_names
+          and (m.monthly_budget is defined or m.max_budget is defined) -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- if group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}

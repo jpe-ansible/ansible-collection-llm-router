@@ -1,0 +1,274 @@
+---
+# One key per Hermes operating profile (roles/hermes_agent
+# defaults/main/150-fleet-health-profiles.yml `hermes_agent_profiles`), plus
+# the implicit `default` profile every card without an explicit assignee
+# runs under. DERIVED, not hand-listed: a profile added, renamed or retired
+# there changes the key aliases with no second edit here.
+# This role does not run roles/hermes_agent, so playbooks/tasks/load_hermes_
+# profiles.yml loads the same list into this play instead.
+# assert-hermes-profile-keys.yml guards that it actually resolved.
+_llm_router_hermes_profile_names: >-
+  {{ ['default'] + (hermes_agent_profiles | default([]) | map(attribute='name') | list) }}
+
+# Hermes profile keys retain their configured class grants. Named profiles can
+# reach the default medium capability, local small names and the `large` role;
+# the small names include both the stable selector and the capability it resolves
+# to. Classes add only cloud names already granted to that key.
+_llm_router_consumer_classes_all: [local, sub, paid-zdr, free, retains]
+_llm_router_consumer_classes_standard: [local, sub, paid-zdr, free]
+_llm_router_consumer_classes_zdr: [local, sub, paid-zdr]
+_llm_router_consumer_classes_local: [local]
+_llm_router_consumer_classes_public: [retains, free]
+
+# The workstation proxy, interactive coding clients, and the default Hermes
+# profile may call locked clerk models without receiving clerk MCP grants.
+llm_router_hermes_clerk_caller_key_aliases:
+  - litellm-local-workstation
+  - claude-code
+  - codex
+  - agy
+  - cursor
+  - opencode
+  - qwen-code
+  - zcode
+  - hermes-default
+
+_llm_router_agent_excluded_groups: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for m in llm_router_registry_enabled
+        if (m.benchmark_only | default(false) | bool)
+           or (m.subscription | default(false) | bool)
+           or (m.price_class | default('') == 'subscription')
+           or m.client_model_id.split('/')[-1].startswith(('codex-', 'claude-'))
+           or (m.route_group | default('')).startswith(('codex-', 'claude-'))
+           or (m.fallback_group | default('')).startswith(('codex-', 'claude-'))
+           or (m.stable_aliases | default([])
+               | select('match', '^(codex|claude)-') | list | length > 0) -%}
+  {%- set ns.names = ns.names + [m.client_model_id]
+        + ([m.route_group] if m.route_group is defined else [])
+        + ([m.fallback_group] if m.fallback_group is defined else [])
+        + (m.stable_aliases | default([])) -%}
+  {%- endfor -%}
+  {{ ns.names | unique | list }}
+_llm_router_local_agent_groups: >-
+  {{ ([llm_router_small_capability_name, llm_router_primary_model]
+      + ([] if 'large' in _llm_router_roles_off else ['large'])
+      + llm_router_agent_only_groups + [llm_router_embedding_model])
+     | unique | list }}
+_llm_router_sandbox_agent_excluded_groups: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for m in llm_router_registry_enabled
+        if m.client_model_id.startswith('codex-') -%}
+  {%- set ns.names = ns.names + [m.client_model_id]
+        + ([m.route_group] if m.route_group is defined else [])
+        + ([m.fallback_group] if m.fallback_group is defined else []) -%}
+  {%- endfor -%}
+  {{ (ns.names + llm_router_agent_only_groups) | unique | list }}
+_llm_router_public_agent_groups: >-
+  {%- set _forbidden = (
+        llm_router_d1_rungs_by_class['local']
+        + llm_router_d1_rungs_by_class['sub']
+        + llm_router_d1_rungs_by_class['paid-zdr']
+        + llm_router_zdr_asserted_group_names
+        + llm_router_agent_only_groups
+        + _llm_router_private_zdr_model_scope
+        + llm_router_review_private_chain
+        + [llm_router_review_aliases.private]) | unique | list -%}
+  {%- set _routes = llm_router_d1_public_key_groups
+        | difference(_forbidden) | unique | list -%}
+  {{ _routes }}
+_llm_router_trusted_hub_servers:
+  - context7
+  - grep
+  - docs
+  - splunk
+  - vikunja_ro
+  - nautobot
+  - memory
+  - hindsight
+  - vikunja
+  - zammad
+_llm_router_hermes_profile_object_permissions:
+  default:
+    mcp_servers: [context7, grep, docs, splunk, vikunja_ro]
+  splunk-admin:
+    mcp_servers: [docs, splunk]
+  homelab-admin:
+    mcp_servers: [docs, vikunja_ro, nautobot]
+  github-maint:
+    mcp_servers: [grep, docs]
+  orchestrator:
+    mcp_servers: [docs, vikunja]
+  vikunja-pm:
+    mcp_servers: [vikunja_write]
+_llm_router_zdr_overlay:
+  tags: ['&zdr', '!free', '!retains']
+  router_settings:
+    enable_tag_filtering: true
+_llm_router_local_overlay:
+  allowed_classes: [local]
+  tags: ['&local', '&zdr', '!free', '!retains']
+  router_settings:
+    enable_tag_filtering: true
+
+# Named profiles whose key is local-only. Locked profile MCP access is declared
+# on the profile itself; every other local-only profile gets the default deny.
+_llm_router_hermes_locked_profiles: >-
+  {{ hermes_agent_profiles | default([])
+     | selectattr('locked', 'defined') | selectattr('locked') | list }}
+_llm_router_hermes_locked_profile_names: >-
+  {{ _llm_router_hermes_locked_profiles | map(attribute='name') | list }}
+_llm_router_hermes_locked_profile_models: >-
+  {{ _llm_router_hermes_locked_profile_names
+     | map('regex_replace', '^', 'agent-') | list }}
+_llm_router_hermes_local_only_profiles: >-
+  {{ ['eval'] + _llm_router_hermes_locked_profile_names }}
+
+_llm_router_hermes_profile_keys: >-
+  {%- set _items = [] -%}
+  {%- for _name in _llm_router_hermes_profile_names
+        if hermes_agent_identity | default('hermes') not in (llm_router_agent_key_enabled | default({})) -%}
+  {%- set _field = 'hermes_' ~ (_name | replace('-', '_'))
+     ~ '_llm_router_key' -%}
+  {%- set _value = (bao_apps_secrets | default({})).get(_field, '') -%}
+  {%- set _locked_profile = (_llm_router_hermes_locked_profiles
+        | selectattr('name', 'equalto', _name) | list | first) | default({}) -%}
+  {%- set _profile = {
+        'alias': 'hermes-' ~ _name,
+        'trust_caller': hermes_agent_identity | default('hermes'),
+        'value': _value,
+        'enabled': (_value | string | length > 0),
+        'allowed_classes': _llm_router_consumer_classes_all,
+        'models': ([llm_router_small_capability_name, llm_router_small_model,
+                    llm_router_primary_model, llm_router_large_model, 'large']
+                   + llm_router_d1_all_key_groups
+                   + llm_router_agent_only_groups
+                   + _llm_router_directly_callable_ladder_names
+                   + llm_router_hermes_default_fallback_chain
+                   + [llm_router_review_aliases.local]
+                   + llm_router_studio_model_names)
+                  | reject('in',
+                      _llm_router_agent_excluded_groups
+                      + llm_router_sandbox_only_model_ids
+                      + llm_router_benchmark_only_model_names)
+                  | unique | list,
+        'models_authoritative': true,
+        'metadata': {
+          'router_key_class': 'agent',
+          'tags': ['agent-priority'],
+        },
+        'router_settings': {'enable_tag_filtering': true},
+        'object_permission': {'mcp_servers': ((
+          _llm_router_hermes_profile_object_permissions.get(
+            _name, {'mcp_servers': []}).mcp_servers
+          + llm_router_mcp_hermes_object_permission.mcp_servers)
+          | select('in', llm_router_mcp_registered_server_ids) | unique | list)
+          or llm_router_mcp_default_object_permission.mcp_servers},
+        'daily_budget': _llm_router_hermes_profile_daily_budget,
+      } -%}
+  {%- if hermes_agent_identity | default('hermes') in (llm_router_agent_local_only | default([])) -%}
+  {%- set _profile = _profile | combine(
+        _llm_router_local_overlay | combine(
+          {'models': (_llm_router_local_agent_groups
+            + [llm_router_review_aliases.local]) | unique | list}), recursive=true) -%}
+  {%- endif -%}
+  {%- if _name in _llm_router_hermes_local_only_profiles -%}
+  {%- set _profile = _profile | combine({
+        'allowed_classes': ['local'],
+        'models': [llm_router_review_aliases.local],
+        'object_permission': ({'mcp_servers': _locked_profile.mcp | unique | list}
+          if _locked_profile else llm_router_mcp_default_object_permission),
+        'rpm_limit': 30,
+      }) -%}
+  {%- endif -%}
+  {%- set _discard = _items.append(_profile) -%}
+  {%- endfor -%}
+  {{ _items }}
+
+# Only router hosts serve roster keys. Other plays that load the registry (Hermes,
+# watchdog) must resolve without them; on a router a missing key still fails.
+llm_router_serve_roster_keys: "{{ 'llm_router_group' in group_names }}"
+
+# Roster agents use the hub servers; the shared key projection removes slugs
+# owned by another roster agent.
+_llm_router_agent_keys: >-
+  {%- set _items = [] -%}
+  {%- set _agents = (ai_agents | default({})) if llm_router_serve_roster_keys | bool else {} -%}
+  {#- Keyword keys: key-class labels such as standard also name lane aliases. -#}
+  {%- set _scopes = dict(
+        all={'classes': _llm_router_consumer_classes_all,
+             'groups': llm_router_d1_all_key_groups},
+        standard={'classes': _llm_router_consumer_classes_standard,
+                  'groups': llm_router_d1_standard_key_groups},
+        zdr={'classes': _llm_router_consumer_classes_zdr,
+             'groups': llm_router_d1_zdr_key_groups},
+        local={'classes': _llm_router_consumer_classes_local,
+               'groups': _llm_router_local_agent_groups},
+        public={'classes': _llm_router_consumer_classes_public,
+                'groups': _llm_router_public_agent_groups},
+      ) -%}
+  {%- set _domain = (openbao_secrets_by_domain | default({}, true))
+        .get('llm-router-agent-keys', {}) -%}
+  {%- set _base_models = [llm_router_small_model, llm_router_primary_model,
+        llm_router_large_model] -%}
+  {%- for _name, _agent in _agents.items() if _name not in (llm_router_agent_key_enabled | default({})) -%}
+  {#- Local-only agents' private work stays local regardless of the roster's cloud ceiling. -#}
+  {%- set _class = 'local'
+        if _name in (llm_router_agent_local_only | default([])) and _agent.router_key_class != 'public'
+        else _agent.router_key_class -%}
+  {%- set _scope = _scopes[_class] -%}
+  {%- set _field = (_name | replace('-', '_')) ~ '_llm_router_key' -%}
+  {%- set _app_agent = (_llm_router_app_agent_matrix
+        | selectattr('id', 'equalto', _name) | list | first) | default(none) -%}
+  {%- set _value = (_domain.get(_field, '') if _app_agent is not none
+        else (_domain.get(_field) or undef(
+          'Router key missing for roster agent ' ~ _name))) -%}
+  {%- set _zdr = _class == 'zdr' -%}
+  {%- set _models_base = (_scope.groups | unique | list
+        if _class in ['local', 'public']
+        else _base_models + _scope.groups + llm_router_agent_only_groups
+             + ([llm_router_review_aliases.local] if _zdr else [])) -%}
+  {#- Local Hatchet consumers also reach the direct inference routes. -#}
+  {%- set _direct = (llm_router_direct_route_aliases
+        if _class == 'local'
+           and (_agent.native_binding_ref | default('', true) | string).startswith('hatchet/')
+        else []) -%}
+  {%- set _models = ((_models_base + _direct)
+        | reject('in', _llm_router_agent_excluded_groups) | unique | list) -%}
+  {%- set _key = {
+        'alias': _name,
+        'value': _value,
+        'enabled': (_app_agent is none or (_value | string | length > 0)),
+        'allowed_classes': _scope.classes,
+        'models': _models,
+        'models_authoritative': true,
+        'metadata': {
+          'router_key_class': 'agent',
+          'tags': (['agent-priority']
+            if _class == 'local' else []),
+        } | dict2items | rejectattr('value', 'equalto', []) | items2dict,
+        'router_settings': {'enable_tag_filtering': true}
+          if _class == 'local' else {},
+        'object_permission': {'mcp_servers': (
+          [_app_agent.server_id] if _app_agent is not none and _app_agent.enabled
+            and _app_agent.holder == 'roster'
+          else (llm_router_mcp_default_object_permission.mcp_servers
+                if _app_agent is not none else _llm_router_trusted_hub_servers))},
+        'daily_budget': _llm_router_hermes_profile_daily_budget,
+      } -%}
+  {%- if _name in (llm_router_agent_local_only | default([])) and _class == 'local' -%}
+  {%- set _key = _key | combine(_llm_router_local_overlay, recursive=true) -%}
+  {%- endif -%}
+  {%- if _class == 'public' -%}
+  {%- set _key = _key | combine({
+        'tags': ['!zdr', '!local', '!sub', '!paid-zdr'],
+        'sensitivity_tag': '&sensitivity:public',
+        'router_settings': {'enable_tag_filtering': true},
+      }, recursive=true) -%}
+  {%- endif -%}
+  {%- if _zdr -%}
+  {%- set _key = _key | combine(_llm_router_zdr_overlay, recursive=true) -%}
+  {%- endif -%}
+  {%- set _ = _items.append(_key) -%}
+  {%- endfor -%}
+  {{ _items }}

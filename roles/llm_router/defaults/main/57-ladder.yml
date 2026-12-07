@@ -1,0 +1,125 @@
+---
+# The ordered fallback ladder is a projection of the registry's deployment
+# classes. The class of a deployment is distinct from its retention evidence:
+# a non-ZDR subscription or free deployment carries both its rung class and
+# `retains`, while standalone retaining models occupy the final class.
+#
+# Provider entries stay ordered as declared in llm-models.d/. The OpenRouter
+# slice puts its discounted/preview ZDR choices first; the provider-backed
+# Hermes entries follow it.
+llm_router_d1_paid_groups_by_class: >-
+  {%- set ns = namespace(paid_zdr=[], retains=[]) -%}
+  {%- for m in llm_router_openrouter_models
+       if not (m.benchmark_only | default(false) | bool) -%}
+  {%- set key = _llm_router_m_resolved_credentials.get(m.credential_env, '') -%}
+  {%- set _class = _llm_router_m_deployment_class_by_model[m.client_model_id] -%}
+  {%- if key | length > 0 and _class in ['paid-zdr', 'retains'] and (m.ladder | default(true) | bool) -%}
+  {%- set target = ns.paid_zdr if _class == 'paid-zdr' else ns.retains -%}
+  {%- set _discard = target.append(m.client_model_id) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       | selectattr('price_class', 'in', ['paid', 'subscription']) -%}
+  {%- if not (m.benchmark_only | default(false) | bool) -%}
+  {%- set _class = _llm_router_m_deployment_class_by_model[m.client_model_id] -%}
+  {%- if _class in ['paid-zdr', 'retains'] -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- set target = ns.paid_zdr if _class == 'paid-zdr' else ns.retains -%}
+  {%- if group not in target -%}
+  {%- set _discard = target.append(group) -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ {'paid-zdr': ns.paid_zdr | unique | list, 'retains': ns.retains | unique | list} }}
+
+llm_router_d1_rungs_by_class: >-
+  {{ {
+       'local': (_llm_router_m_hermes_local_wide_groups
+                 + _llm_router_m_hermes_local_narrow_groups) | unique | list,
+       'sub': (llm_router_opencode_fallback_groups
+               + llm_router_hermes_cloud_subscription_groups) | unique | list,
+       'paid-zdr': _llm_router_m_d1_paid_groups_by_class['paid-zdr'],
+       'free': (llm_router_hermes_cloud_free_groups
+                + llm_router_openrouter_free_groups) | unique | list,
+       'retains': _llm_router_m_d1_paid_groups_by_class['retains'],
+     } }}
+
+llm_router_d1_group_class_by_name: >-
+  {%- set ns = namespace(classes={}) -%}
+  {%- for _class in ['local', 'sub', 'paid-zdr', 'free', 'retains'] -%}
+  {%- for _group in _llm_router_m_d1_rungs_by_class[_class] -%}
+  {%- set _ = ns.classes.update({_group: _class}) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ ns.classes }}
+
+llm_router_d1_class_order: [local, sub, paid-zdr, free, retains]
+# Shared fallbacks use local, ZDR subscription, and paid-ZDR groups.
+llm_router_d1_ladder_groups: "{{ llm_router_d1_zdr_ladder_groups }}"
+# Sandbox-only model ids are granted explicitly, never inherited by class keys.
+llm_router_d1_standard_key_groups: >-
+  {{ llm_router_d1_zdr_ladder_groups
+     | difference(llm_router_sandbox_only_model_ids) }}
+llm_router_d1_all_key_groups: "{{ llm_router_d1_standard_key_groups }}"
+llm_router_d1_public_key_groups: >-
+  {{ (llm_router_d1_class_order
+      | map('extract', _llm_router_m_d1_rungs_by_class) | flatten | unique | list)
+     | difference(llm_router_sandbox_only_model_ids) }}
+llm_router_d1_zdr_key_groups: >-
+  {{ llm_router_d1_zdr_ladder_groups
+     | difference(llm_router_sandbox_only_model_ids) }}
+llm_router_d1_auto_initial_group: >-
+  {{ llm_router_primary_model }}
+
+# LiteLLM's zero-call heuristic router maps prompt difficulty onto the early
+# D1 classes, except that rendered GPU profiles supply the fast and medium
+# targets (llm_router_hermes_gpu_*_target). Every other target is within the
+# catalog-derived ladder; the ordinary fallback map continues from the selected
+# group's D1 position.
+# Free and retaining classes remain available through explicit key scopes.
+# Deployment tags filter each selected model
+# for ZDR keys, including the auto-router's internal tier selection.
+# COMPLEX and REASONING prefer the local medium group (Studio) over paid-zdr when
+# no GPU profile is active. paid-zdr stays the fallback: with no local medium group
+# rendered, the selection falls through to the original paid-zdr choice.
+llm_router_d1_auto_complex_group: >-
+  {{ llm_router_hermes_gpu_medium_target if llm_router_gpu_models | length > 0
+     else (_llm_router_m_d1_rungs_by_class['local'] | select('equalto', 'medium') | first
+        | default(_llm_router_m_d1_rungs_by_class['paid-zdr'] | first
+        | default(llm_router_primary_model, true), true)) }}
+llm_router_d1_auto_reasoning_group: >-
+  {{ llm_router_hermes_gpu_medium_target if llm_router_gpu_models | length > 0
+     else (_llm_router_m_d1_rungs_by_class['local'] | select('equalto', 'medium') | first
+        | default(_llm_router_m_d1_rungs_by_class['paid-zdr'] | last
+        | default(llm_router_primary_model, true), true)) }}
+# Tiers of the registry's complexity router (llm-models.d/15-auto-router.yml).
+# SIMPLE and MEDIUM stay on the local initial group. COMPLEX and REASONING use
+# the first rendered subscription rung, which exists only on a node holding its
+# login; without one they keep the local choices above.
+llm_router_d1_auto_router_tiers:
+  SIMPLE: "{{ llm_router_d1_auto_initial_group }}"
+  MEDIUM: "{{ llm_router_d1_auto_initial_group }}"
+  COMPLEX: >-
+    {{ llm_router_external_subscription_rungs | first
+       | default(llm_router_d1_auto_complex_group, true) }}
+  REASONING: >-
+    {{ llm_router_external_subscription_rungs | first
+       | default(llm_router_d1_auto_reasoning_group, true) }}
+
+# ZDR entry points use the same class order, restricted to names backed by
+# positive ZDR evidence. This keeps a non-ZDR subscription (sub + retains)
+# out of a strict `&zdr` key's initial auto-router target as well as its
+# ordinary fallback tail.
+llm_router_d1_zdr_rungs_by_class: >-
+  {%- set ns = namespace(rungs={}) -%}
+  {%- for _class in ['local', 'sub', 'paid-zdr'] -%}
+  {%- set ns.rungs = ns.rungs | combine({
+        _class: _llm_router_m_d1_rungs_by_class[_class]
+               | select('in', llm_router_zdr_asserted_group_names) | list}) -%}
+  {%- endfor -%}
+  {{ ns.rungs }}
+llm_router_d1_zdr_ladder_groups: >-
+  {{ (llm_router_d1_zdr_rungs_by_class['local']
+      + llm_router_d1_zdr_rungs_by_class['sub']
+      + llm_router_d1_zdr_rungs_by_class['paid-zdr']) | unique | list }}

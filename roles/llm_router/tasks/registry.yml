@@ -1,0 +1,40 @@
+---
+# Loads the fabric model registry — the single place any model name, alias,
+# tier or enabled/servable state is written (repo-root llm-models.d/).
+# Disabled candidates may keep provisional limits until they have a catalog
+# entry; enabling one requires a catalog projection before it can be rendered.
+#
+# Its own file, and not two lines inlined into main.yml, so anything that needs
+# the registry in scope loads it THE SAME WAY the converge does:
+#
+#   - ansible.builtin.include_role:
+#       name: llm_router
+#       tasks_from: registry.yml
+#
+# That matters because llm_router_registry_dir is derived from role_path, which
+# is only defined inside a role. A test that hand-rolls its own path would still
+# pass while the converge's path was broken — the drift this registry exists to
+# eliminate, reproduced one level up.
+#
+# Read-only; safe in check mode.
+# Keep the shared public entry point stable for converges and contract tests.
+- name: Load GPU model artifacts
+  ansible.builtin.import_tasks: registry-artifacts.yml
+
+- name: Resolve GPU router upstream ids from artifact references
+  ansible.builtin.set_fact:
+    llm_router_gpu_profile_registry: >-
+      {%- set ns = namespace(entries=[]) -%}
+      {%- for profile in llm_router_registry_gpu_profiles -%}
+      {%- set artifact = llm_router_model_artifacts_by_id[profile.artifact_id] -%}
+      {%- set ns.entries = ns.entries + [
+            profile | combine({'upstream_model_id': artifact.hf_repo})
+          ] -%}
+      {%- endfor -%}
+      {{ ns.entries }}
+
+- name: Project model registry through the shared catalog
+  ansible.builtin.import_tasks: registry-catalog-projection.yml
+
+- name: Validate and materialize the projected registry
+  ansible.builtin.import_tasks: registry-validation.yml

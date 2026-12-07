@@ -1,0 +1,177 @@
+---
+# The context-window escape. Split out of 37-fallback-entry-points.yml purely
+# for the token-budget gate (.token-limits.yaml) — same lazy-projection rules
+# apply: everything here reads vars from 35-/37-fallback-entry-points.yml, so
+# load order between the files does not matter.
+
+# A rung narrower than the request loses that rung, and THIS map — not the
+# ordinary one — decides what happens next. LiteLLM re-enters its fallback
+# machinery for the failing leg under the LEG's own name and consults this map
+# first (router.py::async_function_with_fallbacks, litellm 1.98.0): with the
+# map rendered but no entry for that name it re-raises WITHOUT ever reading
+# the ordinary `fallbacks` map, whereas with no map at all control falls
+# through to it. A PARTIALLY POPULATED MAP IS THEREFORE WORSE THAN NO MAP,
+# which is why these keys are derived rather than listed.
+#
+# That re-raise does NOT kill the chain that named the leg — it is caught and
+# the walk advances. (An earlier version of this comment claimed every cloud
+# rung below is then never tried; that is false. Only the shared max_fallbacks
+# budget truncates a walk.)
+#
+# WHY THE PRIMARY IS KEYED TOO — this reverses an earlier decision.
+#
+# This map used to cover only the local legs, on the reasoning that
+# "hermes-default's own overflow already resolves through the ordinary chain,
+# and adding it here would skip the local legs for requests they can serve
+# perfectly well." Both halves of that turned out to be wrong.
+#
+# The first half: an overflow on hermes-default does NOT resolve through the
+# ordinary chain, because unkeyed it never reaches that chain at all (the
+# asymmetry above). Observed as cron jobs failing with
+# ContextWindowExceededError and every rung refusing the request.
+#
+# The second half misreads what the skip costs. This map fires ONLY on a
+# context-window error, so keying the primary cannot divert an ordinary
+# request. It diverts exactly one class: a request already too large for the
+# primary. Every local leg advertises a window no larger than the primary's, so
+# a leg could never serve what the primary just refused — "requests they can
+# serve perfectly well" is an empty set here.
+#
+# The keys are derived, never listed: local legs, the auto-router groups
+# themselves, and every entry-point name above (each servable id and every
+# alias). A hand-maintained list would silently stop covering a tier the
+# moment one was added.
+#
+# THE ALIASES ARE NOT REDUNDANT WITH THE ID. Both maps are looked up under the
+# name AS TYPED, and model_group_alias resolves below the fallback handler, so
+# an alias and its target are separate keys inheriting nothing from each other.
+# Keying the id alone leaves alias callers on the partial-map path above.
+llm_router_context_window_escape_groups: >-
+  {%- set ns = namespace(groups=_llm_router_m_local_fallback_groups | list) -%}
+  {%- for m in llm_router_hermes_virtual_models -%}
+  {%- set group = m.route_group | default(m.client_model_id) -%}
+  {%- if group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- for target in llm_router_entry_point_names -%}
+  {%- if target and target not in ns.groups
+        and target not in llm_router_cross_modality_fail_fast_names -%}
+  {%- set ns.groups = ns.groups + [target] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+# Renders nothing when no cloud rung is credentialed — an empty target list is
+# not "no map", and LiteLLM would take the empty branch and fall back to
+# nowhere instead of surfacing the real error. The escape target is every
+# wider-than-primary rung the six-segment chain can hold, not only the
+# hermes-cloud tier: an OpenCode or free rung serves an over-long
+# request exactly as well as an alibaba/gemini/openrouter one does.
+llm_router_context_window_wider_groups: >-
+  {{ (llm_router_hermes_cloud_only_fallback_groups
+      + llm_router_opencode_fallback_groups
+      + llm_router_openrouter_free_groups) | unique | list }}
+
+# Explicit entry-point overrides can intentionally stop at narrower rungs.
+# CI Luna is wider but only belongs to the private review chain, so include it
+# in the override projection without adding it to shared entry-point escapes.
+llm_router_context_window_override_wider_groups: >-
+  {{ (llm_router_context_window_wider_groups + llm_router_ci_luna_groups)
+     | unique | list }}
+llm_router_small_alias_local_zdr_entrypoint: >-
+  {{ llm_router_small_capability_name in llm_router_model_group_aliases
+     and llm_router_model_group_aliases.get(llm_router_small_capability_name)
+         == llm_router_primary_large_model
+     and llm_router_primary_large_model in llm_router_rendered_capability_names
+     and llm_router_d1_group_class_by_name.get(llm_router_primary_large_model) == 'local'
+     and llm_router_small_capability_name in llm_router_zdr_entry_point_names }}
+llm_router_small_alias_zdr_context_window_targets: >-
+  {%- set _override = llm_router_entry_point_fallback_overrides.get(llm_router_small_capability_name) -%}
+  {%- set _wider = (_override | intersect(llm_router_context_window_override_wider_groups))
+        if _override is not none else llm_router_context_window_wider_groups -%}
+  {{ _wider | reject('in', llm_router_zdr_unasserted_terminal_rungs) | list }}
+llm_router_context_window_no_wider_entry_points: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for _name, _chain in llm_router_entry_point_fallback_overrides.items() -%}
+  {%- if _chain | intersect(llm_router_context_window_override_wider_groups) | length == 0 -%}
+  {%- set ns.names = ns.names + [_name] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- if llm_router_small_alias_local_zdr_entrypoint
+        and llm_router_small_alias_zdr_context_window_targets | length == 0 -%}
+  {%- set ns.names = ns.names + [llm_router_small_capability_name] -%}
+  {%- endif -%}
+  {{ ns.names | unique | list }}
+#
+# fast/subagent (55-roles.yml) ADD TWO MORE KEYS here — a DIFFERENT failure
+# mode from the block above. Those two DB-seeded roles' ORDINARY fallback
+# chain is local-only (hermes-local-4080 -> the Mac Studio primary, nothing
+# else) and does NOT reach a cloud rung on a busy/timeout/etc failure — see
+# 55-roles.yml. A too-large-for-the-4080 request is a genuinely different
+# failure mode, evaluated against the ROLE'S OWN advertised window (32768,
+# hermes-local-4080's) at depth 0, before any chain walk begins: this is what
+# `subagent` already depended on before this PR (it used to target `long`
+# directly), so this key preserves that existing capability rather than
+# adding a new one — an oversized subagent call must still reach the
+# >200k-context rung, not fail outright the way ordinary contention now does.
+#
+llm_router_context_window_fallbacks: >-
+  {%- set ns = namespace(pairs=[]) -%}
+  {#- Every non-local chain group's OWN ordinary fallback entry
+      (58-review-roles.yml, llm_router_hermes_own_fallback_by_group) is now
+      the chain's own tail after it, which can be wider than the group
+      itself (an early rung's narrower context window vs. a later rung's
+      wider one, further down its own tail), so it needs the same escape
+      here or a context-window error there dead-ends instead of reaching it
+      (this map's all-or-nothing rule, same as every other escape above).
+      Reuses the identical tail, never a fresh list, and skips the terminal
+      member(s) (empty tail -- nothing to escape to). This pass runs FIRST:
+      the config template keeps the first entry per name, so a name that is
+      both an override and an escape group takes the override's own tail. -#}
+  {%- for _name, _tail in llm_router_hermes_own_fallback_by_group.items() -%}
+  {%- set _tail = llm_router_entry_point_fallback_overrides.get(_name, _tail) -%}
+  {%- if _name not in llm_router_local_only_fail_fast_names and _tail | length > 0 -%}
+  {%- set ns.pairs = ns.pairs + [{_name: _tail}] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- if llm_router_context_window_wider_groups | length > 0
+        or llm_router_entry_point_fallback_overrides | length > 0 -%}
+  {%- for group in llm_router_context_window_escape_groups -%}
+  {%- if group not in llm_router_local_only_fail_fast_names -%}
+  {%- set _override = llm_router_entry_point_fallback_overrides.get(group) -%}
+  {%- set _wider = (_override | intersect(llm_router_context_window_override_wider_groups))
+        if _override is not none else llm_router_context_window_wider_groups -%}
+  {%- if group == llm_router_small_capability_name
+        and llm_router_small_alias_local_zdr_entrypoint -%}
+  {%- set _wider = llm_router_small_alias_zdr_context_window_targets -%}
+  {%- endif -%}
+  {%- if _wider | length > 0 -%}
+  {%- set ns.pairs = ns.pairs + [{group: _wider}] -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endif -%}
+  {#- Light names (light, fast, cheap and the small rung) get an EXPLICIT EMPTY
+      context-window entry: an over-long request is refused, never escaped. An
+      empty list is a refusal in LiteLLM: the context-window branch runs the empty
+      chain, raises, and never reaches the ordinary fallbacks
+      (litellm/router.py:7539). An escape to the primary rung would be walked with
+      the primary's own chain, which holds remote rungs: the hop's own name wins the
+      lookup (litellm/router_utils/fallback_event_handlers.py:397-430). -#}
+  {%- for _name in llm_router_light_lane_local_only_names -%}
+  {%- set ns.pairs = ns.pairs + [{_name: []}] -%}
+  {%- endfor -%}
+  {#- Every other role: a request wider than its local rungs skips straight to
+      the role's own external rungs. With this map present, a group it does
+      not key RAISES on a context-window error instead of walking its
+      ordinary fallbacks (router.py::async_function_with_fallbacks, litellm
+      1.98.0), so a role with external rungs but no key here dead-ends. -#}
+  {%- set _local = _llm_router_m_local_fallback_groups + [llm_router_primary_model] + llm_router_all_servable_models -%}
+  {%- for d in llm_router_role_deployments -%}
+  {%- set _wider = d.fallbacks | reject('in', _local) | list -%}
+  {%- if _wider | length > 0 -%}
+  {%- set ns.pairs = ns.pairs + [{d.role: _wider}] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.pairs }}

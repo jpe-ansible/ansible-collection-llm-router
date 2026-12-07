@@ -1,0 +1,129 @@
+---
+# --- OpenRouter egress tier (paid-SaaS; one provider key) ---------------------
+# OpenRouter-hosted models, served under their REAL upstream ids. NEVER part of
+# any fallback chain — a flaky/rate-limited upstream must not be able to degrade
+# the local brain; consumers opt in by requesting the id explicitly. Each entry
+# shares the one `OPENROUTER_API_KEY` supplied to LiteLLM. Exact registry ids
+# and the provider policy are the allowlist; credentials are not model ACLs.
+# If the provider key is absent the tier renders nothing.
+#
+# THE ONE EXCEPTION: an enabled `:free`-suffixed id from THIS tier, and only
+# that, joins the Hermes fallback chain — in the terminal free_zdrless
+# segment defined in 36-hermes-cloud-segments.yml
+# (llm_router_openrouter_free_groups). Terminal position is why the rule
+# above still holds in spirit: nothing can reach it before every other rung
+# has already failed, so a flaky free upstream degrades a request that would
+# otherwise have failed outright, never one a wider rung could have served.
+llm_router_openrouter_models: >-
+  {{ llm_router_registry_enabled | selectattr('tier', 'equalto', 'openrouter') | list }}
+
+# The registry entries are the sole allowlist: every reachable OpenRouter model
+# is an enabled registry entry, and no openrouter/* passthrough is rendered.
+
+# --- Rate ceilings on paid egress (what this proxy CAN enforce) --------------
+# Per-deployment request, token and concurrency limits, applied to every
+# OpenRouter entry. LiteLLM's Router evaluates these in process, so they need
+# no storage backend and work on this DB-less proxy exactly as written.
+#
+# HONEST SCOPE — read before treating these as a spend cap. They are per
+# INSTANCE, and llm_router_group is a three-member pool: config renders in
+# parallel and restarts roll serially in playbooks/llm-serving.yml. The
+# estate-wide ceiling is therefore
+# three times each number below, and a member restart resets its own counters.
+# They bound the RATE at which spend can accumulate; they are not a spend cap
+# and must not be described as one.
+#
+# They remain per-instance even now that a spend cap exists below: they bound
+# the RATE at which spend accumulates, which is what stops a runaway caller
+# exhausting a whole period before the shared counter observes it. Do not
+# describe them as the cap.
+llm_router_openrouter_rpm: 60
+llm_router_openrouter_tpm: 200000
+llm_router_openrouter_max_parallel_requests: 4
+# The metered band on the shared order scale documented in 32-opencode.yml.
+# Ordering only ranks deployments that share one model_name, and no metered
+# entry shares a name with a subscription one, so this ranks nothing today.
+llm_router_openrouter_default_order: 70
+
+# --- Shared spend store, and the spend cap it makes real ---------------------
+# This block reverses a deliberate removal, so the reasoning for the removal
+# matters. A budget was configured here once and backed out, because
+# `router_settings.provider_budget_config` tracks spend in REDIS and this proxy
+# had none: llm_router_group is a three-member pool whose configs render in
+# parallel and restarts roll serially in playbooks/llm-serving.yml, so each
+# member would have counted only its own spend. The rendered config would have
+# advertised a ceiling that was really 3x, and each member restart would have
+# reset its local counter. A control that reports a limit it
+# does not hold is worse than an absent one, so it went.
+#
+# What changed is the premise, not the judgement: there is now a shared store
+# (roles/redis), so the ceiling is a single estate-wide number rather than
+# three private ones, and it survives a member restart. The cap below is real
+# in a way the earlier one was not.
+#
+# HONEST SCOPE, because "a budget exists" is not the same as "spend is capped
+# right now". LiteLLM reads through a DualCache — in-memory first, Redis on
+# miss — so if Redis becomes unreachable the ceiling degrades back to
+# per-member counting rather than failing closed. That is the right trade for
+# the fabric's single front door (a store outage must not take serving down
+# with it), but it means Redis is a CORRECTNESS dependency, not just an
+# optimisation. The assert in tasks/assert.yml is what stops a budget from
+# being rendered without one.
+#
+# What is still deliberately NOT here: `fail_closed_budget_enforcement`.
+# It is a `general_settings` key, not a router_settings one, and it governs
+# LiteLLM's key/team/user/org/tag budgets — the virtual-key system backed by
+# POSTGRES. Its documented behaviour is to validate spend against "the
+# authoritative database" and return 503 when spend can be verified against
+# neither Redis nor the database.
+#
+# The DATABASE PREMISE HAS CHANGED and the conclusion has not. This proxy
+# carries Postgres and issues budgeted virtual keys; the inference-direct-only key is the
+# intentional unbudgeted exception. Fail-closed mode remains off because it
+# turns a simultaneous Redis/database accounting outage into 503s at the
+# fabric's only front door. Budget enforcement otherwise uses the available
+# store and its normal fallback behavior.
+#
+# Revisit this only if fail-closed budget enforcement becomes an explicit
+# availability tradeoff, not as a side effect of adding another key.
+#
+# Empty by default: the cap is only rendered when a store is configured, so a
+# deployment without one gets no budget rather than a dishonest one.
+llm_router_redis_host: ""
+llm_router_redis_port: "{{ tofu_data.constants.service_ports.redis_default }}"
+# Separate LiteLLM's router budget/cooldown client from its cache/spend client.
+# The fast-subagent lock callback was retired on develop; this change adds no
+# lock client or key and does not alter its former semantics.
+llm_router_redis_db: 1
+llm_router_cache_redis_db: 2
+llm_router_redis_password: >-
+  {{ bao_local_llm_secrets.LLM_ROUTER_REDIS_PASSWORD
+     | mandatory('LLM_ROUTER_REDIS_PASSWORD must be set in the environment') }}
+
+# Period ceiling on OpenRouter egress, in USD. Enforced by the router against
+# the shared store above, so it binds every caller — including a noncompliant
+# or compromised one — rather than only the callers that choose to read the
+# policy. Caller-side escalation rules still apply; they are now a first line
+# rather than the only one.
+#
+# ZERO in the ROLE, set together with the store in group_vars/llm_router_group.
+# The role must be able to converge honestly on a deployment that has no shared
+# store — that configuration ran for good reason and is not a defect — so the
+# default here is "no budget", not "a budget nobody can enforce". Turning the
+# ceiling on is one edit that sets this and llm_router_redis_host together, and
+# assert-budget-backing.yml fails the build if anything ever sets one without
+# the other.
+llm_router_openrouter_budget_limit: 0
+# WEEKLY, not daily. Egress is bursty: most days finish under the ceiling and a
+# few run into it, so a per-day bucket discards the unused majority and then
+# refuses on the days that need the headroom. The limit set alongside this in
+# group_vars is deliberately NOT seven times the old daily figure — a burst day
+# gains headroom while the worst-case spend per week falls. The cost is
+# recovery latency: an exhausted window holds until it rolls, which is longer
+# than a day. See inventory/group_vars/llm_router_group.yml for the full trade.
+llm_router_openrouter_budget_period: 7d
+
+# Lifetime, in seconds, of an opt-in response-cache entry in the shared store.
+# Bounded so cache entries expire on their own: the store runs noeviction
+# (roles/redis), so entries without an expiry would only grow.
+llm_router_response_cache_ttl: 3600

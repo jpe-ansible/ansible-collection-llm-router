@@ -1,0 +1,218 @@
+---
+# Budget/store coupling contract. Its own file so a test can import exactly this
+# assert and prove the failure path, rather than restating its condition where
+# the two could drift apart. Imported by assert.yml.
+
+# The file is imported once per host in a normal converge. Standalone contract
+# tests may import it again after changing facts, so each import snapshots the
+# current inputs before the asserts reuse their results.
+- name: Materialize budget assertion source projections
+  ansible.builtin.set_fact:
+    _llm_router_budget_assert_virtual_keys: "{{ llm_router_virtual_keys | default([]) }}"
+    _llm_router_budget_assert_key_scope: "{{ _llm_router_key_scope_all | default([]) | list }}"
+    _llm_router_budget_assert_cloud_models: "{{ _llm_router_m_hermes_cloud_models_credentialed | default([]) }}"
+  no_log: true
+
+- name: Materialize budget assertion result lists
+  ansible.builtin.set_fact:
+    # Gated on an actual monthly_budget being declared, NOT on any cloud
+    # fallback group existing — hermes-cloud-free deliberately has no budget
+    # (a free preset has no spend to bound), and the local (hermes-local) tier
+    # never carries one either, so neither should force a Redis requirement.
+    # The default([]) guards above cover a test that imports this file
+    # standalone, without ever loading the model registry.
+    _llm_router_budgeted_groups: >-
+      {%- set _out = [] -%}
+      {%- for _m in _llm_router_budget_assert_cloud_models
+           if _m.monthly_budget is defined or _m.max_budget is defined -%}
+      {%- set _discard = _out.append(_m.fallback_group | default(_m.route_group)) -%}
+      {%- endfor -%}
+      {{ _out | unique | list }}
+    # `| float > 0`, never `equalto(0)` — the same numeric coercion
+    # seed-keys.yml's own body already uses. A YAML string re-quoting of a
+    # Jinja reference (`"{{ _llm_router_key_daily_budget }}"`, the
+    # workstation entries in 56b-workstation-keys.yml) can fold that value to the
+    # STRING '0' rather than the int/float 0, and `equalto(0)` never matches
+    # a string against a number — every such key would then count as
+    # budgeted even with no database, defeating the key-budget assert.
+    _llm_router_budgeted_key_aliases: >-
+      {%- set _out = [] -%}
+      {%- for _k in _llm_router_budget_assert_virtual_keys -%}
+      {%- if (_k.daily_budget | default(0) | float) > 0 -%}
+      {%- set _discard = _out.append(_k.alias) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ _out }}
+    # Same `| float` coercion as _llm_router_budgeted_key_aliases, for the same reason.
+    _llm_router_oversized_key_budgets: >-
+      {%- set _ceiling = llm_router_openrouter_budget_limit | default(0) | float -%}
+      {%- set _out = [] -%}
+      {%- for _k in _llm_router_budget_assert_virtual_keys -%}
+      {%- set _budget = _k.daily_budget | default(0) | float -%}
+      {%- if _budget > 0 and _budget >= _ceiling -%}
+      {%- set _discard = _out.append(_k.alias) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ _out }}
+    # Same superset test as the scope itself: a key whose model list covers
+    # every entry _llm_router_key_scope_all names — the id set a human chat UI
+    # may select from — is full-scope, whether or not it happens to be built
+    # FROM that exact variable.
+    #
+    # Gated on llm_router_db_host directly (the same self-arming gate every
+    # budget here uses): with no router database, 56-virtual-keys.yml's
+    # _llm_router_key_daily_budget derivation is HONESTLY 0 for every key,
+    # full-scope or not, matching "no budget claimed" rather than the defect
+    # this assert exists to catch. Only once a database exists does a
+    # full-scope key with no budget mean anything.
+    _llm_router_unbudgeted_full_scope_keys: >-
+      {%- set _full = _llm_router_budget_assert_key_scope -%}
+      {%- set _out = [] -%}
+      {%- if (llm_router_db_host | default('') | trim | length > 0) -%}
+      {%- for _k in _llm_router_budget_assert_virtual_keys -%}
+      {%- if _full | length > 0
+         and (_full | difference(_k.models | default([]))) | length == 0
+         and (_k.daily_budget | default(0) | float) <= 0 -%}
+      {%- set _discard = _out.append(_k.alias) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ _out }}
+  no_log: true
+
+- name: Materialize budget assertion booleans
+  ansible.builtin.set_fact:
+    _llm_router_any_deployment_budget: "{{ _llm_router_budgeted_groups | length > 0 }}"
+    _llm_router_any_key_budget: "{{ _llm_router_budgeted_key_aliases | length > 0 }}"
+
+- name: Assert a rendered spend budget is backed by a shared store
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      # A budget may exist only when a store does. The reverse is fine: a store
+      # with no budget is merely unused, not dishonest.
+      - not (llm_router_openrouter_budget_limit | default(0) | float > 0)
+        or (llm_router_redis_host | default('') | trim | length > 0)
+      - not _llm_router_any_deployment_budget
+        or (llm_router_redis_host | default('') | trim | length > 0)
+    fail_msg: >-
+      Provider or deployment spend budget configured with no shared store
+      (roles/llm_router/tasks/assert-budget-backing.yml).
+      llm_router_openrouter_budget_limit is
+      {{ llm_router_openrouter_budget_limit | default(0) }} but
+      llm_router_redis_host is empty.
+      Budgeted deployments={{ _llm_router_budgeted_groups }}.
+      LiteLLM tracks provider and deployment spend in Redis. llm_router_group is a multi-member
+      pool whose config renders in parallel and restarts roll serially, so with no shared store each member counts only
+      its OWN spend: the rendered config would advertise a ceiling that is
+      really N times the number written, and each member restart would reset its
+      local counter. An operator reading that config would believe in a limit that does not
+      hold — which is worse than reading no limit at all, and is exactly why the
+      earlier unbacked budget was backed out rather than left in.
+      Either set llm_router_redis_host (roles/redis) or leave the budget at 0.
+    success_msg: >-
+      {{ 'Every rendered provider or deployment budget is backed by a shared store.'
+         if ((llm_router_openrouter_budget_limit | default(0) | float > 0)
+             or _llm_router_any_deployment_budget)
+         else 'No spend budget configured; nothing to back.' }}
+
+# Per-KEY budgets are a different backing store than provider/deployment
+# budgets above: LiteLLM persists a key's spend and max_budget in its own
+# Postgres row, not Redis, so a key budget's honesty condition is the router
+# database rather than the shared cache. Same shape: reconcile-key-budgets.yml
+# is what actually pushes the value, but it is gated on this same
+# llm_router_db_host check in main.yml — this assert exists so a config that
+# somehow declares a daily_budget on a virtual key with no database fails
+# loudly here too, rather than only via that task silently never running.
+- name: Assert a rendered key budget is backed by the router database
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - not _llm_router_any_key_budget
+        or (llm_router_db_host | default('') | trim | length > 0)
+    fail_msg: >-
+      A virtual key declares daily_budget with no router database configured
+      (roles/llm_router/tasks/assert-budget-backing.yml).
+      Budgeted key aliases={{ _llm_router_budgeted_key_aliases }}.
+      LiteLLM tracks key spend and max_budget in its own database, not Redis;
+      with llm_router_db_host empty, seed-keys.yml/reconcile-key-budgets.yml
+      never run (main.yml gates both on it), so the budget declared here is
+      never actually sent to the proxy. Set llm_router_db_host (roles/postgres)
+      or drop daily_budget from the affected key(s).
+    success_msg: >-
+      {{ 'Every rendered key budget is backed by the router database.'
+         if _llm_router_any_key_budget
+         else 'No key budget configured; nothing to back.' }}
+
+# A key budget at or above the provider's own weekly ceiling defeats the
+# reason a per-key cap exists at all: one caller could then drain the whole
+# provider budget by itself, which is exactly what per-key budgets are meant
+# to prevent. The key cap resets daily and the provider ceiling is weekly, so
+# this plain numeric compare bounds one day's spend against the whole week's
+# ceiling; it does not express the two periods as equal.
+- name: Assert every key budget sits below the provider's weekly ceiling
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_oversized_key_budgets | length == 0
+    fail_msg: >-
+      A virtual key's daily_budget is not below the provider's own weekly
+      ceiling (roles/llm_router/tasks/assert-budget-backing.yml).
+      Oversized keys={{ _llm_router_oversized_key_budgets }},
+      llm_router_openrouter_budget_limit={{ llm_router_openrouter_budget_limit | default(0) }}.
+      A key allowed to spend the whole provider ceiling by itself defeats the
+      reason per-key budgets exist. Lower the key's daily_budget in
+      56-virtual-keys.yml.
+    success_msg: "Every key budget is strictly below the provider's weekly ceiling."
+
+# "No single caller can drain the whole provider ceiling by itself" (the
+# reason per-key budgets exist at all) only holds if every key that CAN reach
+# every model actually carries a budget. A full-scope key with none is the
+# same defect the assert above catches for an oversized one, reached from the
+# other direction: nothing bounds it at all, so it alone could exhaust the
+# provider's weekly ceiling with room to spare.
+- name: Assert every full-model-scope key declares a budget
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_unbudgeted_full_scope_keys | length == 0
+    fail_msg: >-
+      Full-model-scope virtual key(s) {{ _llm_router_unbudgeted_full_scope_keys }}
+      declare no daily_budget (roles/llm_router/tasks/assert-budget-backing.yml).
+      A key whose model list covers every servable id, alias and agent can
+      reach any deployment this proxy carries, so with no budget it alone
+      could drain the whole provider ceiling — exactly what per-key budgets
+      exist to prevent. Add a daily_budget in 56-virtual-keys.yml.
+    success_msg: "Every full-model-scope key declares a budget."
+
+# Naming a host is not reaching it. roles/redis makes AUTH mandatory and has no
+# passwordless branch, so an empty password here does not degrade to an
+# unauthenticated connection that happens to work — every LiteLLM call to the
+# store is refused. And it is refused SILENTLY: spend reads fall back through
+# the DualCache to per-member in-memory counting, which is the exact dishonest
+# ceiling the host check above exists to prevent, arrived at by a different
+# route. The host leg alone would pass this configuration.
+- name: Assert the shared store backing a budget is actually reachable
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - not (llm_router_openrouter_budget_limit | default(0) | float > 0)
+        or (llm_router_redis_password | default('') | trim | length > 0)
+      - not _llm_router_any_deployment_budget
+        or (llm_router_redis_password | default('') | trim | length > 0)
+    fail_msg: >-
+      Provider or deployment spend budget configured with no store credential
+      (roles/llm_router/tasks/assert-budget-backing.yml).
+      llm_router_openrouter_budget_limit is
+      {{ llm_router_openrouter_budget_limit | default(0) }} against host
+      '{{ llm_router_redis_host | default('') }}', but
+      llm_router_redis_password is empty — neither the OpenBao field
+      secret/ai/llm-router LLM_ROUTER_REDIS_PASSWORD nor the
+      LLM_ROUTER_REDIS_PASSWORD env fallback resolved. roles/redis requires
+      AUTH, so every spend read and write would be refused and the ceiling
+      would silently degrade to per-member counting.
+    success_msg: >-
+      {{ 'Store credential present, so the ceiling is enforceable.'
+         if ((llm_router_openrouter_budget_limit | default(0) | float > 0)
+             or _llm_router_any_deployment_budget)
+         else 'No spend budget configured; no credential needed.' }}

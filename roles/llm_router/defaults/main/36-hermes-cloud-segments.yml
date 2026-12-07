@@ -1,0 +1,191 @@
+---
+# The three new fallback segments A3 adds (opencode_sub, or_zdr_paid split,
+# free_zdrless), split out of 35-hermes-cloud.yml which hit the repo's
+# per-file token budget (.token-limits.yaml) once these were added. Loaded
+# alongside it — load order among defaults/main files does not matter,
+# only the dependency each var expresses in its own Jinja.
+
+# Claude models are never a fallback target.
+llm_router_fallback_excluded_model_pattern: '(?i)claude|anthropic'
+
+# The cloud-only set splits on its explicit registry price class. Keeping that
+# class separate from price metadata prevents an absent accounting rate from
+# changing a rung's routing segment.
+# Entries marked `hermes_chain: false` (the Codex rungs) are ladder rungs
+# only: they never join the brain's own chain, which keeps its order.
+llm_router_hermes_cloud_paid_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       | selectattr('price_class', 'equalto', 'paid')
+       | rejectattr('hermes_chain', 'defined')
+       | rejectattr('review_private_only', 'defined') -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- if not (m.benchmark_only | default(false) | bool)
+        and m.client_model_id not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+# A `price_class: subscription` entry is neither paid nor free —
+# 58-review-roles.yml places it between the two. The subscription marker stays
+# on each entry as an agreeing provider fact. The provider API-key rung behind
+# it, ladder-only as well:
+llm_router_hermes_cloud_subscription_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       | selectattr('price_class', 'equalto', 'subscription')
+       | rejectattr('review_private_only', 'defined') -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- if not (m.benchmark_only | default(false) | bool)
+        and m.client_model_id not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+llm_router_hermes_cloud_api_key_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       | selectattr('hermes_chain', 'defined')
+       | rejectattr('subscription', 'defined') -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- if not (m.benchmark_only | default(false) | bool)
+        and m.client_model_id not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+llm_router_hermes_cloud_free_groups: >-
+  {%- set ns = namespace(groups=[]) -%}
+  {%- for m in _llm_router_m_hermes_cloud_models_credentialed
+       | selectattr('price_class', 'equalto', 'free') -%}
+  {%- set group = m.fallback_group | default(m.route_group) -%}
+  {%- if not (m.benchmark_only | default(false) | bool)
+        and m.client_model_id not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in (llm_router_benchmark_only_model_names | default([]))
+        and group not in ns.groups -%}
+  {%- set ns.groups = ns.groups + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.groups }}
+
+# OpenCode Go subscription tier as two sub-class fallback segments. Registry
+# privacy evidence owns the split; sandbox-only entries stay out of shared
+# fallback chains and are granted only to the sandbox key.
+llm_router_opencode_zdr_fallback_groups: >-
+  {%- set ns = namespace(models=[]) -%}
+  {%- for m in llm_router_opencode_models
+       if m.client_model_id not in llm_router_benchmark_only_model_names
+          and (m.route_group | default(m.client_model_id)) not in llm_router_benchmark_only_model_names -%}
+  {%- set key = _llm_router_m_resolved_credentials.get(m.credential_env, '') -%}
+  {%- set group = m.route_group | default(m.client_model_id) -%}
+  {%- set _group_members = llm_router_opencode_models
+        | selectattr('route_group', 'defined')
+        | selectattr('route_group', 'equalto', group) | list -%}
+  {%- set members = _group_members
+        | rejectattr('client_model_id', 'in', llm_router_benchmark_only_model_names) | list -%}
+  {%- if m.route_group is not defined -%}
+  {%- set members = [m] -%}
+  {%- endif -%}
+  {%- set excluded = namespace(
+        value=(
+          group | regex_search(llm_router_fallback_excluded_model_pattern)
+        ) is not none) -%}
+  {%- set all_zdr = namespace(value=true) -%}
+  {%- for member in members -%}
+  {%- set member_client_excluded = (member.client_model_id
+        | regex_search(llm_router_fallback_excluded_model_pattern)) is not none -%}
+  {%- set member_upstream_excluded = (member.upstream_model_id | default('')
+        | regex_search(llm_router_fallback_excluded_model_pattern)) is not none -%}
+  {%- if member_client_excluded or member_upstream_excluded -%}
+  {%- set excluded.value = true -%}
+  {%- endif -%}
+  {%- if not _llm_router_m_registry_zdr_by_model[member.client_model_id] -%}
+  {%- set all_zdr.value = false -%}
+  {%- endif -%}
+  {%- if 'sandbox-only' in (member.tags | default([])) -%}
+  {%- set all_zdr.value = false -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- if key | length > 0 and all_zdr.value and not excluded.value and group not in ns.models -%}
+  {%- set ns.models = ns.models + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.models }}
+# Training-tier groups (llm_router_training_tier_group_names, 59-key-scopes.yml)
+# are left out: their provider trains on request data, so no class ladder, review
+# chain or fallback entry built from this segment may carry them to a non-public key.
+llm_router_opencode_retaining_fallback_groups: >-
+  {%- set ns = namespace(models=[]) -%}
+  {%- for m in llm_router_opencode_models
+       if m.client_model_id not in llm_router_benchmark_only_model_names
+          and (m.route_group | default(m.client_model_id)) not in llm_router_benchmark_only_model_names -%}
+  {%- set key = _llm_router_m_resolved_credentials.get(m.credential_env, '') -%}
+  {%- set group = m.route_group | default(m.client_model_id) -%}
+  {%- set _group_members = llm_router_opencode_models
+        | selectattr('route_group', 'defined')
+        | selectattr('route_group', 'equalto', group) | list -%}
+  {%- set members = _group_members
+        | rejectattr('client_model_id', 'in', llm_router_benchmark_only_model_names) | list -%}
+  {%- if m.route_group is not defined -%}
+  {%- set members = [m] -%}
+  {%- endif -%}
+  {%- set excluded = namespace(
+        value=(
+          group | regex_search(llm_router_fallback_excluded_model_pattern)
+        ) is not none) -%}
+  {%- set all_retaining = namespace(value=true) -%}
+  {%- for member in members -%}
+  {%- set member_client_excluded = (member.client_model_id
+        | regex_search(llm_router_fallback_excluded_model_pattern)) is not none -%}
+  {%- set member_upstream_excluded = (member.upstream_model_id | default('')
+        | regex_search(llm_router_fallback_excluded_model_pattern)) is not none -%}
+  {%- if member_client_excluded or member_upstream_excluded -%}
+  {%- set excluded.value = true -%}
+  {%- endif -%}
+  {%- if _llm_router_m_registry_zdr_by_model[member.client_model_id] -%}
+  {%- set all_retaining.value = false -%}
+  {%- endif -%}
+  {%- if 'sandbox-only' in (member.tags | default([])) -%}
+  {%- set all_retaining.value = false -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- if key | length > 0 and all_retaining.value and not excluded.value and group not in ns.models
+        and group not in llm_router_training_tier_group_names -%}
+  {%- set ns.models = ns.models + [group] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.models }}
+llm_router_opencode_fallback_groups: >-
+  {{ llm_router_opencode_zdr_fallback_groups
+     + llm_router_opencode_retaining_fallback_groups }}
+
+# free_zdrless: the final ZDRless free segment before the shared non-ZDR
+# continuation. A DELIBERATE, NARROW exception to
+# the "OpenRouter's general tier is never part of any fallback chain"
+# boundary 30-openrouter.yml states for the metered allowlist — that boundary
+# protects the brain from a flaky general-purpose model degrading it; a
+# genuinely free (`:free`-suffixed) id carries no such risk beyond what
+# hermes-cloud-free already accepts, and this segment exists so the chain has
+# a low-cost rung even when hermes-cloud-free's own upstream is down. No ZDR
+# claim is made for these ids — that is what "zdrless" names — so they sit
+# after every local and asserted-ZDR rung. The original Hermes ladder's
+# non-ZDR continuation follows them. The private Hermes key
+# excludes these deployments through tag filtering. Same credential
+# (OPENROUTER_API_KEY) as the rest of the general tier.
+llm_router_openrouter_free_groups: >-
+  {%- set ns = namespace(models=[]) -%}
+  {%- for m in llm_router_openrouter_models
+       | selectattr('client_model_id', 'match', '.*:free$')
+       if m.client_model_id not in llm_router_benchmark_only_model_names -%}
+  {%- set key = _llm_router_m_resolved_credentials.get(m.credential_env, '') -%}
+  {%- if key | length > 0 -%}
+  {%- set ns.models = ns.models + [m.client_model_id] -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.models }}

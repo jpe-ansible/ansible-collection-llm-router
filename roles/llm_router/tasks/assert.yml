@@ -1,0 +1,184 @@
+---
+# Layer 1 — render-time contract assertions for the LiteLLM router config.
+#
+# Guards the "compress-death trap": if the model a consumer requests (the Hermes
+# brain, Open WebUI's default) is NOT a first-class large/GPU entry carrying a
+# non-null context_window, the request falls through to the "*" wildcard
+# passthrough, LiteLLM resolves max_input_tokens to null, and every downstream
+# caller compresses its context to death. This is the render-time half of the
+# check; the hermes_agent Layer 2 gate proves it end-to-end against the live
+# router.
+#
+# Imported at the top of tasks/main.yml so it inherits the `llm_router` tag and
+# always runs with the role. Read-only throughout — but no longer offline: the
+# last two imports below reach the network (a DNS lookup, then a model-listing
+# GET), and both force themselves to run in check mode rather than reporting a
+# check they skipped.
+
+- name: Assert the data-exfiltration guardrail is declared
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _exfiltration_guardrails | length == 1
+      - _exfiltration_guardrails[0].litellm_params.guardrail | default('') == 'litellm_content_filter'
+      - _exfiltration_guardrails[0].litellm_params.mode | default('') == 'pre_call'
+      - _exfiltration_guardrails[0].litellm_params.default_on | default(false) is sameas true
+      - >-
+        _exfiltration_guardrails[0].litellm_params.categories | default([])
+        | selectattr('category', 'equalto', 'prompt_injection_data_exfiltration')
+        | selectattr('enabled', 'sameas', true) | selectattr('action', 'equalto', 'BLOCK')
+        | list | length == 1
+    fail_msg: >-
+      llm_router_guardrails must declare exactly one 'Prompt Injection: Data Exfiltration'
+      guardrail: litellm_content_filter, pre_call, default_on, with its category enabled to BLOCK.
+  vars:
+    _exfiltration_guardrails: >-
+      {{ llm_router_guardrails | default([])
+         | selectattr('guardrail_name', 'equalto', 'Prompt Injection: Data Exfiltration') | list }}
+
+- name: Assert managed keys, profiles, and team defaults respect privacy grants
+  ansible.builtin.import_tasks: assert-privacy-grants.yml
+
+- name: Assert every brain model consumers request is a tuned router entry (not the wildcard)
+  ansible.builtin.import_tasks: assert-safe-models.yml
+
+- name: Assert registry aliases and capability deployment orders are unambiguous
+  ansible.builtin.import_tasks: assert-capabilities.yml
+
+- name: Assert Hindsight containment uses a reserved non-model sentinel
+  ansible.builtin.import_tasks: assert-hindsight-key-model.yml
+
+- name: Assert database role and model-group alias names are disjoint
+  ansible.builtin.import_tasks: assert-role-alias-disjoint.yml
+
+- name: Assert Hermes cloud route classes are explicit and valid
+  ansible.builtin.import_tasks: assert-hermes-cloud-price-class.yml
+
+- name: Check dropped Hermes cloud models against their seeded fields
+  ansible.builtin.import_tasks: assert-hermes-cloud-credentialed-models.yml
+
+- name: Assert every registry alias targets an advertised capability or cloud model
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - >-
+        llm_router_model_group_aliases | dict2items | map(attribute='value')
+        | difference(llm_router_registry_enabled_route_names
+                     + llm_router_long_context_alias_ids) | length == 0
+    fail_msg: >-
+      Unroutable registry alias target(s)
+          [{{ llm_router_model_group_aliases | dict2items | map(attribute='value')
+              | difference(llm_router_registry_enabled_route_names
+                           + llm_router_long_context_alias_ids)
+          | unique | join(', ') }}]
+      are not backed by an enabled registry deployment.
+    success_msg: >-
+      All {{ llm_router_model_group_aliases | length }} aliases resolve to
+      an enabled model group.
+
+# Same reason as the hermes-router guard above, shaped differently: unlike
+# the hermes-router tier (structurally at most one entry by design),
+# llm_router_long_context_alias_ids legitimately gathers every >=1M-context
+# ZDR OpenRouter entry the catalog carries (several, today) — the pool is
+# meant to be wide. What must stay singular is how many of THEM actually
+# declare a stable_alias and so contribute a pair here; a second one doing
+# so would silently give the long-context alias name two candidate targets,
+# with subelements/dict() picking one by iteration order rather than by a
+# reviewed decision.
+- name: Assert at most one long-context registry entry actually carries an alias
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_long_context_alias_entries | length <= 1
+    fail_msg: >-
+      {{ _llm_router_long_context_alias_entries | length }} long-context
+      entries ({{ llm_router_long_context_alias_ids | join(', ') }} is the
+      full candidate pool) declare a stable_alias at once — the alias name
+      picked resolves nondeterministically. Give at most one such entry a
+      stable_alias.
+    success_msg: >-
+      At most one long-context registry entry carries an alias
+      ({{ llm_router_long_context_alias_ids | join(', ') }} candidates).
+  vars:
+    _llm_router_long_context_alias_entries: >-
+      {{ llm_router_registry_enabled
+         | selectattr('client_model_id', 'in', llm_router_long_context_alias_ids)
+         | selectattr('stable_aliases', 'defined') | list }}
+
+# Hermes profile-list contract. Its own file so a test can import exactly
+# this assert and prove the failure path.
+- name: Assert the Hermes profile list resolved before virtual-key seeding
+  ansible.builtin.import_tasks: assert-hermes-profile-keys.yml
+
+# Every Hermes profile key must reach its own brain model directly. Its own
+# file so a test can import exactly this assert and prove the failure path.
+- name: Assert every Hermes profile key can reach hermes_brain_model
+  ansible.builtin.import_tasks: assert-hermes-profile-key-brain-model.yml
+
+# Hermes fallback-chain contract. Its own file so a test can import exactly
+# this assert and prove each failure mode, rather than restating its
+# condition where every other Layer-1 assert also runs.
+- name: Assert the Hermes fallback chain is ordered, registry-backed, and depth-bounded
+  ansible.builtin.import_tasks: assert-fallback-chain.yml
+
+- name: Assert automatic fallback chains exclude Claude models
+  ansible.builtin.import_tasks: assert-fallback-model-policy.yml
+
+- name: Assert the admission budget bounds every local rung and 429s hand over at once
+  ansible.builtin.import_tasks: assert-admission-budget.yml
+
+- name: Assert the vllm/hermes-local prefill-derived window clears the configured floor
+  ansible.builtin.import_tasks: assert-prefill-budget-floor.yml
+
+# Serving-identity contract. Its own file so a test can import exactly these two
+# tasks and prove the failure path, rather than re-stating their condition.
+- name: Assert the heavy-tier serving identity resolved
+  ansible.builtin.import_tasks: assert-serving-identity.yml
+
+# Budget/store coupling. Its own file so a test can import exactly this assert
+# and prove it fires, rather than re-stating its condition.
+- name: Assert the spend budget is backed
+  ansible.builtin.import_tasks: assert-budget-backing.yml
+
+# One GPU profile, one serving endpoint. Two llm_gpu_group members claiming the
+# same profile would collapse to one URL in llm_router_gpu_profile_base_urls, so
+# the other deployment would be dropped without an error; refuse it here.
+- name: Assert every GPU profile is served by exactly one member
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - >-
+        llm_router_gpu_deployment_targets | map(attribute='profile') | unique | list | length
+        == llm_router_gpu_deployment_targets | map(attribute='profile') | list | length
+    fail_msg: >-
+      A GPU profile is served by more than one llm_gpu_group member. Profiles listed
+      per deployment: {{ llm_router_gpu_deployment_targets | map(attribute='profile') | join(', ') }}.
+    success_msg: Every GPU profile has exactly one serving endpoint.
+
+# Backend DNS resolution. Its own file so a test can import exactly this
+# assert and prove the failure path. Placed after the cheaper jinja-only
+# asserts above (a network round trip on the guest costs more than a
+# variable comparison) but before the render-parity check below.
+- name: Assert every advertised backend hostname resolves
+  ansible.builtin.import_tasks: assert-endpoint-dns.yml
+
+# The registry against the canonical model-role map, and every role chain
+# against its egress value. Own files so a test can import exactly one assert
+# and prove its failure path.
+- name: Assert the registry serves exactly what the role map names
+  ansible.builtin.import_tasks: assert-llm-roles.yml
+
+- name: Assert every role chain respects its egress value
+  ansible.builtin.import_tasks: assert-egress.yml
+
+# Registry/render parity. LAST, deliberately: it renders the whole config
+# template, so every cheaper assert above should have already rejected a bad
+# registry before this one pays that cost.
+- name: Assert the registry and the rendered config agree in both directions
+  ansible.builtin.import_tasks: assert-registry-render-parity.yml
+
+# What the registry CLAIMS is served, against what the endpoints actually list.
+# LAST: every assert above compares the registry with itself or with a local
+# render, so it costs nothing and should reject a bad registry before this one
+# pays for a network round trip. Unreachable endpoints and unseeded credentials
+# are reported, never fatal — see the file.

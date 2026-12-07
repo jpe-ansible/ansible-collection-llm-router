@@ -1,0 +1,8 @@
+---
+- name: Materialize the router assertion roots
+  ansible.builtin.import_tasks: assertion-roots.yml
+
+- name: Materialize resolved virtual-key scopes
+  ansible.builtin.set_fact:
+    _llm_router_m_virtual_keys: "{{ _llm_router_virtual_keys_source }}"
+  no_log: true

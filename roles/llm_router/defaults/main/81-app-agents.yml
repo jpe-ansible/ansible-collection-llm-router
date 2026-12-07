@@ -1,0 +1,329 @@
+---
+# Each app owns its process shape once; tier rows select the token field and
+# tools. The Vikunja entity tools multiplex read and write subcommands, so the
+# read tier relies on its app-scoped token to deny writes.
+llm_router_vikunja_clerk_bot_roles:
+  [workstation, hermes, pepper, openhands, untrusted, jobs, inbox, triage, nightly, windows, acceptance]
+llm_router_vikunja_agent_tool_names:
+  - tasks_list
+  - tasks_read
+  - tasks_create
+  - tasks_update
+  - task_comments_list
+  - task_comments_read
+  - task_comments_create
+  - task_assignees_list
+  - task_assignees_create
+  - projects_list
+  - projects_read
+  - labels_list
+  - labels_read
+  - find_action
+  - do_action
+  - filter_syntax
+# The tracker offers a bot only the tools its token covers, and a row must name exactly those.
+llm_router_vikunja_agent_narrow_roles: [jobs, windows]
+llm_router_vikunja_agent_narrow_dropped_tools:
+  [labels_read, task_comments_read, task_assignees_list, task_assignees_create]
+llm_router_vikunja_agent_tools_by_role:
+  untrusted: [tasks_create]
+  inbox: [tasks_create]
+  openhands: [tasks_read, task_comments_create]
+
+llm_router_app_agent_apps:
+  vikunja:
+    command: /usr/bin/npx
+    args:
+      - --yes
+      - "@democratize-technology/vikunja-mcp@{{ llm_router_app_agent_vikunja_mcp_version }}"
+    url_env: VIKUNJA_URL
+    url_field: VIKUNJA_MCP_URL
+    token_env: VIKUNJA_API_TOKEN
+  vikunja-native:
+    transport: http
+    url_field: VIKUNJA_MCP_URL
+    # shortcut: the stored address still carries the API version, so it is dropped here;
+    # remove this key once the stored field is a bare base address.
+    url_base_suffix: /api/v1
+    url_path: /api/v2/mcp
+  # LiteLLM starts the upstream stdio server through npx, as it does the other
+  # Slack server. The app schema's url env slot carries the optional channel
+  # allowlist; allowed_tools still removes add-message from the read tier.
+  slack-native:
+    transport: stdio
+    command: /usr/bin/npx
+    args:
+      - --yes
+      - slack-mcp-server@1.3.0
+      - --transport
+      - stdio
+    url: "{{ llm_router_slack_clerk_post_channels }}"
+    url_env: SLACK_MCP_ADD_MESSAGE_TOOL
+    token_env: SLACK_MCP_XOXB_TOKEN
+  zammad:
+    command: "{{ llm_router_mcp_zammad_command }}"
+    args: "{{ llm_router_mcp_zammad_args }}"
+    url_env: ZAMMAD_URL
+    url_field: ZAMMAD_MCP_URL
+    token_env: ZAMMAD_HTTP_TOKEN
+  # The tracker serves its own remote MCP endpoint, so the address is derived, not stored.
+  youtrack:
+    transport: http
+    url: "https://youtrack.{{ llm_router_subdomain }}/mcp"
+    token_env: YOUTRACK_MCP_TOKEN
+  # Semaphore UI runs the Ansible converges. The address is derived; its API
+  # path is added by the server.
+  semaphore:
+    command: "{{ llm_router_venv }}/bin/uvx"
+    args:
+      - --from
+      - "semaphore-mcp=={{ llm_router_app_agent_semaphore_mcp_version }}"
+      - semaphore-mcp
+    url: "https://semaphore.{{ llm_router_subdomain }}"
+    url_env: SEMAPHORE_URL
+    token_env: SEMAPHORE_API_TOKEN
+
+# renovate: datasource=pypi depName=semaphore-mcp
+llm_router_app_agent_semaphore_mcp_version: "1.0.6"
+
+# Comma-separated Slack channel IDs for the upstream add-message tool. The
+# caller supplies this at converge from the secret store; keep the default empty.
+llm_router_slack_clerk_post_channels: >-
+  {{ (bao_local_llm_secrets | default({}, true)).get('SLACK_MCP_ADD_MESSAGE_TOOL', '')
+     | default('', true) | string | trim }}
+
+llm_router_app_agent_tiers:
+  - id: vikunja-read
+    app: vikunja
+    tier: read
+    token_field: VIKUNJA_AGENT_READ_TOKEN
+    allowed_tools:
+      - vikunja_tasks
+      - vikunja_projects
+      - vikunja_labels
+      - vikunja_filters
+  - id: vikunja-write
+    app: vikunja
+    tier: write
+    token_field: VIKUNJA_AGENT_WRITE_TOKEN
+    allowed_tools:
+      - vikunja_tasks
+      - vikunja_projects
+      - vikunja_labels
+      - vikunja_filters
+  # The Hermes vikunja-clerk profile's own tier: a dedicated token with no delete action and read-only
+  # projects and labels. Saved filters stay out; they live in the MCP server's memory.
+  - id: vikunja-clerk
+    app: vikunja
+    tier: write
+    token_field: VIKUNJA_AGENT_CLERK_TOKEN
+    allowed_tools:
+      - vikunja_tasks
+      - vikunja_projects
+      - vikunja_labels
+  - id: zammad-write
+    app: zammad
+    tier: write
+    token_field: ZAMMAD_AGENT_WRITE_TOKEN
+    allowed_tools:
+      - zammad_get_current_user
+      - zammad_search_tickets
+      - zammad_get_ticket
+      - zammad_create_ticket
+      - zammad_update_ticket
+      - zammad_add_article
+      - zammad_add_ticket_tag
+  - id: zammad-clerk
+    app: zammad
+    tier: write
+    token_field: ZAMMAD_CLERK_TOKEN
+    allowed_tools:
+      - zammad_get_current_user
+      - zammad_search_tickets
+      - zammad_get_ticket
+      - zammad_create_ticket
+      - zammad_update_ticket
+      - zammad_add_article
+      - zammad_add_ticket_tag
+  - id: youtrack-write
+    app: youtrack
+    tier: write
+    token_field: YOUTRACK_AGENT_WRITE_TOKEN
+    # Clerk v1 (search, read, comment, log work, tag, link, KB read): no create, field
+    # update or article write, so closing an issue has no tool path. Later slices add them.
+    # find_tags and get_issue_work_items wait for a YouTrack release whose MCP server serves them.
+    allowed_tools:
+      - search_issues
+      - get_issue
+      - get_issue_comments
+      - add_issue_comment
+      - get_issue_fields_schema
+      - find_projects
+      - get_project
+      - find_user
+      - link_issues
+      - manage_issue_tags
+      - log_work
+      - get_saved_issue_searches
+      - get_current_user
+      - search_articles
+      - get_article
+  # Runs existing templates and reads their logs. The server's create, update,
+  # delete, key, user, restart and bulk-stop tools stay out; the Semaphore user
+  # behind the token holds only the task_runner role.
+  - id: semaphore-write
+    app: semaphore
+    tier: write
+    token_field: SEMAPHORE_AGENT_WRITE_TOKEN
+    allowed_tools:
+      - list_projects
+      - list_templates
+      - get_template
+      - list_tasks
+      - filter_tasks
+      - get_task
+      - get_task_raw_output
+      - get_waiting_tasks
+      - get_latest_failed_task
+      - analyze_task_failure
+      - run_task
+      - stop_task
+
+# Each tracker bot has its own native-MCP bearer and least-privilege tool set.
+llm_router_vikunja_clerk_app_tiers: >-
+  {%- set ns = namespace(rows=[]) -%}
+  {%- for role in llm_router_vikunja_clerk_bot_roles -%}
+  {%- set _default_tools = llm_router_vikunja_agent_tool_names -%}
+  {%- if role in llm_router_vikunja_agent_narrow_roles -%}
+  {%- set _default_tools = llm_router_vikunja_agent_tool_names
+        | reject('in', llm_router_vikunja_agent_narrow_dropped_tools) | list -%}
+  {%- endif -%}
+  {%- set tools = llm_router_vikunja_agent_tools_by_role.get(role, _default_tools) -%}
+  {%- set ns.rows = ns.rows + [{
+        'id': 'vikunja-' ~ role,
+        'app': 'vikunja-native',
+        'tier': 'write',
+        'token_field': 'VIKUNJA_AGENT_' ~ (role | upper) ~ '_TOKEN',
+        'allowed_tools': tools,
+      }] -%}
+  {%- endfor -%}
+  {{ ns.rows }}
+
+# The locked Slack profiles share one read and one write token. Their server IDs
+# are the tier IDs with hyphens replaced by underscores.
+llm_router_slack_clerk_app_tiers:
+  - id: slack-clerk-read
+    app: slack-native
+    tier: read
+    token_field: SLACK_CLERK_BOT_TOKEN
+    allowed_tools:
+      - conversations_history
+      - conversations_replies
+  - id: slack-clerk-post
+    app: slack-native
+    tier: write
+    token_field: SLACK_CLERK_BOT_TOKEN
+    allowed_tools:
+      - conversations_history
+      - conversations_replies
+      - conversations_add_message
+
+# Tiers whose keys may only go to roster entries with trust_tier trusted.
+llm_router_app_agent_trusted_tiers: [write, admin]
+
+# Required while the Vikunja read tier is enabled (tasks/assert-app-agents.yml):
+# a project outside the read user's allowlist, set in inventory, and the
+# allowlisted project IDs the apps converge publishes beside the read token.
+llm_router_app_agent_probe_vikunja_forbidden_project_id: ""
+llm_router_app_agent_vikunja_read_allowlist: >-
+  {{ ((openbao_secrets_by_domain | default({}, true))
+      .get('app-agent-vikunja-read', {})).get('VIKUNJA_AGENT_READ_ALLOWLIST', '[]')
+     | default('[]', true) | from_json | map('int') | list }}
+
+# Private resolved credentials are only consumed by the process env template
+# and key permission projection. Public docs derive names and fields only.
+# A tier is on only with its token and a key holder: its own roster entry, or
+# a locked Hermes profile. A token nobody holds a key for leaves the tier off.
+# A same-named roster entry that may not hold the tier (a write or admin tier,
+# entry not trusted) yields to a locked profile that claims the tier's server
+# and never receives that server; with no such profile the gate refuses it.
+_llm_router_app_agent_matrix: >-
+  {%- set ns = namespace(rows=[]) -%}
+  {%- set _profile_servers = hermes_agent_profiles | default([])
+        | selectattr('locked', 'defined') | selectattr('locked')
+        | map(attribute='mcp') | flatten | list -%}
+  {%- set _tiers = llm_router_app_agent_tiers
+        + (llm_router_vikunja_clerk_app_tiers
+           if llm_router_hermes_vikunja_clerk_variants_enabled | bool else [])
+        + (llm_router_slack_clerk_app_tiers
+           if (llm_router_hermes_slack_clerk_key_enabled | bool
+               or llm_router_hermes_slack_clerk_variants_enabled | bool) else []) -%}
+  {%- for tier in _tiers -%}
+  {%- set app = llm_router_app_agent_apps[tier.app] -%}
+  {%- set _entry = (ai_agents | default({})).get(tier.id) -%}
+  {%- set _entry_may_hold = _entry is not none
+        and (tier.tier not in llm_router_app_agent_trusted_tiers
+             or _entry.get('trust_tier', '') == 'trusted') -%}
+  {%- set holder = 'roster' if _entry_may_hold
+        else ('profile' if (tier.id | replace('-', '_')) in _profile_servers
+              else ('roster' if _entry is not none else '')) -%}
+  {%- set reader_domain = 'app-agent-' ~ tier.id -%}
+  {%- set reader_secrets = (openbao_secrets_by_domain | default({}, true)).get(reader_domain, {}) -%}
+  {%- set token = reader_secrets.get(tier.token_field, '')
+       | default('', true) | string | trim -%}
+  {%- set url_value = (app.url if app.url is defined
+                       else (bao_local_llm_secrets | default({}, true)).get(app.url_field, ''))
+        | default('', true) | string | trim -%}
+  {%- if app.url_path is defined -%}
+  {%- set url_value = (url_value | regex_replace('/+$', '')
+                       | regex_replace(app.url_base_suffix | default('') ~ '$', '')) ~ app.url_path -%}
+  {%- endif -%}
+  {%- set token_env_key = 'LLM_ROUTER_APP_' ~ (tier.id | upper | regex_replace('[^A-Z0-9]', '_')) ~ '_TOKEN' -%}
+  {%- set url_env_key = 'LLM_ROUTER_APP_' ~ (tier.id | upper | regex_replace('[^A-Z0-9]', '_')) ~ '_URL' -%}
+  {%- set row = tier | combine(app, recursive=true) | combine({
+        'server_id': tier.id | replace('-', '_'),
+        'reader_domain': reader_domain,
+        'token_value': token,
+        'token_env_key': token_env_key,
+        'url_env_key': url_env_key,
+        'url_value': url_value,
+        'holder': holder,
+        'enabled': token | length > 0 and holder | length > 0,
+      }, recursive=true) -%}
+  {%- set ns.rows = ns.rows + [row] -%}
+  {%- endfor -%}
+  {{ ns.rows }}
+
+# Tier id -> the router key of the locked profile that holds it. The boundary
+# probes call a profile-held tier with this key.
+_llm_router_app_agent_profile_holder_keys: >-
+  {%- set out = {} -%}
+  {%- for row in _llm_router_app_agent_matrix | selectattr('holder', 'equalto', 'profile') -%}
+  {%- set _keys = _llm_router_hermes_profile_keys | selectattr('enabled')
+        | selectattr('object_permission.mcp_servers', 'equalto', [row.server_id]) | list -%}
+  {%- if _keys -%}{%- set _ = out.update({row.id: _keys[0].value}) -%}{%- endif -%}
+  {%- endfor -%}
+  {{ out }}
+
+# The committed Markdown table is a projection of the same tier rows used by
+# the templates and keys. It deliberately contains no resolved credentials.
+llm_router_app_agent_matrix_markdown: |-
+  # App-agent matrix
+
+  Generated from `llm_router_app_agent_tiers`; a test fails when this file drifts.
+  {% for row in llm_router_app_agent_tiers %}
+
+  ## {{ row.id }}
+
+  - App: {{ row.app }}
+  - Tier: {{ row.tier }}
+  - MCP server: {{ row.id | replace('-', '_') }}
+  - OpenBao token field: {{ row.token_field }}
+  {% if llm_router_app_agent_apps[row.app].transport | default('stdio') == 'http' %}
+  - Transport: HTTP
+  {% endif %}
+  - Allowed tools:
+  {% for tool in row.allowed_tools %}
+    - {{ tool }}
+  {% endfor %}
+  {% endfor %}

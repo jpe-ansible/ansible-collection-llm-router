@@ -1,0 +1,55 @@
+---
+# /health/liveliness is unauthenticated by design (LiteLLM load-balancer probe),
+# so this confirms the proxy is serving without needing the master key.
+#
+# The budget is deliberately large. LiteLLM does not bind its listener until it
+# has registered every entry in model_list, and that work scales with the list:
+# on 2026-07-30 a router with ~30 entries was still emitting register_model
+# lines nearly four minutes after systemd reported the unit active. The former
+# 5 x 3 s budget gave it fifteen seconds.
+#
+# Failing here is worse than it looks, which is why the budget matters more than
+# the fifteen seconds it used to save. Imported both as the last task in the role
+# (a failed host there ends the run for every host behind it in the batch —
+# "NO MORE HOSTS LEFT") and as the handler that gates the router-settings DB sync
+# on a restarted proxy actually being back up — one declaration, not a copy.
+- name: Verify the LiteLLM liveness endpoint answers
+  block:
+    - name: Wait for the LiteLLM liveness endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ llm_router_api_port }}{{ llm_router_liveness_path }}"
+        status_code: 200
+        # The module default is 30 seconds per socket operation. Bound each
+        # attempt so the retries cannot run past Semaphore's 900-second rail.
+        timeout: 2
+      register: llm_router_liveness
+      # Read-only; a check run needs the live value to preview proxy health.
+      check_mode: false
+      until: llm_router_liveness.status | default(0) == 200
+      retries: "{{ llm_router_liveness_retries }}"
+      delay: "{{ llm_router_liveness_delay }}"
+  rescue:
+    - name: Read the recent LiteLLM service journal after liveness failure
+      ansible.builtin.command:
+        argv:
+          - journalctl
+          - --unit
+          - "{{ llm_router_service }}"
+          - --since
+          - "10 minutes ago"
+          - --lines
+          - "40"
+          - --no-pager
+      register: llm_router_liveness_journal
+      changed_when: false
+      failed_when: false
+      # Read-only; a check run needs the live value to preview the failure.
+      check_mode: false
+
+    - name: Fail with the liveness result and service journal
+      ansible.builtin.fail:
+        msg: >-
+          LiteLLM liveness failed on {{ inventory_hostname }} after
+          {{ llm_router_liveness_retries }} attempts.
+          Probe result={{ llm_router_liveness.msg | default('no response details') }}.
+          Recent service journal={{ llm_router_liveness_journal.stdout | default('unavailable') }}

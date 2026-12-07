@@ -1,0 +1,185 @@
+---
+# A `zdr_only` key also holds the whole private ZDR scope: local tiers and
+# asserted-ZDR groups, so a fallback partway through is never refused.
+# A key whose tags require `&zdr` is narrowed to groups that have no retaining
+# or free member. LiteLLM applies the inherited tag constraint on every hop;
+# enforce_fallback_model_access remains the second layer on the model list.
+_llm_router_virtual_keys_source: >-
+  {%- set _ci_only_groups = llm_router_registry_enabled
+        | selectattr('review_private_only', 'defined')
+        | map(attribute='route_group') | list -%}
+  {%- set _declared_keys = _llm_router_declared_virtual_keys -%}
+  {%- set _effective_tiers = llm_router_priority_effective_key_tiers -%}
+  {%- set _rungs_by_class = _llm_router_m_d1_rungs_by_class -%}
+  {%- set _zdr_rungs_by_class = llm_router_d1_zdr_rungs_by_class -%}
+  {%- set _group_class_by_name = llm_router_d1_group_class_by_name -%}
+  {%- set _role_deployments = llm_router_role_deployments -%}
+  {%- set _zdr_unasserted = llm_router_zdr_unasserted_terminal_rungs -%}
+  {%- set _zdr_false_groups = llm_router_zdr_false_group_names -%}
+  {%- set _litellm_release = (llm_router_pip_packages
+        | select('match', '^litellm\\[') | first).split('==')[-1] -%}
+  {%- set out = [] -%}
+  {%- for k in _declared_keys
+       if (k.enabled is not defined or k.enabled | bool) -%}
+  {%- set _key = k -%}
+  {%- set _requested_tier = _effective_tiers[k.alias] -%}
+  {%- set _priority_tier = (_requested_tier | int) if _requested_tier | string in ['0', '1', '2']
+        else undef('Unsupported priority tier for key alias ' ~ k.alias) -%}
+  {%- set _tier_tag = '&tier-' ~ _priority_tier -%}
+  {%- set _policy = llm_router_priority_policy_by_tier[_priority_tier | string] -%}
+  {%- set _tier_tags = ((_key.tags | default([]))
+        | reject('equalto', 'agent-priority')
+        | reject('match', '^([&!])?tier-[0-9]+$') | list) + [_tier_tag] -%}
+  {%- set _tier_metadata = _key.metadata | default({}) -%}
+  {%- set _tier_metadata = _tier_metadata | combine({'tags':
+        ((_tier_metadata.tags | default([]))
+          | reject('equalto', 'agent-priority')
+          | reject('match', '^([&!])?tier-[0-9]+$') | list) + [_tier_tag]}) -%}
+  {%- set _before = {} -%}
+  {%- for field in _policy.router_settings -%}
+  {%- set _ = _before.update({field: {
+        'present': field in (_key.router_settings | default({})),
+        'value': (_key.router_settings | default({})).get(field)}}) -%}
+  {%- endfor -%}
+  {%- set _tier_metadata = _tier_metadata | combine({'priority_policy': {
+        'tier': _priority_tier,
+        'added_tags': _policy.tags | difference((_key.tags | default([]))
+                     + (_tier_metadata.tags | default([]))),
+        'settings': _policy.router_settings, 'settings_before': _before}}) -%}
+  {%- set _tier_settings = (_key.router_settings | default({})) | combine(_policy.router_settings) -%}
+  {%- if _priority_tier == 2 -%}
+  {%- set _tier_tags = _tier_tags + ['&local'] -%}
+  {%- set _key = _key | combine({'allowed_classes': ['local'], 'zdr_only': false}) -%}
+  {%- endif -%}
+  {%- set _key = _key | combine({'team_id': 'tier-' ~ _priority_tier
+        ~ ('-public' if _key.sensitivity_tag | default('') == '&sensitivity:public' else ''),
+        'priority_tier': _priority_tier, 'tags': _tier_tags | unique | list,
+        'metadata': _tier_metadata, 'router_settings': _tier_settings}) -%}
+  {%- set _trust_clamped = false -%}
+  {%- set _caller = _llm_router_trust_scoped_key_caller_ids.get(k.alias) -%}
+  {%- if k.alias in _llm_router_trust_scoped_key_caller_ids -%}
+  {%- set _tier = (ai_callers | default({})).get(_caller, {}).get('trust_tier', '')
+        | default(agent_callers_default_tier | default(''), true) -%}
+  {%- if _tier not in _llm_router_trusted_caller_tiers -%}
+  {%- set _classes = (_key.allowed_classes | default([]))
+        | select('in', _llm_router_untrusted_key_classes) | list -%}
+  {%- set _tags = ((_key.tags | default([])) + _llm_router_untrusted_key_tags)
+        | unique | list -%}
+  {%- set _router_settings = (_key.router_settings | default({}, true))
+        | combine({'enable_tag_filtering': true}, recursive=true) -%}
+  {%- set _key = _key | combine({'allowed_classes': _classes, 'tags': _tags,
+        'router_settings': _router_settings}, recursive=true) -%}
+  {%- set _trust_clamped = true -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- set _classes = _key.allowed_classes | default([]) -%}
+  {%- set _sensitivity_tag = _key.sensitivity_tag | default('&sensitivity:sensitive') -%}
+  {%- set _zdr_only = _sensitivity_tag != '&sensitivity:public' or '&zdr' in (_key.tags | default([])) -%}
+  {# The public sandbox key alone may call a benchmark-only model that is also tagged sandbox-only. #}
+  {%- set _benchmark_denied = (llm_router_benchmark_only_model_names
+        | difference(llm_router_sandbox_only_model_ids))
+        if (_key.alias == 'sandbox-agent' and not _zdr_only)
+        else llm_router_benchmark_only_model_names -%}
+  {%- set _rungs = namespace(models=[]) -%}
+  {%- for _class in (_classes if not (_key.models_authoritative | default(false) | bool) else []) -%}
+  {%- set _class_rungs = (_zdr_rungs_by_class[_class]
+                           if _zdr_only and _class in ['local', 'sub', 'paid-zdr']
+                           else [] if _zdr_only
+                           else _rungs_by_class[_class]) -%}
+  {%- set _rungs.models = _rungs.models + _class_rungs -%}
+  {%- endfor -%}
+  {%- set ns = namespace(models=(_key.models | list) + (_rungs.models if _classes | length > 0 else [])) -%}
+  {%- for d in _role_deployments if d.role in _key.models -%}
+  {%- set ns.models = ns.models + [d.model] + (d.fallbacks | list) -%}
+  {%- endfor -%}
+  {# A small-route fallback target needs per-key fallback-model authorization too.
+     A key limited to allowed_routes reads metadata and never completes a request. #}
+  {%- set _small_entry_points = ([llm_router_small_capability_name]
+        + (llm_router_model_group_aliases | dict2items
+           | selectattr('value', 'equalto', llm_router_small_capability_name)
+           | map(attribute='key') | list)) | unique -%}
+  {%- if llm_router_small_capability_name in llm_router_rendered_capability_names
+        and llm_router_studio_small_fallback_route | length > 0
+        and _key.allowed_routes is not defined
+        and (ns.models | intersect(_small_entry_points) | length > 0) -%}
+  {%- set ns.models = ns.models + [llm_router_studio_small_fallback_route] -%}
+  {%- endif -%}
+  {%- set _filtered = [] -%}
+  {%- for _name in ns.models | unique | list -%}
+  {%- set _name_class = _group_class_by_name.get(_name) -%}
+  {%- if (not _classes or _name_class is none or _name_class in _classes)
+        and (not _trust_clamped or _classes | length > 0 or _name_class in _classes)
+        and (((_key.metadata | default({})).get('router_key_class') != 'agent')
+             or _name not in _llm_router_agent_excluded_groups)
+        and _name not in _ci_only_groups
+        and (_key.alias == 'sandbox-agent' or _name not in llm_router_sandbox_only_model_ids)
+        and _name not in _benchmark_denied
+        and (not _zdr_only or _name not in _zdr_unasserted) -%}
+  {%- set _discard = _filtered.append(_name) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- set ns.models = _filtered -%}
+  {%- if _key.zdr_only | default(false) -%}
+  {%- set _stripped = _zdr_false_groups + _zdr_unasserted -%}
+  {%- set ns.models = (ns.models + _llm_router_private_zdr_model_scope)
+        | reject('in', _stripped) | list -%}
+  {%- elif _zdr_only -%}
+  {%- set _stripped = _zdr_unasserted -%}
+  {%- set ns.models = ns.models | reject('in', _stripped) | list -%}
+  {%- endif -%}
+  {%- set ns.models = ns.models
+        | reject('in', _benchmark_denied) | list -%}
+  {%- set _purpose = (_key.metadata | default({})).get(
+        'purpose', 'benchmark' if _key.alias == 'inference-direct-only' else 'live') -%}
+  {%- set _permissions = _key.object_permission
+        | default(llm_router_mcp_default_object_permission) -%}
+  {%- set _router_key_metadata = {} -%}
+  {%- if (_key.metadata | default({})).get('router_key_class') == 'agent' -%}
+  {%- set _key_metadata = _key.metadata | default({}) -%}
+  {%- set _router_key_metadata = {
+        'router_key_class': 'agent',
+      } -%}
+  {%- if _key_metadata.tags is defined -%}
+  {%- set _router_key_metadata = _router_key_metadata | combine({'tags': _key_metadata.tags}) -%}
+  {%- endif -%}
+  {%- endif -%}
+  {%- if _permissions.mcp_servers is defined and _key.owner_filter | default(true) -%}
+  {%- set _owned_elsewhere = ai_agent_owner | default({}) | dict2items
+        | rejectattr('value', 'equalto', _key.alias) | map(attribute='key') | list -%}
+  {%- set _permissions = _permissions | combine({'mcp_servers':
+        _permissions.mcp_servers | reject('in', _owned_elsewhere) | list}, recursive=true) -%}
+  {%- endif -%}
+  {%- set _key = _key | dict2items
+        | rejectattr('key', 'in', ['owner_filter', 'trust_caller'])
+        | items2dict -%}
+  {%- set _ = out.append(_key | combine({
+        'models': ns.models | unique | list,
+        'sensitivity_tag': _sensitivity_tag,
+        'object_permission': _permissions,
+        'metadata': {'trace_defaults': {
+          'client': _key.alias,
+          'runner': (_key.metadata | default({})).get('runner', _key.alias),
+          'runtime': (_key.metadata | default({})).get('runtime', _key.alias),
+          'purpose': _purpose,
+          'tier': _priority_tier,
+          'environment': 'benchmark' if _purpose == 'benchmark' else llm_router_trace_environment,
+          'release': _litellm_release,
+        } | combine((_key.metadata | default({})).get('trace_defaults', {}))
+          | combine({'tier': _priority_tier}),
+        'trace_required': llm_router_benchmark_trace_fields}
+        | combine(_router_key_metadata, recursive=true),
+      }, recursive=true)) -%}
+  {%- endfor -%}
+  {{ out }}
+llm_router_virtual_keys: "{{ _llm_router_m_virtual_keys }}"
+
+# Assertions and diagnostics loop over this projection so Ansible cannot put a
+# virtual-key value in a failed loop result.
+_llm_router_virtual_keys_without_values: >-
+  {%- set ns = namespace(keys=[]) -%}
+  {%- for key in llm_router_virtual_keys -%}
+  {%- set safe_key = key | dict2items
+        | rejectattr('key', 'equalto', 'value') | list | items2dict -%}
+  {%- set ns.keys = ns.keys + [safe_key] -%}
+  {%- endfor -%}
+  {{ ns.keys }}
