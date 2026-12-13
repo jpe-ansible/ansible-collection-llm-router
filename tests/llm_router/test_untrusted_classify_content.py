@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from test_untrusted_classify import Classifier, _data, _key, _refused, _run, ns  # noqa: F401
+from test_untrusted_classify import Classifier, _data, _key, _refused, _run
 
 
 def test_unsupported_block_logs_its_category(ns, monkeypatch, caplog):

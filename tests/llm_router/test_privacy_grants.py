@@ -114,11 +114,17 @@ def test_default_team_seed_uses_native_api_before_key_creation():
     assert "_target.router_settings" in write["when"]
     assert read["no_log"] and write["no_log"]
     seed = yaml.safe_load((ROLE / "tasks/seed-keys.yml").read_text())
-    team_index = next(i for i, task in enumerate(seed)
-                      if task.get("ansible.builtin.import_tasks") == "seed-teams.yml")
-    key_index = next(i for i, task in enumerate(seed)
-                     if "/key/generate" in task.get("ansible.builtin.uri", {}).get("url", ""))
-    gate_index = next(i for i, task in enumerate(seed)
-                     if task.get("ansible.builtin.import_tasks") == "assert-privacy-grants.yml")
+    team_index = next(
+        i for i, task in enumerate(seed)
+        if task.get("ansible.builtin.import_tasks") == "seed-teams.yml"
+    )
+    key_index = next(
+        i for i, task in enumerate(seed)
+        if "/key/generate" in task.get("ansible.builtin.uri", {}).get("url", "")
+    )
+    gate_index = next(
+        i for i, task in enumerate(seed)
+        if task.get("ansible.builtin.import_tasks") == "assert-privacy-grants.yml"
+    )
     assert gate_index < team_index
     assert team_index < key_index

@@ -88,7 +88,7 @@ def test_missing_owner_and_rejected_transfer_do_not_abort_other_keys(tmp_path):
     assert keys[2]["team_id"] == keys[3]["team_id"] == "default-settings"
     assert "Skipped teamless key 1" in output
     assert "Skipped teamless key 2" in output
-    assert not any(path == "/team/member_add" for path, _ in writes)
+    assert not any(request[0] == "/team/member_add" for request in writes)
     assert MARKER not in output
 
 

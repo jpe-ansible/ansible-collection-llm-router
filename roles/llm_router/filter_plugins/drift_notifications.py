@@ -57,7 +57,8 @@ def drift_notification_summary(findings, detail_ref=""):
         }
 
     counts = {key: 0 for key in _COUNT_KEYS}
-    for _, item in pairs:
+    for finding_pair in pairs:
+        item = finding_pair[1]
         flags = _flags_from_item(item)
         for flag in flags:
             counts[flag] += 1
@@ -69,7 +70,7 @@ def drift_notification_summary(findings, detail_ref=""):
             counts["other"] += 1
 
     source_files = ", ".join(
-        _display_value(git_file) for git_file in sorted({git_file for git_file, _ in pairs})
+        _display_value(source_file) for source_file in sorted({pair[0] for pair in pairs})
     )
     lines = [f"LiteLLM router drift: total={len(pairs)} sources={source_files}"]
     lines.extend(f"{flag}: {counts[flag]}" for flag in _KNOWN_FLAGS)

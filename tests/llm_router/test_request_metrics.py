@@ -8,34 +8,12 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
-import sys
-import types
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "roles/llm_router/files/callbacks/request_metrics.py"
-
-
-@pytest.fixture(scope="module")
-def module():
-    stub = types.ModuleType("litellm.integrations.custom_logger")
-    stub.CustomLogger = type("CustomLogger", (), {})
-    sys.modules.setdefault("litellm", types.ModuleType("litellm"))
-    sys.modules.setdefault("litellm.integrations", types.ModuleType("litellm.integrations"))
-    sys.modules["litellm.integrations.custom_logger"] = stub
-    fastapi = types.ModuleType("fastapi")
-
-    class HTTPException(Exception):
-        def __init__(self, status_code, detail):
-            self.status_code, self.detail = status_code, detail
-
-    fastapi.HTTPException = HTTPException
-    sys.modules["fastapi"] = fastapi
-    ns: dict = {}
-    exec(compile(SOURCE.read_text(), str(SOURCE), "exec"), ns)  # noqa: S102 - our own file
-    return ns
 
 
 def test_source_parses():
@@ -211,8 +189,17 @@ def test_fallback_chain_shares_one_trace_id_across_attempts(module):
 
 def test_key_defaults_fill_all_carriers_without_changing_routing(module):
     data = {"model": "test-target", "priority": 5, "metadata": {"client": "spoofed", "secret": "never log"}}
-    key = {"trace_defaults": {"client": "consumer", "runner": "runner", "runtime": "runner",
-                             "purpose": "live", "tier": "test-tier", "environment": "production", "release": "test"}}
+    key = {
+        "trace_defaults": {
+            "client": "consumer",
+            "runner": "runner",
+            "runtime": "runner",
+            "purpose": "live",
+            "tier": "test-tier",
+            "environment": "production",
+            "release": "test",
+        }
+    }
     result = module["apply_trace_contract"](data, key)
     metadata = result["metadata"]
     assert result["model"] == "test-target" and result["priority"] == 5
@@ -298,9 +285,18 @@ def test_unseeded_key_fallback_client_is_key_alias(module):
 
 def test_blank_identity_fields_fill_and_tools_reach_carriers(module):
     key = {"trace_defaults": {"client": "consumer", "runner": "eval", "purpose": "live", "release": "test"}}
-    data = {"user": None, "metadata": {"trace_user_id": "", "trace_name": "", "generation_name": None,
-                                      "trace_release": None, "trace_version": "",
-                                      "tool_category": "search", "tool_name": "lookup"}}
+    data = {
+        "user": None,
+        "metadata": {
+            "trace_user_id": "",
+            "trace_name": "",
+            "generation_name": None,
+            "trace_release": None,
+            "trace_version": "",
+            "tool_category": "search",
+            "tool_name": "lookup",
+        },
+    }
     result = module["apply_trace_contract"](data, key)
     assert result["user"] == "consumer"
     for field in ["trace_user_id", "trace_name", "generation_name", "trace_release", "trace_version"]:

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import configparser
+import importlib.util
 import json
 import os
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -15,6 +18,69 @@ MODEL_CATALOG_RELATIVE_PATH = Path(
     "ansible_collections/dryvist/homelab/roles/llm_model_catalog/files/model-catalog.json"
 )
 INSTALL_HINT = "Run `ansible-galaxy install -r requirements.yml`."
+
+
+@pytest.fixture(scope="module")
+def module():
+    stub = types.ModuleType("litellm.integrations.custom_logger")
+    stub.CustomLogger = type("CustomLogger", (), {})
+    sys.modules.setdefault("litellm", types.ModuleType("litellm"))
+    sys.modules.setdefault("litellm.integrations", types.ModuleType("litellm.integrations"))
+    sys.modules["litellm.integrations.custom_logger"] = stub
+    fastapi = types.ModuleType("fastapi")
+
+    class HTTPException(Exception):
+        def __init__(self, status_code, detail):
+            self.status_code, self.detail = status_code, detail
+
+    fastapi.HTTPException = HTTPException
+    sys.modules["fastapi"] = fastapi
+    source = REPO_ROOT / "roles/llm_router/files/callbacks/request_metrics.py"
+    spec = importlib.util.spec_from_file_location("request_metrics_callback", source)
+    if spec is None or spec.loader is None:
+        pytest.fail(f"Could not load request metrics callback at {source}", pytrace=False)
+    callback = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(callback)
+    return vars(callback)
+
+
+@pytest.fixture
+def ns(monkeypatch):
+    custom_logger = types.ModuleType("litellm.integrations.custom_logger")
+    custom_logger.CustomLogger = type("CustomLogger", (), {})
+    litellm = types.ModuleType("litellm")
+    litellm.__path__ = []
+    integrations = types.ModuleType("litellm.integrations")
+    integrations.__path__ = []
+    fastapi = types.ModuleType("fastapi")
+
+    class HTTPException(Exception):
+        def __init__(self, status_code, detail):
+            self.status_code, self.detail = status_code, detail
+
+    fastapi.HTTPException = HTTPException
+    httpx = types.ModuleType("httpx")
+    httpx.TimeoutException = type("TimeoutException", (Exception,), {})
+    httpx.HTTPStatusError = type("HTTPStatusError", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "litellm", litellm)
+    monkeypatch.setitem(sys.modules, "litellm.integrations", integrations)
+    monkeypatch.setitem(sys.modules, "litellm.integrations.custom_logger", custom_logger)
+    monkeypatch.setitem(sys.modules, "fastapi", fastapi)
+    monkeypatch.setitem(sys.modules, "httpx", httpx)
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_MODEL", "classify-under-test")
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_URL", "http://classify.example.test/v1/chat/completions")
+    monkeypatch.setenv("LLM_ROUTER_MASTER_KEY", "sk-master-under-test")
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_MAX_CHARS", "16000")
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_OVERLAP_CHARS", "512")
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_MAX_CHUNKS", "8")
+    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_TIMEOUT_SECONDS", "30")
+    source = REPO_ROOT / "roles/llm_router/files/callbacks/untrusted_classify.py"
+    spec = importlib.util.spec_from_file_location("untrusted_classify_callback", source)
+    if spec is None or spec.loader is None:
+        pytest.fail(f"Could not load untrusted classify callback at {source}", pytrace=False)
+    callback = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(callback)
+    return vars(callback)
 
 
 def _collections_paths() -> list[Path]:

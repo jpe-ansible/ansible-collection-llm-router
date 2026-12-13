@@ -5,8 +5,6 @@ import json
 
 import pytest
 
-from test_request_metrics import module  # noqa: F401 - shared callback fixture
-
 
 CARRIERS = ("requester_metadata", "spend_logs_metadata", "trace_metadata")
 

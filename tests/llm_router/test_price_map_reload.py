@@ -231,7 +231,7 @@ def test_running_litellm_version_is_reported_without_secrets():
     assert version_read["failed_when"] is False
     assert version_read["check_mode"] is False
     assert version_read["no_log"] is True
-    assert type(message) is dict
+    assert isinstance(message, dict)
     assert set(message) == {"running_litellm_version", "pinned_litellm_version"}
     assert _debug_task_is_safe(yaml.safe_dump(version_report))
     assert ".json.litellm_version" in message["running_litellm_version"]

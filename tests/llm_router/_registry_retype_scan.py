@@ -60,6 +60,7 @@ def registry_values(root: Path) -> dict[str, set[str]]:
                     values.setdefault(str(alias), set()).add("alias")
     return values
 
+
 def _scalars(node, path=()):
     if isinstance(node, dict):
         for key, value in node.items():

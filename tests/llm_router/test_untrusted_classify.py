@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ast
 import asyncio
-import sys
 import types
 from pathlib import Path
 
@@ -22,42 +21,6 @@ URL = "http://classify.example.test/v1/chat/completions"
 MAX_CHARS_ENV = "LLM_ROUTER_UNTRUSTED_CLASSIFY_MAX_CHARS"
 OVERLAP_CHARS_ENV = "LLM_ROUTER_UNTRUSTED_CLASSIFY_OVERLAP_CHARS"
 MAX_CHUNKS_ENV = "LLM_ROUTER_UNTRUSTED_CLASSIFY_MAX_CHUNKS"
-
-
-@pytest.fixture
-def ns(monkeypatch):
-    custom_logger = types.ModuleType("litellm.integrations.custom_logger")
-    custom_logger.CustomLogger = type("CustomLogger", (), {})
-    litellm = types.ModuleType("litellm")
-    litellm.__path__ = []
-    integrations = types.ModuleType("litellm.integrations")
-    integrations.__path__ = []
-    fastapi = types.ModuleType("fastapi")
-
-    class HTTPException(Exception):
-        def __init__(self, status_code, detail):
-            self.status_code, self.detail = status_code, detail
-
-    fastapi.HTTPException = HTTPException
-    # Only imported by the module; every test replaces _post, so no client is built.
-    httpx = types.ModuleType("httpx")
-    httpx.TimeoutException = type("TimeoutException", (Exception,), {})
-    httpx.HTTPStatusError = type("HTTPStatusError", (Exception,), {})
-    monkeypatch.setitem(sys.modules, "litellm", litellm)
-    monkeypatch.setitem(sys.modules, "litellm.integrations", integrations)
-    monkeypatch.setitem(sys.modules, "litellm.integrations.custom_logger", custom_logger)
-    monkeypatch.setitem(sys.modules, "fastapi", fastapi)
-    monkeypatch.setitem(sys.modules, "httpx", httpx)
-    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_MODEL", MODEL)
-    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_URL", URL)
-    monkeypatch.setenv("LLM_ROUTER_MASTER_KEY", MASTER)
-    monkeypatch.setenv(MAX_CHARS_ENV, "16000")
-    monkeypatch.setenv(OVERLAP_CHARS_ENV, "512")
-    monkeypatch.setenv(MAX_CHUNKS_ENV, "8")
-    monkeypatch.setenv("LLM_ROUTER_UNTRUSTED_CLASSIFY_TIMEOUT_SECONDS", "30")
-    out: dict = {}
-    exec(compile(SOURCE.read_text(), str(SOURCE), "exec"), out)  # noqa: S102 - our own file
-    return out
 
 
 class Classifier:
@@ -225,7 +188,7 @@ def test_saturated_lane_retry_after_is_capped_at_four_seconds(ns, monkeypatch):
 
 def test_saturated_lane_on_every_attempt_refuses_within_budget(ns, monkeypatch, caplog):
     clock = _saturated_budget(ns, monkeypatch)
-    classifier = Scripted(*[ns["_Saturated"]() for _ in range(32)])
+    classifier = Scripted(*[ns["_Saturated"]() for attempt_number in range(32)])
     monkeypatch.setitem(ns, "_post", classifier)
     _refused(ns, _key("untrusted"), _data())
     # The chunk spends its whole timeout budget waiting, and the waits stay

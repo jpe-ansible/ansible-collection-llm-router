@@ -16,7 +16,6 @@ from test_untrusted_classify import (
     _key,
     _refused,
     _run,
-    ns,
 )
 
 
