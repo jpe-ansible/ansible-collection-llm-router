@@ -12,3 +12,6 @@ llm_cpu_scaler_cfg: >-
        ) }}
 
 llm_cpu_scaler_router_base_url: "http://127.0.0.1:{{ llm_router_api_port }}"
+
+# Consumers pass the shared Proxmox CA.
+llm_cpu_scaler_proxmox_ca_pem: ""

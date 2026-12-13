@@ -6,5 +6,6 @@ After=network-online.target
 [Service]
 Type=oneshot
 Environment=PROXMOX_API_HOST={{ llm_cpu_scaler_proxmox_api_host }}
+Environment=PROXMOX_API_CA_FILE={{ llm_cpu_scaler_cfg.install_dir }}/proxmox-ca.pem
 EnvironmentFile=-{{ llm_cpu_scaler_cfg.env_file }}
 ExecStart=/usr/bin/python3 {{ llm_cpu_scaler_cfg.install_dir }}/{{ llm_cpu_scaler_cfg.script }} --config {{ llm_cpu_scaler_cfg.config_file }}

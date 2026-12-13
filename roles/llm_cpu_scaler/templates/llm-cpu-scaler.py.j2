@@ -34,11 +34,12 @@ def http_ok(url: str, timeout: float = 8.0) -> bool:
 
 def proxmox_request(method: str, path: str, data: dict | None = None) -> dict:
     host = os.environ.get("PROXMOX_API_HOST", "")
+    ca_file = os.environ.get("PROXMOX_API_CA_FILE", "")
     token_id = os.environ.get("PROXMOX_API_TOKEN_ID", "")
     token_secret = os.environ.get("PROXMOX_API_TOKEN_SECRET", "")
-    if not all([host, token_id, token_secret]):
+    if not all([host, ca_file, token_id, token_secret]):
         raise RuntimeError(
-            "PROXMOX_API_HOST, PROXMOX_API_TOKEN_ID, PROXMOX_API_TOKEN_SECRET required"
+            "PROXMOX_API_HOST, PROXMOX_API_CA_FILE, PROXMOX_API_TOKEN_ID, PROXMOX_API_TOKEN_SECRET required"
         )
 
     url = f"https://{host}:8006/api2/json{path}"
@@ -48,7 +49,7 @@ def proxmox_request(method: str, path: str, data: dict | None = None) -> dict:
         body = json.dumps(data).encode()
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
-    ctx = ssl._create_unverified_context()
+    ctx = ssl.create_default_context(cafile=ca_file)
     with urllib.request.urlopen(req, timeout=30, context=ctx) as resp:
         payload = json.loads(resp.read().decode())
     return payload.get("data", payload)

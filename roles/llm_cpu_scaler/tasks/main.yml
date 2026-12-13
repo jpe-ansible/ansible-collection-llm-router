@@ -2,6 +2,13 @@
 # Resolve pool membership and Proxmox API target from the published inventory.
 # Scaler identity/paths/tags come from tofu_data.constants.llm_cpu_scaler only.
 
+- name: Assert the shared Proxmox cluster CA is provided
+  ansible.builtin.assert:
+    that:
+      - llm_cpu_scaler_proxmox_ca_pem | trim | length > 0
+    fail_msg: >-
+      llm_cpu_scaler_proxmox_ca_pem must contain the shared Proxmox cluster CA PEM.
+
 - name: Collect CPU LLM pool guests from tofu inventory
   vars:
     _pool: >-
@@ -115,6 +122,15 @@
     owner: root
     group: root
     mode: "0755"
+  notify: Restart llm-cpu-scaler
+
+- name: Install Proxmox cluster CA
+  ansible.builtin.copy:
+    content: "{{ llm_cpu_scaler_proxmox_ca_pem }}"
+    dest: "{{ llm_cpu_scaler_cfg.install_dir }}/proxmox-ca.pem"
+    owner: root
+    group: root
+    mode: "0644"
   notify: Restart llm-cpu-scaler
 
 - name: Install systemd unit and timer
