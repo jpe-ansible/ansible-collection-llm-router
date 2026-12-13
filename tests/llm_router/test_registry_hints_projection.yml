@@ -1,0 +1,225 @@
+---
+# Pins the delegation-hints projection: registry `hints` -> rendered
+# `model_info.hints`.
+#
+# WHY THIS TEST EXISTS. The hints are the only thing that lets a consumer pick
+# a tier without writing a model id into a skill, and they are read from the
+# LIVE router, not from the registry file. A projection that silently drops
+# them therefore fails open: every consumer keeps working, keeps choosing, and
+# quietly chooses on price and context alone. Nothing else in the role would
+# notice — the render-parity guard compares model NAMES, so it passes whether
+# or not a single hint reached the config.
+#
+# It also pins the vocabulary. `speed: small` instead of `quick` renders
+# perfectly and silently fails every consumer filter, because the consumer
+# matches on the value.
+#
+# Run (from the REPO ROOT):
+#   ansible-playbook tests/llm_router/test_registry_hints_projection.yml -i localhost, -c local
+
+- name: Registry hints reach the rendered model_info, with a known vocabulary
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    # Unseeded, same as the parity fixture: the key-gated tiers render nothing,
+    # so this test covers the tiers that always render.
+    bao_local_llm_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+    _hint_keys: [speed, quality, best_for, caveats, measured]
+    _hint_speeds: [quick, moderate, slow]
+    _hint_qualities: [routine, strong, frontier]
+  tasks:
+    - name: Load the role defaults and registry the way the converge does
+      ansible.builtin.import_tasks: tasks/parity_setup.yml
+
+    - name: Render the real proxy config
+      ansible.builtin.set_fact:
+        _hints_config: >-
+          {{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}
+
+    - name: Assert the vocabulary is the one consumers filter on
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _bad_keys | length == 0
+          - _bad_speed | length == 0
+          - _bad_quality | length == 0
+        fail_msg: >-
+          Registry hints use values no consumer matches.
+          {% if _bad_keys | length > 0 %}UNKNOWN KEYS: {{ _bad_keys | join(', ') }}.{% endif %}
+          {% if _bad_speed | length > 0 %}UNKNOWN speed: {{ _bad_speed | join(', ') }}.{% endif %}
+          {% if _bad_quality | length > 0 %}UNKNOWN quality: {{ _bad_quality | join(', ') }}.{% endif %}
+          Extend the vocabulary in docs/LLM_MODELS_SCHEMA.md and here together,
+          or fix the entry — never only one of the two.
+        success_msg: "All registry hints use the documented vocabulary."
+      vars:
+        _hinted: >-
+          {{ llm_router_model_registry | selectattr('hints', 'defined') | list }}
+        _bad_keys: >-
+          {{ _hinted | map(attribute='hints') | map('list') | flatten | unique
+             | difference(_hint_keys) }}
+        _bad_speed: >-
+          {{ _hinted | map(attribute='hints.speed') | select('defined') | list
+             | unique | difference(_hint_speeds) }}
+        _bad_quality: >-
+          {{ _hinted | map(attribute='hints.quality') | select('defined') | list
+             | unique | difference(_hint_qualities) }}
+
+    - name: Assert every enabled hinted entry carries its hints into model_info
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _expected | length > 0
+          - _missing | length == 0
+        fail_msg: >-
+          {% if _expected | length == 0 %}
+          Fixture is degenerate: no enabled entry declares hints, so this test
+          proves nothing. Add hints to a registry entry or delete this test.
+          {% else %}
+          HINTS DROPPED IN PROJECTION: {{ _missing | join(', ') }} — these
+          entries declare hints the rendered model_info does not carry, so a
+          consumer reading the live router chooses without them and never knows.
+          {% endif %}
+        success_msg: >-
+          {{ _expected | length }} enabled entries declare hints and all of them
+          reach model_info.
+      vars:
+        # Rendered names that carry hints, deduplicated: the light tier renders
+        # two deployments under one name.
+        _rendered_hinted: >-
+          {{ _hints_config.model_list | default([])
+             | selectattr('model_info.hints', 'defined')
+             | map(attribute='model_name') | unique | list }}
+        _rendered_names: >-
+          {{ _hints_config.model_list | default([])
+             | map(attribute='model_name') | unique | list }}
+        # Only entries that actually render here can be checked: the key-gated
+        # cloud tiers render nothing without a seeded key, by design.
+        _expected: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for entry in llm_router_registry_enabled | selectattr('hints', 'defined') -%}
+          {%- set name = entry.route_group | default(entry.client_model_id) -%}
+          {%- if name in _rendered_names -%}
+          {%- set ns.names = ns.names + [name] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.names | unique | list }}
+        _missing: >-
+          {{ _expected | difference(_rendered_hinted) }}
+
+- name: The projection survives on the key-gated cloud tiers too
+  # The play above seeds no provider key, so the cloud tiers render nothing and
+  # it cannot see them. That gap shipped a real defect once: the macro's leading
+  # newline was consumed by trim_blocks, which is invisible where the call sits
+  # after a block tag and glues `hints:` onto the previous line where it sits
+  # after a rendered field — exactly the cloud tiers. Rendering with keys is
+  # what makes this test cover the template rather than one half of it.
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    # Fixture values, not credentials: the template only checks that a key is
+    # non-empty before rendering the tier it gates.
+    bao_local_llm_secrets:
+      OPENROUTER_API_KEY: "fixture-not-a-credential"
+      GEMINI_API_KEY: "fixture-not-a-credential"
+      DASHSCOPE_API_KEY: "fixture-not-a-credential"
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+    llm_router_llm_vllm_enabled: true
+  tasks:
+    - name: Load the role defaults and registry the way the converge does
+      ansible.builtin.import_tasks: tasks/parity_setup.yml
+
+    - name: Render the config with every tier rendering
+      ansible.builtin.set_fact:
+        _keyed_config: >-
+          {{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}
+
+    - name: Assert the cloud and GPU tiers carry hints as well
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _cloud_hinted | length > 0
+          - _gpu_hinted | symmetric_difference(_gpu_names) | length == 0
+        fail_msg: >-
+          A key-gated cloud or active GPU registry entry lost its hints.
+          cloud={{ _cloud_hinted }} gpu={{ _gpu_hinted }} expected_gpu={{ _gpu_names }}.
+        success_msg: >-
+          Hints render for every enabled key-gated cloud and active GPU entry
+          ({{ _cloud_hinted | length }} cloud, {{ _gpu_hinted | length }} GPU).
+      vars:
+        _hinted_names: >-
+          {{ _keyed_config.model_list | default([])
+             | selectattr('model_info.hints', 'defined')
+             | map(attribute='model_name') | unique | list }}
+        _cloud_names: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for entry in llm_router_registry_enabled
+                | selectattr('tier', 'in', ['openrouter', 'hermes-cloud']) -%}
+          {%- set ns.names = ns.names + [entry.route_group | default(entry.client_model_id)] -%}
+          {%- endfor -%}
+          {{ ns.names | unique | list }}
+        _gpu_names: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for entry in llm_router_registry_enabled
+                | selectattr('tier', 'in', ['vllm', 'hermes-local']) -%}
+          {%- set ns.names = ns.names + [entry.route_group | default(entry.client_model_id)] -%}
+          {%- endfor -%}
+          {{ ns.names | unique | list }}
+        _cloud_hinted: "{{ _cloud_names | intersect(_hinted_names) }}"
+        _gpu_hinted: "{{ _gpu_names | intersect(_hinted_names) }}"

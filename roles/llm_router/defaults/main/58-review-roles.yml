@@ -1,0 +1,125 @@
+---
+# EXTERNAL TERMINAL RUNGS, cost order, credential-gated: the subscription
+# rung, then every paid cloud rung in registry order. The provider API-key rung
+# (codex-api) is disabled, so the paid segment now ends on hermes-cloud-openrouter.
+# Every chat ladder below ends with this list, and
+# router_settings.default_fallbacks carries it for any name that has no
+# ladder of its own, so no request can dead-end on a busy local rung.
+#
+# The FREE cloud rungs are derived here but sit in NO ladder: measured on the
+# log platform, a free endpoint refuses the ladder's requests on the
+# provider's parameter and data-policy filters, gates agentic callers, and
+# the free key hits its daily cap — a rung that answers 404/403 every time
+# only spends the walk. Keep them out until a rung is measured answering.
+llm_router_external_free_rungs: >-
+  {{ (llm_router_hermes_cloud_free_groups + llm_router_openrouter_free_groups) | unique | list }}
+llm_router_external_paid_rungs: >-
+  {{ (llm_router_hermes_cloud_paid_groups + llm_router_hermes_cloud_api_key_groups) | unique | list }}
+# The subscription rung (36-hermes-cloud-segments.yml) sits between free and
+# paid: a metered rung is reached only after the subscription answers 429.
+llm_router_external_subscription_rungs: "{{ llm_router_hermes_cloud_subscription_groups | unique | list }}"
+llm_router_external_terminal_rungs: >-
+  {{ llm_router_external_subscription_rungs + llm_router_external_paid_rungs }}
+llm_router_default_fallbacks: "{{ _llm_router_m_d1_ladder_groups }}"
+
+# Names with no same-modality external rung to escape to: the two DB-seeded
+# "fail FAST" roles (55-roles.yml) plus the git-registry group behind the
+# embedding one (a caller can name either). An EXACT fallbacks entry
+# short-circuits default_fallbacks in litellm's get_fallback_model_group, so
+# a busy/failed call under one of these names never walks the five-rung chat
+# ladder above — cross-modality errors an embedding/OCR failure has no
+# business paying for, at chat-ladder latency and, for paid rungs, spend.
+llm_router_cross_modality_fail_fast_names: >-
+  {%- set _groups = llm_router_optional_capability_models -%}
+  {%- set _aliases = llm_router_model_group_aliases | dict2items
+       | selectattr('value', 'in', _groups) | map(attribute='key') | list -%}
+  {{ (_groups + _aliases)
+     | reject('in', llm_router_benchmark_only_model_names) | unique | list }}
+
+# Every role seeded with an empty fallback list (55-roles.yml) wants NO external
+# rung, local backend up or down: the short-circuit above, for another reason.
+# Derived from the role rows, so a new empty-fallback role can't stay on
+# default_fallbacks, which LiteLLM consults for any name with no exact
+# `fallbacks` key. `light` and its registry synonyms use an exact local-only
+# entry, empty or holding the precheck-gated Studio model route. The credentialed
+# CI Luna terminal is keyed separately; it is remote, not a local-only role.
+llm_router_light_lane_local_only_names: >-
+  {{ ((llm_router_model_group_aliases | dict2items
+       | selectattr('key', 'in', dict(light='', fast='', cheap='') | list)
+       | map(attribute='key') | list)
+      + ([llm_router_studio_small_fallback_route]
+         if llm_router_studio_small_fallback_route | length > 0 else [])
+      + [llm_router_small_capability_name]) | unique | list }}
+llm_router_local_only_fail_fast_names: >-
+  {{ ((llm_router_role_deployments
+       | selectattr('fallbacks', 'equalto', [])
+       | map(attribute='role')
+       | reject('in', llm_router_cross_modality_fail_fast_names) | list)
+      + llm_router_light_lane_local_only_names)
+     | reject('in', llm_router_benchmark_only_model_names) | unique | list }}
+
+# A role whose chain is non-empty but entirely local is written into the config
+# with that exact chain, so its local-only property doesn't depend on the seeded
+# record alone. The small capability also gets the rendered Studio model route
+# as its final rung. Keys are route or role names; values are the chains.
+llm_router_local_only_chains: >-
+  {%- set ns = namespace(out={}) -%}
+  {%- for d in llm_router_role_deployments
+       if llm_router_vllm_medium_route_enabled | bool
+          and (d.fallbacks | length > 0)
+          and (d.fallbacks | reject('in', llm_router_zdr_asserted_group_names) | list | length == 0) -%}
+  {%- set _discard = ns.out.update({d.role: d.fallbacks}) -%}
+  {%- endfor -%}
+  {%- set _studio_route = llm_router_studio_small_fallback_route -%}
+  {%- if llm_router_small_capability_name in llm_router_rendered_capability_names
+        and _studio_route | length > 0 -%}
+  {%- set _discard = ns.out.update({llm_router_small_capability_name: [_studio_route]}) -%}
+  {%- endif -%}
+  {{ ns.out }}
+
+# THE FIX for litellm 1.98's nested-fallback-follows-the-failed-rung's-own-
+# chain behavior (router.py::async_function_with_fallbacks): once a walk is
+# UNDER a group's own name (e.g. hermes-default's chain advanced to it, or
+# it was reached as review-oss's second attempt), a further failure on THAT
+# group consults the group's OWN key in the fallbacks map, not the chain
+# that reached it. Before this fix every non-local group's own key pointed
+# at [llm_router_primary_model] (config.yaml.j2's per-group loop) — wrong
+# for ANY group in the chain, not only the shared external continuation:
+# the interactive caller's first hop past the primary is often
+# hermes-cloud-alibaba-routine, and an Alibaba 429 walking its old [primary] entry
+# hit the identical cap, one rung earlier.
+#
+# GENERALIZED: own(X), for every rung X in llm_router_hermes_default_fallback_chain,
+# is that same chain's tail after X. Local rungs stay in the tail now that D1
+# places subscriptions before on-prem deployments.
+#
+# ZDR: a group that is ALSO one of the caller-typed entry points
+# (llm_router_zdr_entry_point_names, 37-fallback-entry-points.yml) drops the
+# retaining free segment from its own tail too, same rule config.yaml.j2
+# already applies to every entry point's ladder — a rung promising no data
+# leaves the network must never fall through to one making no such promise.
+# One dict, built by index rather than hand-listed pairs, keyed by every
+# group the chain actually contains — a chain member added or reordered in
+# 35-hermes-cloud.yml gets its own correct tail with no second place to
+# update, and config.yaml.j2's per-group loop (its only consumer, plus the
+# context-window escape below) needs no `else [primary]` branch at all.
+_llm_router_hermes_own_fallback_by_group_source: >-
+  {%- set ns = namespace(map={}) -%}
+  {%- set _chain = _llm_router_m_hermes_default_fallback_chain -%}
+  {%- for _group in _chain -%}
+  {%- set _idx = _chain.index(_group) -%}
+  {%- set _tail = _chain[_idx + 1 :] | list -%}
+  {%- if _group in llm_router_zdr_asserted_group_names -%}
+  {%- set _tail = _tail | reject('in', llm_router_zdr_unasserted_terminal_rungs) | list -%}
+  {%- endif -%}
+  {%- set _discard = ns.map.update({_group: _tail}) -%}
+  {%- endfor -%}
+  {{ ns.map }}
+llm_router_hermes_own_fallback_by_group: "{{ _llm_router_m_hermes_own_fallback_by_group }}"
+
+# Keys of the above whose own tail is non-empty — the ones that need a
+# context_window_fallbacks escape too (37-fallback-entry-points.yml) and the
+# ones a provider-scoped render must still key (test_hermes_provider_keys.yml).
+llm_router_chain_groups_with_own_tail: >-
+  {{ llm_router_hermes_own_fallback_by_group | dict2items
+     | selectattr('value') | map(attribute='key') | list }}

@@ -1,0 +1,10 @@
+{% macro local_extra_body(m, priority=none) -%}
+{%- set body = m.extra_body | default({}) -%}
+{%- if priority is not none -%}
+{%- set body = body | combine({'priority': priority}, recursive=true) -%}
+{%- endif -%}
+{%- if body | length > 0 %}
+      extra_body:
+{{ body | to_nice_yaml(indent=2, sort_keys=false) | trim | indent(8, true) }}
+{%- endif -%}
+{%- endmacro %}

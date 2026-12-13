@@ -1,0 +1,235 @@
+---
+# Pins the background-health-check exclusion contract in
+# roles/llm_router/templates/config.yaml.j2.
+#
+# WHY THIS TEST EXISTS. Background health checks are on by default now
+# (defaults/main/50-servable.yml), but every single-slot-backed deployment
+# (large + standby: llama-swap; small + light: llama-server router mode)
+# sets model_info.disable_background_health_check
+# so a probe never spawns/evicts a single-slot resident model. A future edit to
+# the template could silently drop that flag from one tier and reintroduce the
+# VRAM-churn/hard-hang incident 50-servable.yml documents, without any other
+# assert in this role noticing — nothing else inspects model_info.
+#
+# Run (from the REPO ROOT):
+#   ansible-playbook tests/llm_router/test_background_health_check_exclusion.yml -i localhost, -c local
+
+- name: The rendered config excludes exactly the single-slot tiers from probing
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    bao_local_llm_secrets:
+      DASHSCOPE_API_KEY: fixture-dashscope
+      GEMINI_API_KEY: fixture-gemini
+      OPENCODE_API_KEY: fixture-opencode
+      OPENROUTER_API_KEY: fixture-openrouter
+      OPENROUTER_HERMES_KEY: fixture-hermes-openrouter
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+  tasks:
+    - name: Load the role defaults and registry the way the converge does
+      ansible.builtin.import_tasks: tasks/parity_setup.yml
+
+    - name: Render the real proxy config
+      ansible.builtin.set_fact:
+        _config: >-
+          {{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}
+
+    - name: Background health checks are on, with the on-demand /health exclusion wired
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _config.general_settings.background_health_checks == true
+          - _config.general_settings.health_check_skip_disabled_background_models == true
+        fail_msg: >-
+          Expected background_health_checks: true and
+          health_check_skip_disabled_background_models: true in general_settings;
+          got {{ _config.general_settings }}.
+        success_msg: "Background health checks are on with the /health exclusion wired."
+
+    - name: Every single-slot-backed deployment is excluded from probing
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _unexcluded_swap_backed | length == 0
+        fail_msg: >-
+          Deployment(s) {{ _unexcluded_swap_backed }} are backed by the large or
+          light tier (large: llama-swap; light: llama-server router mode —
+          both single-slot or VRAM-churn prone) but do
+          NOT set model_info.disable_background_health_check: true. A probe
+          against these spawns or evicts the resident model — see
+          defaults/main/50-servable.yml for the incident this guards against.
+        success_msg: >-
+          All {{ _swap_backed_names | length }} large/light-tier deployment(s)
+          are excluded from probing ({{ _swap_backed_names | join(', ') }}).
+      vars:
+        _swap_backed_names: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for entry in llm_router_large_models + llm_router_light_models -%}
+          {%- set ns.names = ns.names + [entry.route_group | default(entry.client_model_id)] -%}
+          {%- endfor -%}
+          {{ ns.names | unique | list }}
+        # A model_name can be shared between the vllm tier and the light tier
+        # on purpose (llm-models.d/20-light.yml's CPU-failover pattern: same
+        # client_model_id, GPU-vs-CPU order within the name) — so selecting by
+        # model_name alone can also catch that name's vllm-backed instance,
+        # which correctly does NOT set the flag (see "stays probeable" below:
+        # the vLLM guest is a single dedicated deployment with nothing to swap
+        # or evict). Excluding entries whose api_base is the vllm base URL
+        # keeps this check scoped to the swap-backed instance(s) of a shared
+        # name, not every instance of it.
+        _swap_backed_entries: >-
+          {{ _config.model_list
+             | selectattr('model_name', 'in', _swap_backed_names)
+             | rejectattr('litellm_params.api_base', 'equalto', llm_router_llm_vllm_base_url)
+             | list }}
+        _unexcluded_swap_backed: >-
+          {{ _swap_backed_entries
+             | rejectattr('model_info.disable_background_health_check', 'defined')
+             | map(attribute='model_name') | list
+             + _swap_backed_entries
+             | selectattr('model_info.disable_background_health_check', 'defined')
+             | rejectattr('model_info.disable_background_health_check')
+             | map(attribute='model_name') | list }}
+
+    - name: Active vLLM deployments stay probeable — no swap, nothing to evict
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _vllm_entries | length == llm_router_vllm_models | length * llm_router_priority_tiers | length
+          - _vllm_entries | map(attribute='model_name') | unique | sort == _vllm_names | sort
+          - _excluded_vllm | length == 0
+        fail_msg: >-
+          Active vLLM deployments={{ llm_router_vllm_models | length }} but
+          rendered entries={{ _vllm_entries | map(attribute='model_name') | list }}
+          with {{ _excluded_vllm }} incorrectly excluded. The vLLM guest is a
+          single dedicated deployment with nothing to swap or evict, so
+          disable_background_health_check should never apply to it.
+        success_msg: >-
+          The vLLM tier ({{ _vllm_entries | length }} deployment(s)) remains
+          probeable.
+      vars:
+        _vllm_names: "{{ llm_router_vllm_models | map(attribute='route_group') | unique | list }}"
+        # Scoped to entries actually calling the vllm api_base, not just
+        # sharing a vllm model_name: a name can also carry a light-tier
+        # instance (the CPU-failover pattern above), and that instance
+        # legitimately DOES set the flag — it isn't the vLLM deployment this
+        # check is about.
+        _vllm_entries: >-
+          {{ _config.model_list
+             | selectattr('model_name', 'in', _vllm_names)
+             | selectattr('litellm_params.api_base', 'equalto', llm_router_llm_vllm_base_url)
+             | list }}
+        _excluded_vllm: >-
+          {{ _vllm_entries
+             | selectattr('model_info.disable_background_health_check', 'defined')
+             | selectattr('model_info.disable_background_health_check')
+             | map(attribute='model_name') | list }}
+
+    - name: Subscription (OpenCode Go) deployments are never probed
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _opencode_entries | length > 0
+          - _probed_opencode | length == 0
+        fail_msg: >-
+          OpenCode Go deployment(s) {{ _probed_opencode }} lack
+          model_info.disable_background_health_check: true. Each probe is a real
+          paid completion against the subscription quota on every router.
+        success_msg: "All {{ _opencode_entries | length }} OpenCode Go deployment(s) are excluded from probing."
+      vars:
+        _opencode_entries: >-
+          {{ _config.model_list
+             | selectattr('litellm_params.api_key', 'defined')
+             | selectattr('litellm_params.api_key', 'equalto', 'os.environ/OPENCODE_API_KEY')
+             | list }}
+        _probed_opencode: >-
+          {{ _opencode_entries
+             | rejectattr('model_info.disable_background_health_check', 'defined')
+             | map(attribute='model_name') | list
+             + _opencode_entries
+             | selectattr('model_info.disable_background_health_check', 'defined')
+             | rejectattr('model_info.disable_background_health_check')
+             | map(attribute='model_name') | list }}
+
+    - name: Every rendered non-local deployment is excluded from probing
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _nonlocal_entries | length > 0
+          - _probed_nonlocal | length == 0
+        fail_msg: >-
+          Non-local deployment(s) {{ _probed_nonlocal }} lack
+          model_info.disable_background_health_check: true. Every probe is a
+          real paid completion or a draw on a subscription quota, every
+          interval, on every router; passive recovery (allowed_fails plus
+          cooldown) already re-admits a failed deployment.
+        success_msg: >-
+          All {{ _nonlocal_entries | length }} non-local deployment(s)
+          ({{ _nonlocal_names | join(', ') }}) are excluded from probing.
+      vars:
+        # The class of every rendered name, derived the way the router derives
+        # it — never a hard-coded list. The D1 ladder's group class
+        # (llm_router_d1_group_class_by_name) speaks for the names it keys;
+        # the registry's per-model class (llm_router_deployment_class_by_model
+        # — 'local' exactly when the entry's tier is a local one) covers the
+        # names the ladder does not key, such as standalone cloud entries and
+        # ladder-exempt ids. A rendered name in neither map points at a local
+        # backend (the "*" passthrough, a direct route alias), so it defaults
+        # to local and passes this task either way.
+        _registry_class_by_name: >-
+          {%- set ns = namespace(classes={}) -%}
+          {%- for m in llm_router_registry_enabled -%}
+          {%- set _name = m.route_group | default(m.client_model_id) -%}
+          {%- set _ = ns.classes.update({_name:
+                llm_router_deployment_class_by_model[m.client_model_id]}) -%}
+          {%- endfor -%}
+          {{ ns.classes }}
+        _nonlocal_entries: >-
+          {%- set ns = namespace(entries=[]) -%}
+          {%- for entry in _config.model_list -%}
+          {%- set _class = llm_router_d1_group_class_by_name.get(entry.model_name, '')
+                or _registry_class_by_name.get(entry.model_name, '') or 'local' -%}
+          {%- if _class != 'local' -%}
+          {%- set _ = ns.entries.append({'name': entry.model_name, 'class': _class}) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.entries }}
+        _nonlocal_names: "{{ _nonlocal_entries | map(attribute='name') | unique | list }}"
+        _probed_nonlocal: >-
+          {{ _config.model_list
+             | selectattr('model_name', 'in', _nonlocal_names)
+             | rejectattr('model_info.disable_background_health_check', 'defined')
+             | map(attribute='model_name') | list
+             + _config.model_list
+             | selectattr('model_name', 'in', _nonlocal_names)
+             | selectattr('model_info.disable_background_health_check', 'defined')
+             | rejectattr('model_info.disable_background_health_check')
+             | map(attribute='model_name') | list }}

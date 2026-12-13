@@ -1,0 +1,136 @@
+---
+- name: Verify the retired Ada agent lane is absent and Pro6000 keeps the medium route
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - policy_fixture.yml
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    _ada_host: llm-ada-lovelace-6X-16GB-embed
+    # The active medium profile remains on the primary Pro6000 member.
+    _pro6000_profile: qwen4-35b-a3b-fp8-vllm-container
+    _pro6000_host: pro6000-fixture
+    _ct503040_host: llm-blackwell-7-96GB-small
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    bao_apps_secrets: {}
+    bao_local_llm_secrets: {}
+    llm_router_subdomain: pve.example.test
+    llm_large_serving_host: llm-large
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer
+    ai_router_request_timeout_seconds: 2400
+    ai_router_retry_after_seconds: 2
+    hermes_goal_judge_model: judge
+    hermes_brain_model: "{{ llm_router_primary_model }}"
+    hindsight_retain_model: "{{ llm_router_small_model }}"
+  tasks:
+    # Keep both inventory members so the render proves the primary profile stays
+    # on Pro6000 after the Ada agent lane retires.
+    - name: Add Ada as a GPU member on the tofu serving port
+      ansible.builtin.add_host:
+        name: "{{ _ada_host }}"
+        groups: [llm_gpu_group, llm_gpu_legacy_group, llm_fast_group]
+        ansible_connection: local
+        llm_gpu_accelerator: "{{ llm_gpu_accelerator_secondary }}"
+
+    - name: Add the existing Pro6000 member on the default light-lane port
+      ansible.builtin.add_host:
+        name: "{{ _pro6000_host }}"
+        groups: [llm_gpu_group]
+        ansible_connection: local
+        llm_gpu_accelerator: "{{ llm_gpu_accelerator_primary }}"
+        llm_active_profile: qwen4-35b-a3b-fp8-vllm-container
+
+    - name: Add CT 503040 as legacy-only, never a router member
+      ansible.builtin.add_host:
+        name: "{{ _ct503040_host }}"
+        groups: [llm_gpu_legacy_group]
+        ansible_connection: local
+        llm_active_profile: small
+
+    - name: Load router role defaults
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Set the render fixture subdomain after loading role defaults
+      ansible.builtin.set_fact:
+        llm_router_subdomain: pve.example.test
+
+    - name: Load the registry projections
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: registry.yml
+
+    - name: Enable GPU profile projections
+      ansible.builtin.set_fact:
+        llm_router_gpu_profiles_enabled: true
+
+    - name: Refresh derived router inputs
+      ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+    - name: Render the router configuration
+      ansible.builtin.set_fact:
+        _config: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+
+    - name: Assert Ada has no retired agent lane, the light lane keeps 10434, and Pro6000 serves medium
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - groups['llm_gpu_group'] | sort == [_ada_host, _pro6000_host] | sort
+          - _ct503040_host not in groups['llm_gpu_group']
+          - _agent_long_context_deployments | length == 0
+          - _gpu_small_deployments | length == 0
+          - >-
+            llm_router_agent_only_groups
+            | intersect(_config.router_settings.default_fallbacks | default([])) | length == 0
+          - >-
+            llm_router_agent_only_groups
+            | intersect(_config.router_settings.fallbacks | default([])
+                | map('dict2items') | flatten | map(attribute='value') | flatten) | length == 0
+          - _pro6000_deployments | length == llm_router_priority_tiers | length
+          - _pro6000_deployments | map(attribute='litellm_params.api_base') | unique | list == [_pro6000_url]
+          - llm_router_light_port | int == 10434
+          - llm_router_llm_fast_base_url.endswith(':10434/v1')
+          - llm_router_llm_light_base_url.endswith(':10434/v1')
+          - _ct503040_host not in _api_bases
+          - _small_cpu_deployments | length == llm_router_priority_tiers | length
+          - _small_cpu_deployments[0].litellm_params.order | int == 3
+        fail_msg: >-
+          Agent lane={{ _agent_long_context_deployments }}, GPU small={{ _gpu_small_deployments }},
+          Pro6000={{ _pro6000_deployments }},
+          CPU small={{ _small_cpu_deployments }}, GPU hosts={{ groups['llm_gpu_group'] }}
+      vars:
+        _pro6000_url: "{{ 'http://' ~ _pro6000_host ~ '.' ~ llm_router_apex_domain ~ ':10434/v1' }}"
+        _agent_long_context_deployments: >-
+          {{ _config.model_list | selectattr('model_name', 'in', llm_router_agent_only_groups) | list }}
+        _gpu_small_deployments: >-
+          {{ _config.model_list
+             | selectattr('model_name', 'equalto', 'small')
+             | selectattr('model_info.profile', 'defined')
+             | selectattr('model_info.profile', 'equalto', 'small') | list }}
+        _pro6000_deployments: >-
+          {{ _config.model_list
+             | selectattr('model_info.profile', 'defined')
+             | selectattr('model_info.profile', 'equalto', _pro6000_profile) | list }}
+        _small_cpu_deployments: >-
+          {{ _config.model_list
+             | selectattr('model_name', 'equalto', 'small')
+             | rejectattr('model_info.profile', 'defined') | list }}
+        _api_bases: >-
+          {{ _config.model_list | selectattr('litellm_params.api_base', 'defined')
+             | map(attribute='litellm_params.api_base') | join(' ') }}

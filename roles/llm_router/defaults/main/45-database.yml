@@ -1,0 +1,250 @@
+---
+# =============================================================================
+# PostgreSQL backing store for the router's LEARNED ROUTING STATE.
+#
+# The Adaptive Router is a multi-armed bandit: it classifies each request and
+# tracks a quality estimate per model x request-type from satisfaction signals.
+# LiteLLM keeps those estimates in Postgres and loads them at startup. With no
+# database the router still serves every request — it just forgets on every
+# restart and silently falls back to cold-start priors. That is the dangerous
+# failure: a router permanently reverted to guesses behaves exactly like a
+# working one, and nothing surfaces it.
+#
+# Shares the ai-VLAN cluster that already backs Hindsight (postgres_ai_group in
+# ansible-proxmox-apps) rather than taking its own: this is a low-volume
+# metadata store, and that cluster already carries the estate's DR standard —
+# pg_dump timers, pgBackRest PITR, and off-node archive pulls.
+#
+# EMPTY BY DEFAULT, the same contract as the Redis spend store above: the role
+# must converge honestly on a deployment with no database rather than render a
+# DATABASE_URL pointing at nothing. inventory/group_vars/llm_router_group.yml
+# turns it on by setting the host.
+llm_router_db_host: ""
+# Port and identity are non-secret. The port comes from the published inventory
+# contract, never a literal — same treatment as the Redis port.
+llm_router_db_port: >-
+  {{ tofu_data['constants']['service_ports']['postgres_default']
+     | mandatory('tofu_data.constants.service_ports.postgres_default missing — regenerate the published inventory') }}
+llm_router_db_name: litellm
+llm_router_db_user: litellm
+# bao-first with an env fallback, identical shape to llm_router_redis_password.
+# Generated at source in ansible-proxmox-apps
+# (openbao_generated_app_secrets.llm-router) and read by BOTH ends from the same
+# apps/llm-router field, so the login this role dials and the role the Postgres
+# converge creates cannot drift apart.
+llm_router_db_password: >-
+  {{ bao_apps_secrets.llm_router_db_password
+     | mandatory('llm_router_db_password was not supplied to this role') }}
+
+# LiteLLM sets NO default idle-connection lifetime, so a pooled connection can
+# sit idle until the server or a stateful firewall drops it, and the next
+# request fails on a connection the client still believes is open. Bounding the
+# idle lifetime below any such timeout makes the client recycle first.
+llm_router_db_max_idle_connection_lifetime: 60
+
+# The ROUTER FLEET's share of the shared postgres-ai cluster this role's
+# database lives on (top of this file) — never the cluster's whole
+# max_connections. That cluster also backs Hindsight and its own replication,
+# and deriving from the full ceiling would hand the routers all of it (a prior
+# draft of this var did exactly that: 100 / 3 instances = 33 each, 99 total).
+# 30 is today's ALREADY-IN-EFFECT total, not a new allowance: LiteLLM's own
+# per-process pool default (10, proxy/_types.py) times today's 3 router
+# instances. Fixing the total here rather than deriving from the cluster
+# ceiling means a future router bump SHRINKS each instance's share
+# (30 / 4 = 7) instead of growing the fleet's total draw on a cluster it does
+# not own outright.
+llm_router_pg_connection_budget: 30
+
+# Uvicorn worker processes per router instance. Its only consumer today is the
+# pool-limit math below, which is why it lives here rather than a process-
+# topology file of its own. LiteLLM's own --num_workers CLI default
+# (DEFAULT_NUM_WORKERS_LITELLM_PROXY, litellm/constants.py, pinned 1.104.0) is
+# 1, and litellm.service.j2 has never passed a --num_workers flag, so 1 is the
+# actual current behaviour made explicit rather than a new choice. Wired into
+# the unit below so a future bump here is the one place that changes it.
+llm_router_num_workers: 1
+
+# How many llm_router_group members exist. groups[], not a hand-typed count:
+# a literal would drift the moment a router is added or removed without
+# someone remembering to bump it here too — the GPU rung's max_parallel_requests
+# hit exactly this before it moved to hostvars (test_gpu_rung_admission_matches_backend.yml).
+# Guarded to 1 so a context with no router group loaded (an isolated unit test
+# that never add_hosts one) still renders a real number instead of dividing by
+# zero.
+_llm_router_instance_count: "{{ (groups['llm_router_group'] | default([]) | length) or 1 }}"
+
+# general_settings.database_connection_pool_limit. LiteLLM's own default (10,
+# proxy/_types.py, "default connection pool for prisma client") is PER
+# PROCESS, so the fleet's real draw is that number times every process that
+# opens one — every worker, on every router instance. Deriving from the
+# fixed budget above rather than leaving this at the LiteLLM default means
+# the PER-INSTANCE limit shrinks automatically as the fleet grows
+# (30 / 3 instances / 1 worker = 10, unchanged from today's default; a 4th
+# router drops it to 7 per instance without anyone touching this line), so
+# the total the fleet can ever hold open stays 30 regardless of how many
+# instances or workers exist.
+llm_router_db_connection_pool_limit: >-
+  {{ (llm_router_pg_connection_budget / (_llm_router_instance_count * llm_router_num_workers))
+     | int }}
+
+# Database-backed model storage, for ROLE DEPLOYMENTS ONLY.
+#
+# store_model_in_db is INDEPENDENT of adaptive routing. Adaptive routing needs
+# the database for quality estimates; this additionally lets the database hold
+# model entries alongside the ones config.yaml renders. LiteLLM keeps the two
+# sets separate: a config-file entry stays owned by the converge and is
+# read-only in the Admin UI, and a database entry is owned by whoever last
+# edited it there.
+#
+# That separation is what makes this safe for the registry-is-SSOT
+# architecture, and the split is deliberate:
+#   llm-models.d/ is the CATALOG — which physical models exist, what they cost,
+#   what context each serves. It stays in git, renders into config.yaml, and the
+#   render-parity assert still proves the two agree.
+#   The database holds only ROLE DEPLOYMENTS — the stable names callers request
+#   (see 55-roles.yml) and the order each falls back through. Those change on
+#   the timescale of an afternoon, and a git round-trip per change is the cost
+#   this exists to remove.
+# tasks/seed-roles.yml writes a role once, when it is absent, and never again;
+# a converge cannot overwrite an edit made in the UI.
+#
+# Declared explicitly rather than left to LiteLLM's default so the decision is
+# visible in a diff. Gated on llm_router_db_host like everything else here: with
+# no database the roles are simply unseeded, not half-configured.
+llm_router_store_model_in_db: true
+
+# Per-request spend logs are ON, and the retention plan the previous setting
+# demanded is immediately below.
+#
+# THESE WERE BOTH true. The recorded reason was not "logs are unwanted" — it
+# was "the table has no retention policy, so it grows without bound to buy
+# telemetry this fabric already has". Both halves of that have since been
+# tested and only the first still holds, so it is answered rather than ignored:
+#
+#   Unbounded growth — ANSWERED. The pinned release has a native retention job
+#   (maximum_spend_logs_retention_period below), verified in its source. The
+#   original comment names no such setting and treats a retention plan as
+#   something that would have to be built, so the choice it was weighing was
+#   logs-versus-a-hand-rolled-cleanup-timer. Against a setting it is a
+#   different trade. (Which release first shipped the job is NOT established
+#   here — only that the one this role installs has it.)
+#
+#   "Telemetry this fabric already has" — DID NOT HOLD. Redis carries running
+#   spend counters, not a per-request record, so it cannot attribute a request
+#   to a deployment. No callback in litellm_settings.callbacks records that
+#   pairing either (see 60-ops.yml). The estate has therefore had NO durable
+#   per-request record at all, which is what makes the local-vs-remote
+#   serving share unmeasurable.
+#
+# What the row buys, per LiteLLM_SpendLogs in the pinned schema: `model` and
+# `model_group` (the name asked for), `model_id` + `api_base` (the deployment
+# actually selected, which is the local-or-remote answer), `status`
+# success/failure, `metadata.user_api_key_alias` (the caller), token counts and
+# request_duration_ms. Nothing else in this fabric records the selected
+# deployment.
+llm_router_disable_spend_logs: false
+# Failures need a row for the same reason successes do. What was verified in
+# the pinned source: this flag gates the SPEND-LOG write on the failure path —
+# _ProxyDBLogger.async_post_call_failure_hook returns early when
+# _should_track_errors_in_db() is false — so with it true a failed request
+# leaves no LiteLLM_SpendLogs row. The success path is gated by
+# disable_spend_logs instead, not by this.
+#
+# The schema also declares a LiteLLM_ErrorLogs table, and turning this flag off
+# does NOT start filling it: every reference to that table in the pinned
+# distribution is a SELECT (two reporting endpoints), with no writer anywhere.
+# It matters because the retention job below prunes the spend-log table and its
+# derived tool-index rows ONLY — an error table that did fill would be
+# unbounded, which is the original objection through a different door. Re-check
+# this on a version bump rather than assuming it stayed vestigial.
+#
+# Left true, every rate-limited and errored request is simply missing from the
+# request log, and a success rate computed from the remainder is 100% by
+# construction — the exact shape of wrongness that reads like a healthy fabric.
+llm_router_disable_error_logs: false
+
+# Retention, which is what makes the two settings above affordable.
+#
+# 7 days: the serving-share metric is reported weekly (README
+# "Observability"), so one window holds exactly one report, and nothing reads
+# a spend row older than that. Raising it is a storage decision, not a
+# correctness one.
+#
+# Row cost is BOUNDED, which is what makes a time-based window safe to reason
+# about. The bounds, so the next person can redo the arithmetic for their own
+# arrival rate rather than trusting a total:
+#   - Prompts and responses are redacted to "{}"
+#     (llm_router_store_prompts_in_spend_logs below), so a success row is the
+#     fixed columns plus the metadata blob — on the order of 1 KB.
+#   - A failure row additionally carries error_message and traceback, each
+#     capped by LiteLLM at MAX_STRING_LENGTH_PROMPT_IN_DB (2048 chars), so its
+#     worst case is roughly 5 KB and it cannot exceed that by carrying a larger
+#     request. Tracebacks are NOT suppressed by default; the opt-out is an
+#     environment variable, not a setting here.
+#   - The table carries four indexes, so add roughly half again on top.
+# Multiply by the arrival rate and by the window. Confirm the free space
+# before raising the window, because the volume is shared and this role
+# cannot see it.
+llm_router_spend_logs_retention_period: 7d
+# Cleanup cadence. LiteLLM defaults this to 1d when absent; it is declared so
+# the decision is visible in a diff, like store_model_in_db above. The job only
+# schedules at all when the period above is set.
+llm_router_spend_logs_retention_interval: 1d
+
+# Prompts and responses stay OUT of the row. This is LiteLLM's own default, and
+# it is declared anyway for two reasons: it is the difference between a
+# sub-kilobyte row and a multi-kilobyte one, which is the whole retention
+# arithmetic above; and it is the one setting whose silent upstream flip would
+# put every prompt this fabric serves into a shared database. A default is not
+# a decision until it is written down.
+llm_router_store_prompts_in_spend_logs: false
+
+# `fallbacks` is Git-owned and is synchronized on every converge. The seed
+# mode below controls the remaining router_settings fields, which stay
+# Admin-UI-owned between full seeds.
+#
+#   initial (default) — send the complete router_settings payload only the
+#     first time, when the LiteLLM_Config row is absent. On later converges,
+#     synchronize only the Git-rendered `fallbacks` field.
+#   rebuild — DR / full overwrite: every converge re-pushes the rendered
+#     file's router_settings, discarding whatever the database holds. Use
+#     for one converge to restore the git-declared ladder from scratch, then
+#     set back to initial.
+#
+# See roles/llm_router/README.md -> "Editing ladders in the UI" for the
+# LiteLLM-source facts (config-merge direction, propagation interval) this
+# contract rests on.
+llm_router_seed_mode: initial
+
+# Whether sync-router-settings.yml may push the full rendered payload into the
+# database this converge. Fallbacks are sent separately on every converge.
+# rebuild always permits the full payload; initial only does when
+# tasks/probe-router-settings.yml found no existing row.
+_llm_router_router_settings_may_seed: >-
+  {{ llm_router_seed_mode == 'rebuild'
+     or not (llm_router_router_settings_in_db | default(false)) }}
+
+# The full router_settings payload for first seed or rebuild. Derived from the
+# rendered config rather than a hand-listed key set, minus the credential
+# (never sent through the update endpoint) and with the retired routing group
+# forced empty.
+# An os.environ/ marker is sent as its resolved value (the drift check's map in
+# 76-drift.yml): the proxy compares a config-owned key against its resolved
+# runtime value and refuses the whole update with a 400 when they differ.
+_llm_router_settings_full_payload: >-
+  {%- set ns = namespace(settings={}) -%}
+  {%- for setting in (llm_router_rendered_config.content | b64decode | from_yaml).router_settings
+        | default({}, true) | dict2items if setting.key != 'redis_password' -%}
+  {%- set value = setting.value -%}
+  {%- if value is string and value is match('^os\\.environ/.+') -%}
+  {%- set value = llm_router_drift_env_marker_values.get(value | regex_replace('^os\\.environ/', ''), value) -%}
+  {%- endif -%}
+  {%- set ns.settings = ns.settings | combine({setting.key: value}) -%}
+  {%- endfor -%}
+  {{ ns.settings | combine({'routing_groups': []}) }}
+# Existing rows in initial mode retain their UI-managed router settings while
+# the Git-owned fallback map is still corrected on every converge.
+_llm_router_settings_payload: >-
+  {{ _llm_router_settings_full_payload
+     if _llm_router_router_settings_may_seed | bool
+     else {'fallbacks': _llm_router_settings_full_payload.fallbacks | default([])} }}

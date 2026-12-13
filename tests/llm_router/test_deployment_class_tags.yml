@@ -1,0 +1,213 @@
+---
+- name: Verify every rendered deployment has policy and telemetry tags
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - policy_fixture.yml
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+    bao_local_llm_secrets:
+      CHATGPT_LOGIN_FILE: /dev/null
+      DASHSCOPE_API_KEY: fixture-dashscope
+      GEMINI_API_KEY: fixture-gemini
+      OPENAI_API_KEY: fixture-openai
+      OPENCODE_API_KEY: fixture-opencode
+      OPENROUTER_API_KEY: fixture-openrouter
+      OPENROUTER_HERMES_KEY: fixture-hermes-openrouter
+    bao_apps_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: pve.example.test
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: fixture-large-bearer
+    llm_router_llm_fast_base_url: http://localhost:10434/v1
+    llm_router_llm_light_base_url: http://localhost:10434/v1
+    llm_router_llm_large_base_url: http://localhost:11434/v1
+    llm_router_llm_vllm_base_url: http://localhost:10434/v1
+    llm_router_large_passthrough_enabled: true
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 2
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hermes_goal_judge_model: judge
+    hindsight_retain_model: qwen3-4b
+  tasks:
+    - name: Load the role defaults as they ship
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Load the model registry through the role
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: registry.yml
+
+    - name: Render the fully credentialed model list
+      ansible.builtin.set_fact:
+        _config: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+
+    - name: Verify refusal at privacy boundaries after local exhaustion
+      ansible.builtin.import_tasks: tasks/privacy_fail_closed.yml
+
+    - name: Check every physical deployment's class, ZDR evidence, and fail-open setting
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _deployment_rows | length > 0
+          - _bad_deployments | length == 0
+          - _bad_priority_deployments | length == 0
+          - >-
+            _priority_deployments
+            | selectattr('litellm_params.tags', 'contains', 'local')
+            | list | length == _priority_deployments | length
+          - >-
+            _priority_deployments
+            | map(attribute='litellm_params.tags') | flatten | unique
+            | intersect(['tier-0', 'tier-1', 'tier-2']) | length == llm_router_priority_tiers | length
+          - _bad_zdr_evidence | length == 0
+          - _bad_telemetry_tags | length == 0
+          - _bad_sensitivity_routes | length == 0
+          - _sensitive_candidates | length > 0
+          - _unsafe_sensitive_candidates | length == 0
+          - _config.router_settings.enable_tag_filtering | bool
+          - _expected_telemetry_tags | difference(_config.litellm_settings.custom_prometheus_tags) | length == 0
+          - _config.litellm_settings.callbacks | select('equalto', 'otel') | list | length == 1
+          - _config.litellm_settings.callback_settings.otel.message_logging == false
+        fail_msg: >-
+          policy tags={{ _bad_deployments }}, ZDR evidence mismatches={{ _bad_zdr_evidence }},
+          telemetry tags={{ _bad_telemetry_tags }}, sensitivity routing={{ _bad_sensitivity_routes }}
+          unsafe sensitive candidates={{ _unsafe_sensitive_candidates }}
+        success_msg: >-
+          {{ _deployment_rows | length }} deployments have policy, sensitivity, and registry-backed telemetry tags;
+          OTel uses Cribl and prompt/response logging stays off.
+      vars:
+        _class_names: [local, sub, paid-zdr, free, retains]
+        # Auto-router rows select from deployments and intentionally carry no
+        # tags themselves; each selected tier is checked in the next contract.
+        _deployment_rows: >-
+          {{ _config.model_list
+             | selectattr('litellm_params.model', 'defined')
+             | rejectattr('litellm_params.complexity_router_config', 'defined') | list }}
+        _sensitive_candidates: >-
+          {{ _deployment_rows | selectattr('litellm_params.tags', 'contains', 'sensitivity:sensitive') | list }}
+        _unsafe_sensitive_candidates: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for d in _sensitive_candidates -%}
+          {%- set _tags = d.litellm_params.tags | default([]) -%}
+          {%- if 'local' not in _tags and 'zdr' not in _tags -%}
+          {%- set ns.names = ns.names + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.names }}
+        _expected_telemetry_tags: >-
+          {{ llm_router_deployment_tags_by_entry.values() | flatten
+             | select('match', '^telemetry_') | unique | list }}
+        _bad_deployments: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for d in _deployment_rows -%}
+          {%- set _tags = d.litellm_params.tags | default([]) -%}
+          {%- set _policy_tags = _tags | reject('match', '^telemetry_') | list -%}
+          {%- set _class = _policy_tags | first | default('') -%}
+          {%- if _class not in _class_names
+                or (_policy_tags | difference(['zdr', 'retains', _class,
+                    'sensitivity:public', 'sensitivity:sensitive', 'sensitivity:pii',
+                    'default', 'tier-0', 'tier-1', 'tier-2']) | length > 0)
+                or 'sensitivity:public' not in _tags
+                or ('retains' in _tags and _class not in ['sub', 'free', 'retains'])
+                or ('tier-0' in _tags and 'default' in _tags)
+                or ('tier-2' in _tags and 'default' in _tags)
+                or d.model_info.allow_fail_open | default(true) != false -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        _priority_deployments: >-
+          {{ _deployment_rows
+             | selectattr('litellm_params.extra_body.priority', 'defined') | list }}
+        _bad_priority_deployments: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for d in _priority_deployments -%}
+          {%- set _tier = llm_router_priority_tiers
+                | selectattr('priority', 'equalto', d.litellm_params.extra_body.priority) | first | default({}) -%}
+          {%- if _tier.team_id | default('invalid-tier') not in (d.litellm_params.tags | default([])) -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (d.litellm_params.tags | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        _bad_telemetry_tags: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for m in llm_router_registry_enabled -%}
+          {%- set _class = llm_router_deployment_class_by_model[m.client_model_id] -%}
+          {%- set _billing_class = 'subscription' if _class == 'sub'
+                else 'free' if _class == 'free' else 'local' if _class == 'local' else 'paid' -%}
+          {%- set _expected = ['telemetry_tier_' ~ m.tier]
+                + ([] if m.tier == 'auto-router' else ['telemetry_billing_class_' ~ _billing_class]) -%}
+          {%- set _actual = llm_router_deployment_tags_by_entry[m.client_model_id ~ '|' ~ m.tier]
+                | select('match', '^telemetry_') | list -%}
+          {%- if _expected | difference(_actual) | length > 0 or _actual | difference(_expected) | length > 0 -%}
+          {%- set ns.rows = ns.rows + [m.client_model_id ~ ':' ~ (_actual | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        _bad_sensitivity_routes: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for d in _deployment_rows -%}
+          {%- set _tags = d.litellm_params.tags | default([]) -%}
+          {%- set _class = _tags | select('in', _class_names) | first | default('') -%}
+          {%- set _missing = [] -%}
+          {%- if _class == 'local' -%}
+          {%- set _missing = ['sensitivity:public', 'sensitivity:sensitive', 'sensitivity:pii'] | difference(_tags) -%}
+          {%- elif 'zdr' in _tags and _class != 'free' -%}
+          {%- set _missing = ['sensitivity:public', 'sensitivity:sensitive'] | difference(_tags) -%}
+          {%- else -%}
+          {%- set _missing = ['sensitivity:public'] | difference(_tags) -%}
+          {%- endif -%}
+          {%- if _missing | length > 0
+                or ('sensitivity:sensitive' in _tags and 'local' not in _tags and 'zdr' not in _tags)
+                or ('sensitivity:pii' in _tags and 'local' not in _tags)
+                or ('sensitivity:pii' in _tags and 'zdr' in _tags and 'local' not in _tags) -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        _bad_zdr_evidence: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for d in _deployment_rows -%}
+          {%- set _tags = d.litellm_params.tags | default([]) -%}
+          {%- set _matches = namespace(count=0, non_zdr=0) -%}
+          {%- for m in llm_router_registry_enabled -%}
+          {%- set _litellm_model = m.litellm_model_name | default(m.provider ~ '/' ~ m.upstream_model_id) -%}
+          {%- set _route_name = m.route_group | default(m.client_model_id) -%}
+          {%- set _api_base = m.api_base | default(
+                llm_router_resolved_api_bases.get(m.client_model_id, '')) -%}
+          {%- if d.model_name == _route_name
+                and d.litellm_params.model == _litellm_model
+                and (not _api_base
+                     or d.litellm_params.api_base | default('') == _api_base) -%}
+          {%- set _matches.count = _matches.count + 1 -%}
+          {%- if not llm_router_registry_zdr_by_model[m.client_model_id] -%}
+          {%- set _matches.non_zdr = _matches.non_zdr + 1 -%}
+          {%- endif -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- if 'zdr' in _tags and 'local' not in _tags
+                and (_matches.count == 0 or _matches.non_zdr > 0) -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- elif 'local' in _tags and 'zdr' not in _tags -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- elif _matches.count > 0 and 'local' not in _tags
+                and _matches.non_zdr > 0
+                and 'retains' not in _tags -%}
+          {%- set ns.rows = ns.rows + [d.model_name ~ ':' ~ (_tags | string)] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}

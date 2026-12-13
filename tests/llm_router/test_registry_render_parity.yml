@@ -1,0 +1,314 @@
+---
+# Pins the registry <-> rendered model_list parity guard
+# (roles/llm_router/tasks/assert-registry-render-parity.yml).
+#
+# WHY THIS TEST EXISTS. Every other assert in the role checks the registry
+# against itself, so both halves of the 2026-08-15 drift pair passed every
+# check and shipped: seven entries enabled and advertised while the serving
+# host 404'd them, and an entry enabled in the registry but absent from the
+# router's running model list. The guard closes that; this test proves the
+# guard actually fires, in both directions, rather than passing vacuously.
+#
+# The OpenRouter exemption play, in test_registry_render_parity_exemptions.yml,
+# is the one that matters most. The OpenRouter tier is exempt from the
+# enabled-but-unrendered direction because those entries are
+# key-gated and render nothing when unseeded — four such entries ship enabled
+# and unseeded today. If that exemption ever regresses, the guard fires four
+# false positives on a correct config, and an assert that cries wolf gets
+# switched off. A passing guard is not enough; it has to stay quiet when it
+# should.
+#
+# The remaining three plays are in test_registry_render_parity_exemptions.yml,
+# split out to keep each file under the repo's per-file token budget.
+#
+# Run (from the REPO ROOT — the registry load resolves the llm_router role
+# through ansible.cfg's cwd-relative roles_path):
+#   ansible-playbook tests/llm_router/test_registry_render_parity.yml -i localhost, -c local
+
+- name: The guard passes against the registry as it actually ships
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          llm_fast_trial_api: 10436
+          ollama_api: 11434
+          otel_traces_http: 4318
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    # Empty on purpose: it leaves every OpenRouter key unseeded, which is the
+    # exact state the tier exemption exists for.
+    bao_local_llm_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+  tasks:
+    # A classifier member renders the /v1/systemone pass-through, which the parity render must resolve.
+    - name: Add a classifier guest outside the play
+      ansible.builtin.add_host:
+        name: classify-fixture
+        groups: [llm_classify]
+
+    - name: Load the role defaults and registry the way the converge does
+      ansible.builtin.import_tasks: tasks/parity_setup.yml
+
+    - name: Run the parity guard against the shipping registry
+      ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-registry-render-parity.yml"
+
+    - name: Keep agent-only route groups out of full-scope keys
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - llm_router_agent_only_groups | difference(_registry_agent_only_groups) | length == 0
+          - _registry_agent_only_groups | difference(llm_router_agent_only_groups) | length == 0
+          - llm_router_agent_only_groups | intersect(_llm_router_key_scope_all) | length == 0
+        fail_msg: >-
+          Agent-only groups={{ llm_router_agent_only_groups }} registry groups={{
+          _registry_agent_only_groups }} full scope={{ _llm_router_key_scope_all }}.
+        success_msg: >-
+          Any registry-marked agent-only route groups remain outside the
+          human/full-scope key projection.
+      vars:
+        _registry_agent_only_groups: >-
+          {%- set ns = namespace(groups=[]) -%}
+          {%- for entry in llm_router_model_registry
+                if 'agent-only' in (entry.tags | default([]))
+                and entry.route_group is defined -%}
+          {%- set ns.groups = ns.groups + [entry.route_group] -%}
+          {%- endfor -%}
+          {{ ns.groups | unique | list }}
+
+    - name: Select the disabled K2 MLX trial entries
+      ansible.builtin.set_fact:
+        _k2_trial_registry: >-
+          {{ llm_router_model_registry
+             | selectattr('catalog_profile', 'defined')
+             | selectattr('catalog_profile', 'in',
+                          ['small-trial-mlx', 'small-trial-mlx-q6']) | list }}
+
+    - name: Set the K2 candidate ids and empty remote-probe fixtures
+      ansible.builtin.set_fact:
+        _k2_trial_ids: >-
+          {{ _k2_trial_registry | map(attribute='client_model_id') | list }}
+        llm_router_remote_probes: []
+        llm_router_probe_unsupported_tiers: []
+        _llm_router_remote_models: {results: []}
+
+    - name: Keep the gate fixture limited to the models it serves
+      ansible.builtin.set_fact:
+        _servable_gate_ids: "{{ _llm_router_servable_served_ids }}"
+
+    - name: Render the gate fixture from the remaining servable registry entries
+      ansible.builtin.set_fact:
+        _llm_router_gate_models:
+          status: 200
+          json:
+            data: >-
+              {%- set ns = namespace(rows=[]) -%}
+              {%- for model_id in _servable_gate_ids -%}
+              {%- set ns.rows = ns.rows + [{'id': model_id}] -%}
+              {%- endfor -%}
+              {{ ns.rows }}
+
+    - name: Run the serving gate assertion against the rendered registry claims
+      ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-servable-parity.yml"
+
+    - name: Keep unavailable K2 MLX trial entries disabled and unclaimed
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _k2_trial_registry | length == 2
+          - _k2_trial_registry | selectattr('enabled', 'equalto', false) | list | length == 2
+          - _k2_trial_registry | selectattr('servable', 'equalto', false) | list | length == 2
+          - _k2_trial_registry | selectattr('route_group', 'defined') | list | length == 0
+          - _k2_trial_ids | intersect(llm_router_servable_models) | length == 0
+          - >-
+            _llm_router_parity_config.model_list
+            | selectattr('model_name', 'in',
+                         ['small-trial-mlx', 'small-trial-mlx-q6']) | list | length == 0
+        fail_msg: >-
+          The K2 MLX trial entries must remain catalogued but must not declare
+          router route groups until the large-tier serving gate exposes them.
+        success_msg: >-
+          The K2 MLX trial entries remain catalogued, disabled, and absent from
+          router capabilities, rendered configuration, and serving-gate claims.
+
+    - name: Check the rendered per-model limits against homelab-contracts
+      ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-catalog-render-agreement.yml"
+
+    - name: Keep OLD model entries catalogued but absent from every route
+      vars:
+        _old_entries: >-
+          {{ llm_router_model_registry
+             | selectattr('lifecycle', 'defined')
+             | selectattr('lifecycle', 'equalto', 'old') | list }}
+        _old_model_ids:
+          "{{ _old_entries | map(attribute='client_model_id') | list }}"
+        _rendered_model_names: >-
+          {{ _llm_router_parity_config.model_list
+             | default([]) | map(attribute='model_name') | list }}
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _old_entries | length > 0
+          - _old_entries | selectattr('enabled', 'equalto', true) | list | length == 0
+          - _old_model_ids | intersect(_rendered_model_names) | length == 0
+        fail_msg: >-
+          Superseded model entries must remain in the complete registry for
+          provenance but must be disabled and absent from rendered routes.
+        success_msg: >-
+          All OLD entries remain catalogued and none is enabled or rendered.
+
+    - name: Keep disabled large-tier entries out of rendered routes
+      vars:
+        _disabled_large_entries: >-
+          {{ llm_router_model_registry
+             | selectattr('tier', 'equalto', 'local-large')
+             | rejectattr('enabled', 'equalto', true) | list }}
+        _disabled_large_ids: >-
+          {{ _disabled_large_entries | map(attribute='client_model_id') | list }}
+        _rendered_model_names: >-
+          {{ _llm_router_parity_config.model_list
+             | default([]) | map(attribute='model_name') | list }}
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _disabled_large_entries | length > 0
+          - _disabled_large_ids | intersect(_rendered_model_names) | length == 0
+        fail_msg: >-
+          Disabled large-tier entries must remain catalogued but absent from
+          the rendered routes.
+        success_msg: >-
+          Disabled large-tier entries remain absent from rendered routes.
+
+    - name: The shipping registry really does exercise both tiers this guard covers
+      # Guards against the whole test going vacuous: if the registry ever
+      # rendered nothing, every difference() above would be empty and the
+      # guard would "pass" while checking nothing at all.
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _llm_router_parity_config.model_list | length > 0
+          - llm_router_registry_enabled | rejectattr('tier', 'equalto', 'openrouter') | list | length > 0
+          - llm_router_registry_enabled | selectattr('tier', 'equalto', 'openrouter') | list | length > 0
+        fail_msg: >-
+          The parity guard passed but the fixture is degenerate — it must
+          render at least one deployment AND carry both an exempt (openrouter)
+          and a non-exempt registry entry, or it proves nothing.
+        success_msg: "Fixture is non-degenerate: both exempt and non-exempt tiers present."
+
+- name: The guard rejects an enabled entry the template renders nothing for
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    bao_local_llm_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+  tasks:
+    - name: Load the role defaults and registry the way the converge does
+      ansible.builtin.import_tasks: tasks/parity_setup.yml
+
+    - name: Prove the guard catches an advertised entry nothing renders
+      block:
+        # Tier `orphan` matches none of the template's four loops, so this
+        # entry is enabled and advertised by the registry while rendering no
+        # deployment at all — the alive-but-unadvertised half of the pair.
+        - name: Add an enabled registry entry on a tier the template does not render
+          ansible.builtin.set_fact:
+            llm_router_model_registry: >-
+              {{ llm_router_model_registry + [{
+                   'client_model_id': 'test/orphaned-entry',
+                   'upstream_model_id': 'test/orphaned-entry',
+                   'provider': 'openai',
+                   'tier': 'orphan',
+                   'enabled': true,
+                   'context_window': 32768,
+                   'route_group': 'test/orphaned-entry',
+                 }] }}
+
+        - name: Admit the synthetic orphan for the render parity check
+          ansible.builtin.set_fact:
+            llm_model_trial_policy_data: >-
+              {{ lookup('template', playbook_dir ~ '/fixtures/model-policy.yml.j2') | from_yaml }}
+
+        - name: Refresh cached router projections after adding the fixture entry
+          ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+        - name: Run the parity guard against the orphaned entry
+          ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-registry-render-parity.yml"
+
+        - name: Fail because the guard admitted an entry nothing renders
+          ansible.builtin.fail:
+            msg: >-
+              The parity guard PASSED with test/orphaned-entry enabled in the
+              registry and rendered nowhere. That is the exact shape of the
+              alive-but-unadvertised drift it was added to catch.
+      rescue:
+        - name: Confirm the guard failed for the unrendered-entry reason specifically
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - "'ENABLED BUT NOT RENDERED' in (ansible_failed_result.msg | default(''))"
+              - "'test/orphaned-entry' in (ansible_failed_result.msg | default(''))"
+            fail_msg: >-
+              The guard failed, but not for the expected reason — got:
+              {{ ansible_failed_result.msg | default('(no message)') }}
+            success_msg: "Guard correctly rejects an enabled entry the template renders nothing for."
+
+        # set_fact persists for the host across every later play in the run,
+        # and it outranks the include_vars that registry.yml loads with — so
+        # without this the orphan follows the registry into the next play and
+        # fails it for the wrong reason. Cleaning up here rather than relying
+        # on this play running last keeps the plays order-independent.
+        - name: Drop the orphaned entry so later plays see the shipping registry
+          ansible.builtin.set_fact:
+            llm_router_model_registry: >-
+              {{ llm_router_model_registry
+                 | rejectattr('client_model_id', 'equalto', 'test/orphaned-entry') | list }}

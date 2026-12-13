@@ -1,0 +1,308 @@
+---
+# Pins the contract that makes ONE Open WebUI login cover EVERY Hermes agent:
+# each agent guest renders as its own router deployment, derived from the
+# tag-driven `hermes_agents` key tofu publishes. Each deployment must also SEND
+# the bearer its own gateway checks.
+#
+# WHY this is a test and not just a render: the failure modes here are all
+# silent. A missing or wrong bearer still renders a deployment that 401s the
+# moment somebody picks it from the dropdown. An agent swept into a fallback
+# chain would answer as a different agent — the wrong identity, not an outage.
+# Adding an agent to the estate and having it NOT appear looks exactly like a
+# healthy render. None of those show up as a failed converge.
+#
+# Run (from the REPO ROOT — the registry load resolves the llm_router role
+# through ansible.cfg's cwd-relative roles_path):
+#   ansible-playbook tests/llm_router/test_hermes_agents.yml -i localhost, -c local
+- name: Verify every Hermes agent renders as its own router deployment
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - policy_fixture.yml
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+      # Three agents, shaped exactly as tofu's inventory_assembly publishes them:
+      # the default identity, the private identity and the donna identity.
+      hermes_agents:
+        hermes-agent:
+          api_url: "http://hermes-agent.pve.example.test:8642/v1"
+          model_name: hermes-agent
+        hermes-private:
+          api_url: "http://hermes-private.pve.example.test:8642/v1"
+          model_name: hermes-private
+        hermes-donna:
+          api_url: "http://hermes-donna.pve.example.test:8642/v1"
+          model_name: hermes-donna
+    # In the real converge, add_lxc_host_inventory.yml supplies these host
+    # vars from its single host-to-identity projection.
+    hermes_agent_identity_fixtures:
+      hermes-agent: hermes
+      hermes-private: hermes-private
+      hermes-donna: donna
+    bao_local_llm_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+    ai_orchestration_otel_endpoint: "http://fixture-otel.example.invalid:4318"
+  tasks:
+    - name: Add the Hermes inventory hosts with their resolved identity host vars
+      ansible.builtin.add_host:
+        name: "{{ item.key }}"
+        hermes_agent_identity: "{{ item.value }}"
+      loop: "{{ hermes_agent_identity_fixtures | dict2items }}"
+
+    - name: Load the role defaults as they ship
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Project each published agent identity from its inventory host var
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - llm_router_hermes_agent_identities == hermes_agent_identity_fixtures
+        fail_msg: >-
+          The router identity map must follow the per-host inventory identity
+          vars; a missing or hand-listed mapping could send another gateway's key.
+
+    - name: Load the fabric model registry the way the converge does
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: registry.yml
+
+    # The gate that keeps a dead model out of every consumer's dropdown.
+    # Runs BEFORE any gateway key is seeded: with them seeded this could not fail.
+    - name: With no bearer, no agent deployment renders at all
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _unkeyed_agents | length == 0
+        fail_msg: >-
+          An agent rendered with no bearer resolved. It would appear in every
+          consumer's dropdown and 401 on selection — worse than being absent.
+        success_msg: "No credential, no advertised agent."
+      vars:
+        _unkeyed_agents: >-
+          {{ (lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml).model_list
+             | selectattr('litellm_params.api_base', 'defined')
+             | selectattr('litellm_params.api_base', 'search', ':8642/v1$')
+             | list }}
+
+    # Seed the SECRET STORE with each identity's key at its generated field
+    # name in the domain the router reads, then re-bind the defaults so the
+    # shipped expressions resolve the per-identity bearers themselves.
+    - name: Seed each agent's gateway key at its real field name on its own domain
+      ansible.builtin.set_fact:
+        bao_local_llm_secrets:
+          HERMES_API_SERVER_KEY: test-hermes-server-key
+        openbao_secrets_by_domain:
+          hermes-private:
+            hermes_private_api_server_key: private-gateway-key
+          llm-router-agent-keys:
+            donna_api_server_key: donna-gateway-key
+
+    - name: Refresh cached router projections after fixture input changes [hermes-agents-1]
+      ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+    - name: Re-bind role defaults so the bearers resolve from the store
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Render and parse the real config template and env file
+      ansible.builtin.set_fact:
+        _config: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+        _environment: "{{ lookup('template', _role_dir ~ '/templates/litellm.env.j2') }}"
+
+    - name: Every published agent renders as its own deployment
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _agent_deployments | length == 3
+          - >-
+            _agent_deployments | map(attribute='model_info.accelerator') | unique | list
+            == ['agent']
+          - >-
+            (_agent_deployments | map(attribute='model_name') | sort)
+            == ['hermes-agent', 'hermes-donna', 'hermes-private']
+          - >-
+            _agent_deployments
+            | selectattr('model_info.disable_background_health_check', 'defined')
+            | selectattr('model_info.disable_background_health_check')
+            | list | length == 3
+        fail_msg: >-
+          Expected one deployment per published agent; got
+          {{ _agent_deployments | map(attribute='model_name') | list }}. An
+          agent missing here is an agent nobody can reach from the shared UI.
+        success_msg: "All three agents render as their own model."
+      vars:
+        _agent_deployments: >-
+          {{ _config.model_list
+             | selectattr('litellm_params.api_base', 'defined')
+             | selectattr('litellm_params.api_base', 'search', ':8642/v1$')
+             | list }}
+
+    - name: Each priority tier can select every published agent
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _agents | length == tofu_data.hermes_agents | length
+          - >-
+            _agents | selectattr('litellm_params.tags', 'contains', item.team_id)
+            | list | length == _agents | length
+          - >-
+            _agents | selectattr('litellm_params.tags', 'contains', 'sensitivity:public')
+            | list | length == _agents | length
+          - >-
+            _agents | selectattr('litellm_params.tags', 'contains', 'local') | list | length == _agents | length
+          - >-
+            _agents | selectattr('litellm_params.tags', 'contains', 'zdr') | list | length == _agents | length
+      loop: "{{ llm_router_priority_tiers }}"
+      loop_control:
+        label: "{{ item.team_id }}"
+      vars:
+        _agents: "{{ _config.model_list | selectattr('model_name', 'in', tofu_data.hermes_agents) | list }}"
+
+    - name: Each agent points at its OWN api_url and carries a bearer
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _by_name['hermes-agent'].litellm_params.api_base == tofu_data.hermes_agents['hermes-agent'].api_url
+          - _by_name['hermes-private'].litellm_params.api_base == tofu_data.hermes_agents['hermes-private'].api_url
+          - _by_name['hermes-donna'].litellm_params.api_base == tofu_data.hermes_agents['hermes-donna'].api_url
+          - _by_name['hermes-agent'].litellm_params.api_key is search('^os.environ/HERMES_AGENT_BEARER_TOKEN')
+          - _by_name['hermes-private'].litellm_params.api_key is search('^os.environ/HERMES_AGENT_BEARER_TOKEN')
+          - _by_name['hermes-donna'].litellm_params.api_key is search('^os.environ/HERMES_AGENT_BEARER_TOKEN')
+        fail_msg: >-
+          An agent deployment points at the wrong endpoint or has no
+          credential. A crossed api_base answers as the WRONG agent, which is
+          worse than a failure; a missing key 401s on selection.
+        success_msg: "Each agent is bound to its own endpoint, with a credential."
+      vars:
+        _by_name: >-
+          {{ dict(_config.model_list | map(attribute='model_name')
+                  | zip(_config.model_list)) }}
+
+    # An agent is a single identity running real tools. Being reachable through
+    # an alias or a fallback means a request meant for one agent can be answered
+    # by another, or by a plain model wearing an agent's name.
+    - name: No agent is reachable through an alias or a fallback chain
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _agent_names | intersect(_alias_targets) | length == 0
+          - _agent_names | intersect(_fallback_targets) | length == 0
+        fail_msg: >-
+          Agent(s) {{ _agent_names | intersect(_alias_targets + _fallback_targets) }}
+          are reachable indirectly — a request would be silently answered by the
+          wrong identity instead of failing.
+        success_msg: "Agents are explicitly-chosen only."
+      vars:
+        _agent_names: "{{ tofu_data.hermes_agents | list }}"
+        _alias_targets: >-
+          {{ (_config.router_settings.model_group_alias | default({})).values() | list }}
+        _fallback_targets: >-
+          {{ _config.router_settings.fallbacks | default([])
+             | map('dict2items') | map('map', attribute='value') | map('flatten')
+             | flatten | list }}
+
+    # The bearer a deployment SENDS must be the key its OWN gateway CHECKS
+    # (the gateway's lookup is in hermes_agent_group 00-agent-settings.yml). The
+    # private identity's generated lowercase apps field exercises the field
+    # shape OpenBao now creates. Donna resolves its lowercase field through the
+    # router's roster domain; the gateway unit test covers legacy uppercase fields.
+    - name: Each agent's deployment sends the key its own gateway checks
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _sent['hermes-agent'] == _pre_change_source
+          - _sent['hermes-private'] == _gateway_key['hermes-private']
+          - _sent['hermes-donna'] == _gateway_key['hermes-donna']
+          - _gateway_key['hermes-private'] != _pre_change_source
+          - _gateway_key['hermes-donna'] != _pre_change_source
+          - _gateway_key['hermes-donna'] != _gateway_key['hermes-private']
+        fail_msg: >-
+          A deployment sends a bearer its own gateway does not check. That agent
+          answers 401 on selection. Each deployment must send the key its
+          identity's gateway checks, not another identity's bearer.
+        success_msg: "Each agent's deployment sends the key its own gateway checks."
+      vars:
+        # The pre-change source of the default agent's bearer: the local-llm
+        # layer's HERMES_API_SERVER_KEY, the value the router sent before.
+        _pre_change_source: "{{ bao_local_llm_secrets.HERMES_API_SERVER_KEY }}"
+        # The generated apps field is the gateway key, whether the router reads
+        # it from the identity domain or from its roster domain.
+        _gateway_key:
+          hermes-agent: "{{ _pre_change_source }}"
+          hermes-private: "{{ openbao_secrets_by_domain['hermes-private'].hermes_private_api_server_key }}"
+          hermes-donna: "{{ openbao_secrets_by_domain['llm-router-agent-keys'].donna_api_server_key }}"
+        _by_name: >-
+          {{ dict(_config.model_list | map(attribute='model_name') | zip(_config.model_list)) }}
+        _env_values: >-
+          {{ dict(_environment | regex_findall('^(HERMES_AGENT_BEARER_TOKEN[A-Z_]*)=(.*)$', multiline=True)) }}
+        _sent:
+          hermes-agent: >-
+            {{ _env_values.get(_by_name['hermes-agent'].litellm_params.api_key
+               | regex_replace('^os.environ/', ''), '') }}
+          hermes-private: >-
+            {{ _env_values.get(_by_name['hermes-private'].litellm_params.api_key
+               | regex_replace('^os.environ/', ''), '') }}
+          hermes-donna: >-
+            {{ _env_values.get(_by_name['hermes-donna'].litellm_params.api_key
+               | regex_replace('^os.environ/', ''), '') }}
+
+    # An identity without its own key is never sent another identity's bearer.
+    - name: Leave the private and donna domains unprovisioned, as a converge without their AppRoles
+      ansible.builtin.set_fact:
+        openbao_secrets_by_domain: {}
+
+    - name: Refresh cached router projections after fixture input changes [hermes-agents-2]
+      ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+    - name: Re-bind role defaults for the unprovisioned case
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Render the unprovisioned case
+      ansible.builtin.set_fact:
+        _config: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+        _environment: "{{ lookup('template', _role_dir ~ '/templates/litellm.env.j2') }}"
+
+    - name: Omit identities whose own key is not provisioned
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - "'hermes-agent' in (_config.model_list | map(attribute='model_name') | list)"
+          - "'hermes-private' not in (_config.model_list | map(attribute='model_name') | list)"
+          - "'hermes-donna' not in (_config.model_list | map(attribute='model_name') | list)"
+          - _sent['hermes-agent'] == _pre_change_source
+        fail_msg: >-
+          An identity with no own key must be omitted rather than sent another
+          gateway's bearer.
+        success_msg: "Keyless identities are omitted from the router deployments."
+      vars:
+        _pre_change_source: "{{ bao_local_llm_secrets.HERMES_API_SERVER_KEY }}"
+        _by_name: >-
+          {{ dict(_config.model_list | map(attribute='model_name') | zip(_config.model_list)) }}
+        _env_values: >-
+          {{ dict(_environment | regex_findall('^(HERMES_AGENT_BEARER_TOKEN[A-Z_]*)=(.*)$', multiline=True)) }}
+        _sent:
+          hermes-agent: >-
+            {{ _env_values.get(_by_name['hermes-agent'].litellm_params.api_key
+               | regex_replace('^os.environ/', ''), '') }}
