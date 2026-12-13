@@ -1,0 +1,8 @@
+---
+- name: Reuse the existing Vikunja MCP package version when configured
+  ansible.builtin.set_fact:
+    llm_router_app_agent_vikunja_mcp_version: >-
+      {{ agentgateway_docker_vikunja_mcp_version
+         if agentgateway_docker_vikunja_mcp_version is defined
+         else llm_router_app_agent_vikunja_mcp_version_default }}
+  when: llm_router_app_agent_vikunja_mcp_version is not defined

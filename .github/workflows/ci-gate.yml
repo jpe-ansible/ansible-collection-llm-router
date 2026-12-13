@@ -1,0 +1,45 @@
+---
+name: CI Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  collection-ci:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
+    with:
+      molecule_enabled: false
+      repository_test_command: |
+        timeout 10m bash -euo pipefail -c '
+        python3 -m venv "$RUNNER_TEMP/role-tests" &&
+        "$RUNNER_TEMP/role-tests/bin/python" -m pip install \
+          pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 ansible-core==2.22.1 &&
+        "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q tests'
+
+  gate:
+    needs: [collection-ci]
+    if: ${{ always() }}
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1
+    with:
+      profile: docs
+      caller_jobs: ${{ toJSON(needs) }}

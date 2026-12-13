@@ -1,0 +1,8 @@
+---
+# Pre-create LiteLLM 1.104.0's Prisma-named JWT index so schema push stays a no-op.
+llm_router_jwt_mapping_table: LiteLLM_JWTKeyMapping
+llm_router_jwt_unique_columns:
+  - jwt_issuer
+  - jwt_claim_name
+  - jwt_claim_value
+llm_router_jwt_unique_index: LiteLLM_JWTKeyMapping_jwt_issuer_jwt_claim_name_jwt_claim_v_key

@@ -1,0 +1,43 @@
+---
+# --- chatgpt/ subscription rungs --------------------------------------------
+# The shared chatgpt/ subscription rung and its API-key sibling use this id
+# (llm-models.d/40-hermes-cloud.yml).
+llm_router_chatgpt_model: gpt-5.3-codex
+# The CI review-only chatgpt/ deployment (codex-ci-model) uses this id, a
+# chatgpt/ entry in the pinned litellm catalog; switch to the next Luna id here
+# once the pinned litellm catalogs it.
+llm_router_ci_luna_model: gpt-5.6-luna
+# The CI review-only deployment is emitted only with the per-node login.
+llm_router_ci_luna_groups: >-
+  {{ (_llm_router_m_hermes_cloud_models_credentialed
+      | selectattr('review_private_only', 'defined')
+      | map(attribute='route_group')
+      | reject('in', llm_router_benchmark_only_model_names) | list) }}
+# The login is a per-node file under the service user; the proxy owns it and
+# the converge never writes it (tasks/chatgpt-auth.yml only creates the
+# directory and records whether a login is present).
+llm_router_chatgpt_token_dir: "{{ llm_router_config_dir }}/chatgpt"
+# The single router node holding the ChatGPT login: the first router-pool
+# member by inventory name. Empty when the pool has no members.
+llm_router_chatgpt_holder: >-
+  {{ groups['llm_router_group'] | default([]) | sort | first | default('', true) }}
+# Set by tasks/chatgpt-auth.yml at converge; a render outside the converge
+# (tests) sets it explicitly to model a logged-in node. This is the chatgpt
+# rung's whole credential gate (35-hermes-cloud.yml
+# llm_router_hermes_cloud_models_credentialed): a per-node login file, never
+# a store field.
+llm_router_chatgpt_auth_file_present: false
+# Set by tasks/chatgpt-auth.yml on non-holder nodes when the holder's auth.json
+# holds an access token and the relay virtual key is seeded.
+llm_router_chatgpt_relay_ready: false
+llm_router_chatgpt_relay_key_env: CHATGPT_RELAY_API_KEY
+llm_router_chatgpt_relay_key: >-
+  {{ (bao_apps_secrets | default({})).get('litellm_local_chatgpt_relay_llm_router_key', '')
+     | default('', true) | string | trim }}
+llm_router_chatgpt_relay_api_base: >-
+  {{ ('http://' ~ hostvars[llm_router_chatgpt_holder].container_ip
+      ~ ':' ~ (llm_router_api_port | string) ~ '/v1')
+     if (inventory_hostname != llm_router_chatgpt_holder
+         and llm_router_chatgpt_holder in hostvars
+         and (hostvars[llm_router_chatgpt_holder].container_ip | default('', true) | trim | length > 0))
+     else '' }}

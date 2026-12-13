@@ -1,0 +1,5 @@
+---
+# npm @democratize-technology/vikunja-mcp version the app agent launches.
+# Consumers override it; the task also accepts the legacy sibling-role input
+# agentgateway_docker_vikunja_mcp_version.
+llm_router_app_agent_vikunja_mcp_version_default: "0.2.0"

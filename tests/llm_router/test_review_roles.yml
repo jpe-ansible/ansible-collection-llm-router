@@ -1,0 +1,211 @@
+---
+# Covers review-role tails, provider order, and admission budgets.
+# Run from the repo root: ansible-playbook tests/llm_router/test_review_roles.yml -i localhost, -c local
+- name: Verify the review roles and their terminal rungs
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - policy_fixture.yml
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+    bao_apps_secrets:
+      github_actions_llm_router_key: sk-fixture-gha
+      github_actions_oss_llm_router_key: sk-fixture-gha-oss
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: "pve.example.test"
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_orchestration_otel_endpoint: "http://otel.example.test:4318"
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 2
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: "{{ llm_router_primary_model }}"
+    hindsight_retain_model: "{{ llm_router_small_model }}"
+    hermes_goal_judge_model: "{{ llm_router_small_model }}"
+    bao_local_llm_secrets:
+      OPENROUTER_API_KEY: sk-or-fixture
+      OPENROUTER_HERMES_KEY: sk-orh-fixture
+      OPENAI_API_KEY: sk-oa-fixture
+  tasks:
+    - name: Load the role defaults as they ship
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Load the fabric model registry the way the converge does
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: registry.yml
+
+    # include_vars loads the role default (false) as a host fact, which
+    # outranks a play var: model a logged-in node with a fact of the same rank.
+    - name: Model a node that holds a ChatGPT login
+      ansible.builtin.set_fact:
+        llm_router_chatgpt_auth_file_present: true
+
+    - name: Model a ready vLLM endpoint for the OCR render cases
+      ansible.builtin.set_fact:
+        llm_router_llm_vllm_enabled: true
+        llm_router_vllm_precheck_passed: true
+        llm_router_llm_vllm_base_url: http://localhost:10434/v1
+
+    - name: Refresh cached router projections after fixture input changes [review-roles-1]
+      ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+    - name: Run the role's own admission-budget assert
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: assert-admission-budget.yml
+
+    - name: Render config.yaml.j2 with every credential present
+      ansible.builtin.set_fact:
+        _config: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+        _environment: "{{ lookup('template', _role_dir ~ '/templates/litellm.env.j2') }}"
+
+    - name: Capture the exact fallback chain for each caller name
+      ansible.builtin.set_fact:
+        _fallbacks: >-
+          {{ dict(_config.router_settings.fallbacks | map('dict2items') | flatten
+             | map(attribute='key') | zip(_config.router_settings.fallbacks
+               | map('dict2items') | flatten | map(attribute='value'))) }}
+
+    - name: Public review uses its local head then paid terminal rungs
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - llm_router_model_group_aliases[llm_router_review_aliases.oss]
+            == llm_router_primary_model
+          - _public[:llm_router_review_local_fallback_groups | length] == llm_router_review_local_fallback_groups
+          - llm_router_external_free_rungs | intersect(_public) | length == 0
+          - _public == llm_router_review_local_fallback_groups + llm_router_external_paid_rungs
+          - llm_router_external_subscription_rungs | intersect(_public) | length == 0
+          - _public[-1] in llm_router_external_terminal_rungs
+        fail_msg: "review-oss: {{ _public | join(' -> ') }}"
+        success_msg: "review-oss: {{ _public | join(' -> ') }}"
+      vars:
+        _public: "{{ _fallbacks[llm_router_review_aliases.oss] }}"
+
+    # The local capability entry points apply their own ZDR filter, while public
+    # review has its explicit chain.
+    - name: Ordinary fallbacks share the D1 ladder; private review remains isolated
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _config.router_settings.default_fallbacks == llm_router_d1_ladder_groups
+        fail_msg: >-
+          ordinary fallback={{ _config.router_settings.default_fallbacks }}
+          /private={{ _private }}
+      vars:
+        _public: "{{ _fallbacks[llm_router_review_aliases.oss] }}"
+        _private: "{{ _fallbacks[llm_router_review_aliases.private] }}"
+
+    - name: Review aliases retain their specific public and private tails
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _public[-1] in llm_router_external_terminal_rungs
+          - llm_router_model_group_aliases[llm_router_review_aliases.private]
+            == llm_router_primary_model
+          - _private == llm_router_review_local_fallback_groups + llm_router_ci_luna_groups
+          - llm_router_external_free_rungs | intersect(_private) | length == 0
+          - llm_router_external_paid_rungs | intersect(_private) | length == 0
+          - llm_router_ci_luna_groups | difference(_private) | length == 0
+          - >-
+            _fallbacks[llm_router_primary_model]
+            | difference(llm_router_zdr_asserted_group_names) | length == 0
+        fail_msg: >-
+          review-oss={{ _public }}, private={{ _private }}
+      vars:
+        _public: "{{ _fallbacks[llm_router_review_aliases.oss] }}"
+        _private: "{{ _fallbacks[llm_router_review_aliases.private] }}"
+
+    - name: Private review is local rungs then the CI Luna group and nothing else
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - llm_router_model_group_aliases[llm_router_review_aliases.private]
+            == llm_router_primary_model
+          - _private == llm_router_review_local_fallback_groups + llm_router_ci_luna_groups
+          - llm_router_external_free_rungs | intersect(_private) | length == 0
+          - (llm_router_external_paid_rungs + llm_router_external_subscription_rungs)
+            | intersect(_private) | length == 0
+          - llm_router_ci_luna_groups | difference(_private) | length == 0
+        fail_msg: "review-private: {{ _private | join(' -> ') }}"
+        success_msg: "review-private: {{ _private | join(' -> ') }}"
+      vars:
+        _private: "{{ _fallbacks[llm_router_review_aliases.private] }}"
+
+    - name: The Codex rungs render as specified
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _chatgpt | length == 1
+          - "'api_key' not in _chatgpt[0].litellm_params"
+          - _chatgpt[0].litellm_params.model == 'chatgpt/' ~ llm_router_chatgpt_model
+          - _chatgpt[0].litellm_params.reasoning_effort == 'xhigh'
+          - _chatgpt[0].litellm_params.stream_timeout | int <= llm_router_admission_budget_seconds | int
+          - _chatgpt[0].litellm_params.num_retries | int == 0
+          - _chatgpt[0].model_info.mode == 'responses'
+          - _chatgpt_entry.price_class == 'subscription'
+          - _chatgpt_entry.rpm is defined
+          - _chatgpt[0].litellm_params.rpm | int == _chatgpt_entry.rpm | int
+          - _chatgpt[0].litellm_params.tpm | int == _chatgpt_entry.tpm | int
+          - "'input_cost_per_token' not in _chatgpt[0].litellm_params"
+          - "'output_cost_per_token' not in _chatgpt[0].litellm_params"
+          - _chatgpt[0].litellm_params.max_budget | float == _chatgpt_entry.max_budget | float
+          - _chatgpt[0].litellm_params.budget_duration == _chatgpt_entry.budget_duration
+          - _chatgpt_entry.budget_duration == '1d'
+          - "'codex-subscription' in llm_router_hermes_cloud_budgeted_groups"
+          # codex-api is disabled in the registry: no api-key group, no OpenAI
+          # deployment, and the paid segment ends on its last paid cloud rung.
+          - llm_router_hermes_cloud_api_key_groups | length == 0
+          - _openai | length == 0
+          - "'codex-api' not in llm_router_external_terminal_rungs"
+          - llm_router_external_terminal_rungs | last == llm_router_external_paid_rungs | last
+          - llm_router_external_subscription_rungs == ['codex-subscription']
+          - >-
+            llm_router_external_terminal_rungs.index('codex-subscription')
+            < llm_router_external_terminal_rungs.index(llm_router_external_paid_rungs | first)
+          - llm_router_external_free_rungs | intersect(llm_router_external_terminal_rungs) | length == 0
+      vars:
+        _chatgpt: "{{ _config.model_list | selectattr('model_name', 'equalto', 'codex-subscription') | list }}"
+        _chatgpt_entry: >-
+          {{ llm_router_registry_enabled
+             | selectattr('provider', 'equalto', 'chatgpt') | first }}
+        _openai: >-
+          {{ _config.model_list | selectattr('model_name', 'equalto', 'codex-api') | list }}
+
+    # The public key sits behind llm_router_oss_ci_key_enabled: with the
+    # switch off (the shipped default) it renders empty and seed-keys registers
+    # nothing, however the apps secret reads; on, the secret's value renders.
+    # The path side of the switch: tests/openbao_secrets/test_optional_paths_are_gated.yml.
+    - name: Capture the switch-off render, then flip the switch on
+      ansible.builtin.set_fact:
+        _off: "{{ llm_router_virtual_keys }}"
+        llm_router_oss_ci_key_enabled: true
+
+    - name: Refresh cached router projections after fixture input changes [review-roles-2]
+      ansible.builtin.import_tasks: tasks/materialize_router_inputs.yml
+
+    - name: The public CI key is inert with its switch off and minted with it on
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _off_value == ''
+          - _on_value == 'sk-fixture-gha-oss'
+      vars:
+        _off_value: >-
+          {{ _off | selectattr('alias', 'equalto', 'github-actions-oss') | map(attribute='value') | first }}
+        _on_value: >-
+          {{ llm_router_virtual_keys | selectattr('alias', 'equalto', 'github-actions-oss')
+             | map(attribute='value') | first }}

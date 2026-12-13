@@ -1,0 +1,75 @@
+{
+  "d1": {
+    "ladder_groups": [
+      "medium",
+      "small",
+      "minimax/minimax-m3",
+      "hermes-cloud-openrouter"
+    ],
+    "rungs_by_class": {
+      "free": [
+        "nvidia/nemotron-3-ultra-550b-a55b:free"
+      ],
+      "local": [
+        "medium",
+        "small"
+      ],
+      "paid-zdr": [
+        "minimax/minimax-m3",
+        "hermes-cloud-openrouter"
+      ],
+      "retains": [],
+      "sub": [
+        "codex-subscription"
+      ]
+    }
+  },
+  "route_groups": [
+    {
+      "group": "hermes-cloud-openrouter",
+      "members": [
+        "hermes-cloud-openrouter-kimi-k2.6"
+      ]
+    },
+    {
+      "group": "codex-subscription",
+      "members": [
+        "codex-subscription-model"
+      ]
+    },
+    {
+      "group": "codex-ci",
+      "members": [
+        "codex-ci-model"
+      ]
+    },
+    {
+      "group": "qwen4-max-preview",
+      "members": [
+        "qwen4-max-preview"
+      ]
+    }
+  ],
+  "segments": {
+    "free": {
+      "groups": [],
+      "members": []
+    },
+    "paid": {
+      "groups": [
+        "hermes-cloud-openrouter"
+      ],
+      "members": [
+        "hermes-cloud-openrouter-kimi-k2.6"
+      ]
+    },
+    "subscription": {
+      "groups": [
+        "codex-subscription"
+      ],
+      "members": [
+        "codex-subscription-model"
+      ]
+    }
+  }
+}

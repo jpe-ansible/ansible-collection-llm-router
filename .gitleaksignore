@@ -1,0 +1,6 @@
+# Fake secret-shaped values in test fixtures (sk-fixture-* keys and redaction samples); tests assert on them.
+tests/llm_router/fixtures/prisma-push-error.txt:generic-api-key:7
+tests/llm_router/test_glance_profile_key.yml:generic-api-key:38
+tests/llm_router/test_glance_profile_key.yml:generic-api-key:73
+tests/llm_router/test_glance_profile_key.yml:generic-api-key:105
+tests/llm_router/test_homelab_key_contract.yml:generic-api-key:25

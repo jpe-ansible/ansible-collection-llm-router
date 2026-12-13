@@ -1,0 +1,198 @@
+---
+# llm_router — a LiteLLM proxy in a plain LXC (no Docker): a Python venv + a systemd
+# service. Ansible owns the whole platform (user, venv, config, unit). Idempotent.
+
+# The model registry is the single source for every model name, alias, tier and
+# enabled/servable state. Loaded FIRST: every tier view, selector var and alias
+# in defaults/main.yml is a projection of it, so the asserts below and the render
+# further down both need it in scope.
+- name: Load Hermes direct-cron telemetry identifiers
+  ansible.builtin.import_tasks: load-hermes-cron-tags.yml
+
+- name: Require a single addressable Next AI Draw.io MCP guest when tagged
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - groups.get('next_ai_drawio_group', []) | length <= 1
+      - >-
+        (groups.get('next_ai_drawio_group', []) | length == 0)
+        or (hostvars[groups['next_ai_drawio_group'][0]].container_ip | default('', true) | trim | length > 0)
+      - >-
+        (groups.get('next_ai_drawio_group', []) | length == 0)
+        or (hostvars['localhost'].tofu_data.constants.service_ports.next_ai_drawio_mcp is defined)
+    fail_msg: >-
+      Next AI Draw.io MCP registration requires at most one tagged guest with
+      a published container address and service_ports.next_ai_drawio_mcp.
+
+- name: Require the Draw.io router key before the app guest is served
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - >-
+        (groups.get('next_ai_drawio_group', []) | length == 0)
+        or (llm_router_next_ai_drawio_router_key | default('') | trim | length > 0)
+    fail_msg: >-
+      bao_apps_secrets.next_ai_drawio_llm_router_key must be provisioned before
+      the Draw.io guest is deployed so LiteLLM can seed its virtual key first.
+  no_log: true
+
+- name: Probe the Draw.io MCP listener from the router network path
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[groups['next_ai_drawio_group'][0]].container_ip }}"
+    port: "{{ hostvars['localhost'].tofu_data.constants.service_ports.next_ai_drawio_mcp }}"
+    state: started
+    connect_timeout: 1
+    timeout: 1
+  register: _llm_router_next_ai_drawio_port_probe
+  failed_when: false
+  changed_when: false
+  when:
+    - llm_router_mcp_next_ai_drawio_activation_enabled | bool
+    - groups.get('next_ai_drawio_group', []) | length == 1
+
+- name: Record Draw.io MCP listener readiness for registration
+  ansible.builtin.set_fact:
+    llm_router_mcp_next_ai_drawio_port_ready: >-
+      {{ _llm_router_next_ai_drawio_port_probe is defined
+         and _llm_router_next_ai_drawio_port_probe.state | default('') == 'started' }}
+  when:
+    - llm_router_mcp_next_ai_drawio_activation_enabled | bool
+    - groups.get('next_ai_drawio_group', []) | length == 1
+
+- name: Load the shared Vikunja MCP package pin for app-agent projections
+  ansible.builtin.import_tasks: load-app-agent-package-pin.yml
+
+- name: Load the fabric model registry
+  ansible.builtin.import_tasks: registry.yml
+  vars:
+    _llm_router_defer_assertion_materialization: true
+
+# This read/write directory check records the per-node subscription gate used
+# by the router projections below; resolve it before materializing those
+# projections for the assertions and config render.
+- name: Record the per-node ChatGPT subscription login (never written here)
+  ansible.builtin.import_tasks: chatgpt-auth.yml
+
+# Run the existing registry servable-probe plan before caching any projections;
+# entries with `probe_before_render` feed their reachability result back into
+# the same enabled-model views used by the config renderer.
+- name: Verify registry-declared serving endpoints
+  ansible.builtin.import_tasks: verify-servable.yml
+
+# The contract inputs below are lazy Jinja projections of the registry and
+# role defaults. Several assertions traverse the same projections in nested
+# loops, so materialize the shared inputs once per router before validating
+# them. The virtual-key projection can contain credentials; its task is
+# no_log.
+- name: Materialize the shared router assertion inputs
+  ansible.builtin.import_tasks: assertion-inputs.yml
+
+# Layer 1 — render-time contract assertions. Imported next so a brain alias that
+# would fall through to the null-context wildcard fails the play before the config
+# is rendered or the service restarts. Inherits the play's llm_router tag.
+- name: Assert brain aliases carry real context windows before converging
+  ansible.builtin.import_tasks: assert.yml
+
+# Resolve public accounting metadata before any config template is rendered.
+# The controller owns the shared snapshot; each rolling router host gets the
+# same small registry-id projection after the first controller-side load.
+- name: Load pinned cloud accounting rates on the controller
+  ansible.builtin.import_tasks: price-map-rates.yml
+
+- name: Share controller-resolved cloud accounting rates with this router
+  ansible.builtin.set_fact:
+    llm_router_price_rates: "{{ hostvars['localhost'].llm_router_price_rates }}"
+
+# LiteLLM 1.104 refuses an unset, empty, or publicly known default master key.
+# Check before package/service/database work and never echo the secret on error.
+- name: Require a safe LiteLLM master key before installing the proxy
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - llm_router_master_key | trim | length > 0
+      - llm_router_master_key | trim != 'sk-1234'
+    fail_msg: >-
+      LiteLLM 1.104 refuses an empty or publicly known master key; rotate the
+      configured key through its existing secret lifecycle.
+  no_log: true
+
+- name: Install LiteLLM runtime and prepare the database schema
+  ansible.builtin.import_tasks: install-runtime.yml
+
+- name: Assert every secret rendered into the LiteLLM env file is present
+  ansible.builtin.include_role:
+    name: dryvist.homelab.openbao_secrets
+    tasks_from: assert_nonempty.yml
+  vars:
+    openbao_secrets_required_vars: >-
+      {{ ['llm_router_master_key', 'llm_router_llm_large_bearer',
+          'llm_router_mcp_zammad_url', 'llm_router_mcp_zammad_http_token']
+         + (['llm_router_laya_api_key'] if groups['llm_classify'] | default([]) | length > 0 else []) }}
+
+- name: Settle the optional Slack MCP server
+  ansible.builtin.import_tasks: mcp-slack.yml
+
+- name: Deploy the LiteLLM secrets env file
+  ansible.builtin.template:
+    src: litellm.env.j2
+    dest: "{{ llm_router_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart litellm
+
+- name: Remove the retired per-phase rotation before rendering the config
+  ansible.builtin.import_tasks: retire-rotation.yml
+
+- name: Remove the retired fast-subagent-lock callback
+  ansible.builtin.file:
+    path: "{{ llm_router_config_dir }}/fast_subagent_lock.py"
+    state: absent
+  notify: Restart litellm
+
+# Runtime files, config, and service unit are deployed as one ordered tranche.
+- name: Deploy LiteLLM runtime files and service
+  ansible.builtin.import_tasks: deploy-runtime.yml
+
+# Read-only probe, initial mode only: rebuild always overwrites regardless of
+# what the database holds, so there is nothing for it to decide.
+- name: Check whether an operator-editable router_settings row already exists
+  ansible.builtin.import_tasks: probe-router-settings.yml
+  when:
+    - llm_router_db_host | length > 0
+    - llm_router_store_model_in_db | bool
+    - llm_router_seed_mode == 'initial'
+
+# Before the flush, prepare the Git-owned fallback field for synchronization.
+# In `initial`, an existing row receives only `fallbacks`; the other
+# router_settings fields remain UI-owned. The fallback sync runs every
+# converge after runtime verification below.
+- name: Keep the database from shadowing the rendered router settings
+  ansible.builtin.import_tasks: sync-router-settings.yml
+  when:
+    - llm_router_db_host | length > 0
+    - llm_router_store_model_in_db | bool
+
+- name: Flush handlers so config / unit changes apply before verification
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify the rendered router runtime after handlers complete
+  ansible.builtin.include_tasks: verify-runtime.yml
+  when: not (llm_router_defer_restart | default(false) | bool)
+
+- name: Record deferred router settings sync
+  ansible.builtin.set_fact:
+    llm_router_sync_settings_pending: true
+  when:
+    - llm_router_defer_restart | default(false) | bool
+    - llm_router_db_host | length > 0
+    - llm_router_store_model_in_db | bool
+
+- name: Sync rendered router settings when their marker did not trigger the handler
+  ansible.builtin.import_tasks: sync-router-settings-request.yml
+  when:
+    - llm_router_db_host | length > 0
+    - llm_router_store_model_in_db | bool
+    - not (llm_router_defer_restart | default(false) | bool)
+    - not (llm_router_settings_sync_marker.changed | default(false) | bool)

@@ -1,0 +1,70 @@
+---
+# With no enabled vLLM registry member, `small` resolves to the enabled CPU
+# pool member. The stable aliases target that route group, and Hindsight reaches
+# it under its existing ZDR/local restrictions.
+#
+# Run (from the REPO ROOT):
+#   PROXMOX_SUBDOMAIN=pve.example.test \
+#     ansible-playbook tests/llm_router/test_small_capability_fallback.yml -i localhost, -c local
+
+- name: Verify the small capability fallback without an enabled vLLM member
+  hosts: localhost
+  vars_files:
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    hindsight_service_enabled: true
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+        llm_cpu_scaler:
+          tags:
+            nine_b: fixture-cpu-small
+      containers:
+        cpu-fixture:
+          ip: 127.0.0.1
+          tags: [fixture-cpu-small]
+    bao_apps_secrets:
+      judge_llm_router_key: test-judge-fixture
+      recorder_llm_router_key: test-recorder-fixture
+      litellm_local_workstation_llm_router_key: test-workstation-fixture
+      github_actions_oss_llm_router_key: test-github-actions-oss-fixture
+    llm_router_oss_ci_key_enabled: true
+    llm_router_subdomain: "pve.example.test"
+    llm_large_serving_host: llm-large
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_default_model: "{{ llm_router_primary_model }}"
+    ai_orchestration_otel_endpoint: http://otel.example.test:4318
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 2
+    ai_ingress_response_header_timeout_seconds: 120
+    llm_router_vllm_first_byte_timeout_seconds: 40
+    llm_router_llm_vllm_enabled: false
+    llm_router_vllm_precheck_passed: false
+    hermes_brain_model: "{{ llm_router_primary_model }}"
+    hindsight_retain_model: "{{ llm_router_small_model }}"
+    hermes_goal_judge_model: "{{ llm_router_small_model }}"
+    bao_local_llm_secrets:
+      OPENROUTER_API_KEY: test-openrouter-provider-key
+      OPENROUTER_HERMES_KEY: test-openrouter-hermes-provider-key
+      GEMINI_API_KEY: test-gemini-provider-key
+      DASHSCOPE_API_KEY: test-dashscope-provider-key
+      OPENAI_API_KEY: test-openai-provider-key
+  tasks:
+    - name: Load the role defaults
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Check the disabled vLLM state with the CPU small route enabled
+      ansible.builtin.include_tasks: tasks/small_capability_case.yml
+      loop: [false]
+      loop_control:
+        loop_var: _vllm_on

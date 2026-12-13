@@ -1,0 +1,192 @@
+---
+# Every llm_router_virtual_keys alias reads its value from a field populated
+# ONLY by a path openbao_secrets_domains' `apps` entry actually fetches. Most
+# aliases use generated `bao_apps_secrets["<name>_llm_router_key"]` fields;
+# grammar-mapped entries use `dryvist.homelab.secret_path` to build the field.
+# An alias added there with no matching apps-domain path renders an empty value
+# forever — no error, just a key that silently never seeds (tasks/seed-keys.yml
+# skips an empty value) — exactly the gap #775's review found. This pins the two
+# lists together so a future alias without its path fails CI.
+#
+# Two aliases are DELIBERATELY excluded: github-actions and prometheus-scrape
+# have no domain path yet by design (see the ORDERING comment on
+# inventory/group_vars/all/) — their grants land in
+# a separate converge. Re-add them here in the same change that adds their path.
+- name: Verify every seeded virtual-key alias has a matching apps domain path
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - policy_fixture.yml
+    - ../../inventory/group_vars/all/02-gpu-accelerator.yml
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    _group_vars_all: "{{ playbook_dir }}/../../inventory/group_vars/all"
+    _apps_domain_entries: >-
+      {{ (openbao_secrets_domains | selectattr('name', 'equalto', 'apps') | first).paths }}
+    _grammar_app_paths: >-
+      {%- set ns = namespace(paths={}) -%}
+      {%- for _p in _apps_domain_entries | select('mapping') | selectattr('service', 'defined') -%}
+      {%- set _parts = _p | dict2items
+            | selectattr('key', 'in', ['zone', 'service', 'instance', 'access', 'scope', 'config'])
+            | items2dict -%}
+      {%- set _services = [{'service': _p.service, 'instances': [_p.instance], 'zone': 'fixture-zone'}] -%}
+      {%- set _path = _parts | dryvist.homelab.secret_path(form='path', services=_services) -%}
+      {%- set ns.paths = ns.paths | combine({_p.instance: _path}) -%}
+      {%- endfor -%}
+      {{ ns.paths }}
+    _homeassistant_path: >-
+      {{ (_openbao_secrets_static_domains_fleet | selectattr('name', 'equalto', 'apps')
+          | first).paths | select('mapping')
+         | selectattr('path', 'defined')
+         | selectattr('path', 'equalto', 'apps/homeassistant') | first }}
+    tofu_data:
+      constants:
+        service_ports:
+          llm_router_api: 4000
+          llm_fast_api: 10434
+          ollama_api: 11434
+          otel_traces_http: 4318
+          redis_default: 6379
+    bao_local_llm_secrets: {}
+    bao_apps_secrets: {}
+    ai_default_model: "{{ llm_router_primary_model }}"
+    llm_large_serving_host: llm-large
+    llm_router_subdomain: pve.example.test
+    llm_router_master_key: sk-test-master
+    llm_router_llm_large_bearer: test-bearer-token
+    ai_orchestration_otel_endpoint: http://otel.example.test:4318
+    ai_router_request_timeout_seconds: 2400
+    ai_stream_read_timeout_seconds: 1800
+    ai_router_retry_after_seconds: 40
+    ai_ingress_response_header_timeout_seconds: 120
+    hermes_brain_model: medium
+    hindsight_retain_model: qwen3-4b
+    hermes_goal_judge_model: judge
+    # Grants pending in a separate converge — see the ORDERING comment this
+    # mirrors in 10-domains.yml. Not a general escape hatch: a NEW alias with
+    # no path is a bug, not a candidate for this list.
+    _pending_grant_aliases: [github-actions, prometheus-scrape]
+  tasks:
+    - name: Seed generated key fixtures for app path coverage
+      ansible.builtin.set_fact:
+        bao_apps_secrets:
+          claude_llm_router_key: fixture-claude-llm
+          claude_ocg_router_key: fixture-claude-ocg
+          sandbox_agent_router_llm_router_key: fixture-sandbox-agent
+          sandbox_agent_local_router_llm_router_key: fixture-sandbox-agent-local
+      no_log: true
+
+    - name: Load the role defaults as they ship
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Load the openbao_secrets domain declarations
+      ansible.builtin.include_vars:
+        dir: "{{ _group_vars_all }}"
+
+    - name: Load the fabric model registry the way the converge does
+      ansible.builtin.include_role:
+        name: llm_router
+        tasks_from: registry.yml
+
+    - name: Home Assistant app reads default to disabled
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - not (_homeassistant_path.enabled | bool)
+          - _homeassistant_path.optional | bool
+
+    - name: Enable the Home Assistant app read fixture
+      ansible.builtin.set_fact:
+        llm_router_homeassistant_key_enabled: true
+
+    - name: Home Assistant app reads follow the explicit enable flag
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _homeassistant_path.enabled | bool
+
+    - name: Collect every path the apps domain declares
+      ansible.builtin.set_fact:
+        _apps_domain_paths: >-
+          {%- set ns = namespace(paths=[]) -%}
+          {%- for _p in _apps_domain_entries -%}
+          {%- if _p is mapping and _p.path is defined -%}
+          {%- set ns.paths = ns.paths + [_p.path] -%}
+          {%- elif _p is mapping and _p.service is defined -%}
+          {%- set ns.paths = ns.paths + [_grammar_app_paths[_p.instance]] -%}
+          {%- else -%}
+          {%- set ns.paths = ns.paths + [_p] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.paths }}
+
+    - name: The test is not vacuous — the apps domain actually declares paths
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _apps_domain_paths | length > 0
+        fail_msg: >-
+          openbao_secrets_domains' apps entry rendered no paths, so the
+          coverage assert below would pass vacuously over nothing.
+        success_msg: "{{ _apps_domain_paths | length }} apps domain path(s) rendered"
+
+    - name: Assert exact router-reader app paths are present once with no wildcard
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _apps_domain_paths | select('equalto', item) | list | length == 1
+          - _apps_domain_paths | select('search', '\*') | list | length == 0
+          - "'apps/grafana' not in _apps_domain_paths"
+        fail_msg: >-
+          Router-reader app path {{ item }} must occur exactly once in the
+          rendered apps allowlist, and the allowlist must contain no wildcard.
+        success_msg: "{{ item }} appears exactly once in the rendered apps allowlist"
+      loop:
+        - apps/agy
+        - apps/recorder
+        - apps/judge
+        - apps/hermes-private
+        - apps/pepper
+        - apps/donna
+        - apps/claude-code
+        - apps/zcode
+        - apps/qwen-code
+        - apps/sandbox-agent-router
+        - apps/lane-walk-probe
+        - apps/open-llm
+        - apps/grafana-llm
+        - apps/homeassistant
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Assert every seeded virtual-key alias has a matching generated-app path
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _uncovered | length == 0
+        fail_msg: >-
+          Virtual-key alias(es) {{ _uncovered }} have no matching
+          generated-app path in openbao_secrets_domains (10-domains.yml), so
+          their value renders empty forever and the key never seeds.
+          inference-direct-only reads apps/benchmark; grafana reads apps/grafana-llm.
+        success_msg: >-
+          All {{ (llm_router_virtual_keys | map(attribute='alias') | list
+                  | difference(_pending_grant_aliases)) | length }} seeded
+          virtual-key alias(es) have a matching apps domain path.
+      vars:
+        _uncovered: >-
+          {%- set ns = namespace(bad=[]) -%}
+          {%- for _alias in (llm_router_virtual_keys | map(attribute='alias') | list) -%}
+          {%- set _path = {'claude-llm': 'apps/claude-code',
+                'claude-ocg': 'apps/claude-code',
+                'sandbox-agent': 'apps/sandbox-agent-router',
+                'sandbox-agent-local': 'apps/sandbox-agent-router',
+                'grafana': 'apps/grafana-llm',
+                'inference-direct-only': 'apps/benchmark'}.get(
+                  _alias, _grammar_app_paths.get(_alias, 'apps/' ~ _alias)) -%}
+          {%- if _alias not in _pending_grant_aliases and _path not in _apps_domain_paths -%}
+          {%- set ns.bad = ns.bad + [_alias] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.bad }}
