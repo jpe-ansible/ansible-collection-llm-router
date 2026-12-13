@@ -65,3 +65,12 @@ configured" is not the same claim as "spend is capped right now".
 - `LLM_ROUTER_REDIS_PASSWORD` from OpenBao (or the env fallback).
 - `tofu_data.constants.service_ports.redis_default` for the port; no literal.
 - A guest to run on, and a firewall rule permitting the router pool to reach it.
+
+## Usage
+
+```yaml
+- name: Configure redis
+  hosts: redis_group
+  roles:
+    - jacobpevans.llm_router.redis
+```

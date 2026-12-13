@@ -22,3 +22,12 @@ Secret only (not in tofu):
 PROXMOX_API_TOKEN_ID=...
 PROXMOX_API_TOKEN_SECRET=...
 ```
+
+## Usage
+
+```yaml
+- name: Configure llm_cpu_scaler
+  hosts: llm_router_group
+  roles:
+    - jacobpevans.llm_router.llm_cpu_scaler
+```

@@ -1,0 +1,10 @@
+---
+collections:
+  # dryvist.homelab: key catalog, model catalog, roles and OpenBao helper roles.
+  - name: https://github.com/jpe-ansible/homelab-contracts.git#/ansible/
+    type: git
+    version: v5
+  # jacobpevans.hermes: llm_router reads hermes_agent's job telemetry defaults.
+  - name: https://github.com/jpe-ansible/ansible-collection-hermes.git
+    type: git
+    version: v0

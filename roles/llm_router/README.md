@@ -12,9 +12,9 @@ The role installs the dependency set from the hash-enforced
 `files/requirements.txt` lock, generated from the Renovate-managed
 `files/requirements.in` source.
 
-Ships with this repo; no external install. Wired into
-`playbooks/site.yml` against `llm_router_group` (guests tagged `llm-router` in the
-tofu inventory). Tools come from the repo's Nix dev shell (`direnv allow`).
+Ships in the `jacobpevans.llm_router` collection; install it as the collection README
+shows. The model registry is read from `llm_router_registry_dir`, which defaults to
+`llm-models.d/` beside the consumer's playbooks directory.
 
 ## The model registry (`llm-models.d/`, repo root)
 
@@ -297,9 +297,11 @@ alongside the seed-mode facts, since both describe the same database.
 
 ## Usage
 
-```bash
-env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT doppler run -- \
-  ./scripts/run-ansible.sh playbooks/site.yml --limit llm_router_group --tags llm_router,ai
+```yaml
+- name: Configure the LLM router
+  hosts: llm_router_group
+  roles:
+    - jacobpevans.llm_router.llm_router
 ```
 
 ## Not yet live-validated
