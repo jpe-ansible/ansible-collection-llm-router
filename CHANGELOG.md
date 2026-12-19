@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.1...v0.1.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **jinja:** write regex escapes with one backslash ([#10](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/10)) ([69b0bf4](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/69b0bf43455487efde8b82b6d9aa41950c2c8c1a))
+* **llm_router:** read the Home Assistant router key through the secret-path grammar ([#12](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/12)) ([20f8f95](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/20f8f9520b4e23852621bd7b73d1d3aecebbeee5))
+
 ## [0.1.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.0...v0.1.1) (2026-12-19)
 
 
