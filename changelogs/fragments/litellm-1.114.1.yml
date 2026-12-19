@@ -1,0 +1,5 @@
+---
+security_fixes:
+  - llm_router - pin litellm 1.114.1, outside the ranges of the LiteLLM advisories published on 2026-12-16 and 2026-12-18.
+bugfixes:
+  - llm_router - pin prisma 0.11.0, the version whose generated client the LiteLLM 1.112+ proxy imports; prisma 0.15.0 left the proxy unable to start.
