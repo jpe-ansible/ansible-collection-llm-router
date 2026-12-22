@@ -1,0 +1,4 @@
+---
+removed_features:
+  - >-
+    llm_cpu_scaler - remove the role. It started and stopped CPU model-serving guests on demand.
