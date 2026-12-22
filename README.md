@@ -3,7 +3,7 @@
 [![CI Gate][ci-badge]][ci]
 [![Release][release-badge]][release]
 
-Ansible collection that deploys an OpenAI-compatible LLM router, its Redis spend store.
+Ansible collection that deploys an OpenAI-compatible LLM router and its Redis spend store.
 
 ## Roles
 

@@ -6,7 +6,7 @@ readme: README.md
 authors:
   - jpe-ansible
 description: >-
-  Ansible collection that deploys an OpenAI-compatible LLM router, its Redis
+  Ansible collection that deploys an OpenAI-compatible LLM router and its Redis
   spend store.
 license:
   - Apache-2.0
