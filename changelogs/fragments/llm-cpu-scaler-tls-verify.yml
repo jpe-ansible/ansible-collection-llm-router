@@ -1,5 +1,0 @@
----
-security_fixes:
-  - >-
-    llm_cpu_scaler - verify the Proxmox API TLS certificate against the cluster CA
-    passed in llm_cpu_scaler_proxmox_ca_pem instead of disabling verification.

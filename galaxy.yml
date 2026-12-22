@@ -7,7 +7,7 @@ authors:
   - jpe-ansible
 description: >-
   Ansible collection that deploys an OpenAI-compatible LLM router, its Redis
-  spend store and a demand-driven CPU pool scaler.
+  spend store.
 license:
   - Apache-2.0
 dependencies: {}

@@ -3,8 +3,7 @@
 [![CI Gate][ci-badge]][ci]
 [![Release][release-badge]][release]
 
-Ansible collection that deploys an OpenAI-compatible LLM router, its Redis spend store and a demand-driven CPU pool
-scaler.
+Ansible collection that deploys an OpenAI-compatible LLM router, its Redis spend store.
 
 ## Roles
 
@@ -12,7 +11,6 @@ scaler.
 | --- | --- |
 | jacobpevans.llm_router.llm_router | Deploys the LiteLLM proxy with its model registry, keys and tiers. |
 | jacobpevans.llm_router.redis | Installs the Redis instance that holds the router pool's shared spend accounting. |
-| jacobpevans.llm_router.llm_cpu_scaler | Starts and stops CPU model-serving guests on demand from router traffic. |
 
 ## Install
 
