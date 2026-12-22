@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.2...v0.1.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **llm-cpu-scaler:** remove the role, which no guest uses ([#14](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/14)) ([d20ddb0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/d20ddb0fb54c1169bd1e2971f7595f0aaf246ca3))
+
 ## [0.1.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.1...v0.1.2) (2026-12-19)
 
 
