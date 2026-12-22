@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.3...v0.1.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **llm_router:** accept only run parameters that reach every Semaphore template ([#16](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/16)) ([3ff81da](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3ff81da630130ef66af3c4a32e7dab5e4a689f0c))
+
 ## [0.1.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.2...v0.1.3) (2026-12-22)
 
 
