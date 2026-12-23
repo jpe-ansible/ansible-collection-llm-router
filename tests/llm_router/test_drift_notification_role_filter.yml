@@ -1,7 +1,6 @@
 ---
-# Include a safe production role task so Ansible loads the role's filter plugin
-# through its normal role path, then exercise the filter on comparator output.
-- name: Exercise router drift summary through the role plugin loader
+# Run a safe production role task, then exercise the collection's filter on its output.
+- name: Exercise router drift summary through the collection's filter
   hosts: localhost
   gather_facts: false
   vars:
@@ -21,10 +20,10 @@
         name: llm_router
         tasks_from: drift-compare.yml
 
-    - name: Summarize comparator results with the role filter
+    - name: Summarize comparator results with the collection's filter
       ansible.builtin.set_fact:
         _test_drift_summary: >-
-          {{ _llm_router_drift_messages | drift_notification_summary('') }}
+          {{ _llm_router_drift_messages | jacobpevans.llm_router.drift_notification_summary('') }}
 
     - name: Keep summary shape and values sanitized
       ansible.builtin.assert:

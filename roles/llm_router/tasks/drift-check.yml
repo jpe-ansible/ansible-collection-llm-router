@@ -142,7 +142,7 @@
       ansible.builtin.set_fact:
         _llm_router_drift_summary: >-
           {{ _llm_router_drift_messages
-             | drift_notification_summary(llm_router_drift_state_file) }}
+             | jacobpevans.llm_router.drift_notification_summary(llm_router_drift_state_file) }}
       no_log: true
 
     - name: Check for a persisted router drift state
