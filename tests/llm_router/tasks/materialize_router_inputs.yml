@@ -1,5 +1,0 @@
----
-- name: Refresh cached router projections from the current fixture inputs
-  ansible.builtin.include_role:
-    name: llm_router
-    tasks_from: assertion-inputs.yml
