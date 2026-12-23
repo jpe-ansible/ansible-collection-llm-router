@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.4...v0.2.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-101dcd95241d0a31 ([6e494e8](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/6e494e8173bd85e7cc5591433ea984dc97bc2871))
+
+
+### Bug Fixes
+
+* **llm_router:** call every filter by its collection name ([#25](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/25)) ([813555e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/813555ed91d3c4e4ee2b9d864e49ed768675ab3e))
+* **llm_router:** expect the zdr tag on every key that is not public ([#22](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/22)) ([6e494e8](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/6e494e8173bd85e7cc5591433ea984dc97bc2871))
+* **llm_router:** let the CI thinking level see the lane's own name ([#23](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/23)) ([a0909dd](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a0909dd782689021876a23a3c1d1edb1f5463f9a))
+* **llm_router:** level the role with its source ([#18](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/18)) ([5126a29](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/5126a290029c03c54014b4710bb496c83a627bd7))
+
 ## [0.1.4](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.3...v0.1.4) (2026-12-22)
 
 
