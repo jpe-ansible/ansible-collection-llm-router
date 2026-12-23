@@ -1,0 +1,76 @@
+---
+name: Review trial
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  trial:
+    name: trial ${{ matrix.name }}
+    if: github.event.pull_request.draft
+    runs-on: review
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: more-time, sub_agents: "false", rule: "" }
+          - { name: sub-agents, sub_agents: "true", rule: "" }
+          - { name: stop-rule-1, sub_agents: "false", rule: "yes" }
+          - { name: stop-rule-2, sub_agents: "false", rule: "yes" }
+    steps:
+      - name: Checkout the head under review
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 6c02dc7f8c0572e6d72587166c19cc8ae2020501
+          fetch-depth: 0
+          path: pr-repo
+          persist-credentials: false
+
+      - name: Checkout workflow actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: JacobPEvans/.github-ai
+          ref: v2
+          path: .ai-workflows
+          persist-credentials: false
+
+      - name: Checkout the review guide
+        uses: ./.ai-workflows/.github/actions/checkout-prompts
+        with:
+          sparse-checkout: automation/openhands-review-guide.md
+
+      - name: Checkout the trial script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: trial
+          persist-credentials: false
+
+      - name: Run the review without write access
+        working-directory: pr-repo
+        env:
+          LLM_MODEL: openai/medium
+          LLM_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          AGENT_KIND: openhands
+          REQUIRE_PINNED_ACTIONS: "true"
+          COLLECT_FEEDBACK: "false"
+          LOAD_PUBLIC_SKILLS: "false"
+          USE_SUB_AGENTS: ${{ matrix.sub_agents }}
+          STOP_RULE: ${{ matrix.rule }}
+          HEAD_SHA: 6c02dc7f8c0572e6d72587166c19cc8ae2020501
+          PR_NUMBER: "18"
+          PR_TITLE: "fix(llm_router): level the role with its source"
+          PR_BODY: ""
+          PR_BASE_BRANCH: main
+          PR_HEAD_BRANCH: trial
+          REPO_NAME: ${{ github.repository }}
+          PYTHONPATH: ""
+        run: bash ../trial/.github/review-trial.sh

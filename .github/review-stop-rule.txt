@@ -1,0 +1,9 @@
+
+## Large pull request
+
+This section applies when the prompt marks at least one patch as omitted. It overrides every instruction to read all
+files or to check every caller.
+
+1. Review only the patches that the prompt shows. Do not open the files whose patch is omitted.
+2. Make at most 10 tool calls before you submit. Use them to confirm findings, not to look for more.
+3. Then submit the review. Start its body with `Partial review: <shown> of <all> files.`
