@@ -8,3 +8,7 @@ collections:
   - name: https://github.com/jpe-ansible/ansible-collection-hermes.git
     type: git
     version: v0
+  # jpe_ansible.llm_serving: llm_router reads the serving profiles, model artifacts and admission policy.
+  - name: https://github.com/jpe-ansible/ansible-collection-llm-serving.git
+    type: git
+    version: v0

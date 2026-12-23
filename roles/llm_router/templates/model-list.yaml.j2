@@ -194,9 +194,12 @@ model_list:
 {% endif %}
 {% endif %}
       max_tokens: {{ m.max_output_tokens }}
+{# A subscription entry with no rpm of its own is limited by its provider alone. #}
+{% if m.rpm is defined or not (m.subscription | default(false) | bool) %}
       rpm: {{ m.rpm | default(llm_router_hermes_cloud_rpm) }}
       tpm: {{ m.tpm | default(llm_router_hermes_cloud_tpm) }}
       max_parallel_requests: {{ llm_router_hermes_cloud_max_parallel_requests }}
+{% endif %}
       # Bound cloud stalls per entry; size from a measured healthy completion.
       timeout: {{ m.request_timeout | default(llm_router_request_timeout_seconds) }}
 {% if m.stream_timeout is defined %}
@@ -276,6 +279,7 @@ model_list:
       # Same base value the serving guest's llama_cpp role uses for -np
       # (inventory/group_vars/llm_vllm_group.yml).
       max_parallel_requests: {{ hostvars[(groups['llm_vllm_group'] | default([]))[0]].llama_cpp_parallel
+                                 | default(m.max_parallel_requests)
                                  if (groups['llm_vllm_group'] | default([]) | length > 0)
                                  else m.max_parallel_requests | default(llm_router_local_max_parallel_requests) }}
 {% if m.order is defined %}

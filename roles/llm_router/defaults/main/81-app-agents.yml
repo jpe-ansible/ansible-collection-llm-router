@@ -29,6 +29,12 @@ llm_router_vikunja_agent_tools_by_role:
   untrusted: [tasks_create]
   inbox: [tasks_create]
   openhands: [tasks_read, task_comments_create]
+# Every field the tracker lets a task update set, except `description`: a model that adds text to one has to retype
+# all of it. The router refuses an update that sets an unlisted field; added text goes into a comment.
+llm_router_vikunja_agent_allowed_params:
+  tasks_update:
+    [task, format, title, project_id, bucket_id, done, priority, percent_done, due_date, start_date, end_date,
+     reminders, repeat_after, repeat_mode, hex_color, cover_image_attachment_id, is_favorite]
 
 llm_router_app_agent_apps:
   vikunja:
@@ -60,12 +66,12 @@ llm_router_app_agent_apps:
     url: "{{ llm_router_slack_clerk_post_channels }}"
     url_env: SLACK_MCP_ADD_MESSAGE_TOOL
     token_env: SLACK_MCP_XOXB_TOKEN
+  # The ticket system serves its own MCP endpoint beside the API whose address is stored.
   zammad:
-    command: "{{ llm_router_mcp_zammad_command }}"
-    args: "{{ llm_router_mcp_zammad_args }}"
-    url_env: ZAMMAD_URL
+    transport: http
     url_field: ZAMMAD_MCP_URL
-    token_env: ZAMMAD_HTTP_TOKEN
+    url_base_suffix: /api/v1
+    url_path: /mcp
   # The tracker serves its own remote MCP endpoint, so the address is derived, not stored.
   youtrack:
     transport: http
@@ -125,33 +131,34 @@ llm_router_app_agent_tiers:
     app: zammad
     tier: write
     token_field: ZAMMAD_AGENT_WRITE_TOKEN
-    allowed_tools:
-      - zammad_get_current_user
-      - zammad_search_tickets
-      - zammad_get_ticket
-      - zammad_create_ticket
-      - zammad_update_ticket
-      - zammad_add_article
-      - zammad_add_ticket_tag
+    allowed_tools: &zammad_write_allowed_tools
+      - get_current_user
+      - search_tickets
+      - get_ticket
+      - get_ticket_articles
+      - create_ticket
+      - update_ticket
+      - add_internal_note
+      - list_tags
+      - set_ticket_tags
+      - link_tickets
+    # A new ticket is a call or a note. Without a recipient field the server refuses an email.
+    allowed_params: &zammad_write_allowed_params
+      create_ticket:
+        [customer, title, group, message, text, content_type, state, priority, owner, pending_time, fields]
   - id: zammad-clerk
     app: zammad
     tier: write
     token_field: ZAMMAD_CLERK_TOKEN
-    allowed_tools:
-      - zammad_get_current_user
-      - zammad_search_tickets
-      - zammad_get_ticket
-      - zammad_create_ticket
-      - zammad_update_ticket
-      - zammad_add_article
-      - zammad_add_ticket_tag
+    allowed_tools: *zammad_write_allowed_tools
+    allowed_params: *zammad_write_allowed_params
   - id: youtrack-write
     app: youtrack
     tier: write
     token_field: YOUTRACK_AGENT_WRITE_TOKEN
     # Clerk v1 supports issue creation and updates, but not article writes.
     # find_tags and get_issue_work_items wait for a YouTrack release whose MCP server serves them.
-    allowed_tools:
+    allowed_tools: &youtrack_write_allowed_tools
       - search_issues
       - get_issue
       - create_issue
@@ -169,6 +176,16 @@ llm_router_app_agent_tiers:
       - get_current_user
       - search_articles
       - get_article
+  - id: youtrack-clerk-write
+    app: youtrack
+    tier: write
+    token_field: YOUTRACK_YOUTRACK_CLERK_RW_API_TOKEN
+    allowed_tools: *youtrack_write_allowed_tools
+  - id: youtrack-eval-write
+    app: youtrack
+    tier: write
+    token_field: YOUTRACK_YOUTRACK_EVAL_RW_API_TOKEN
+    allowed_tools: *youtrack_write_allowed_tools
   # Runs existing templates and reads their logs. The server's create, update,
   # delete, key, user, restart and bulk-stop tools stay out; the Semaphore user
   # behind the token holds only the task_runner role.
@@ -194,6 +211,22 @@ llm_router_app_agent_tiers:
     # refuses a run that sets any other option.
     allowed_params:
       run_task: [template_id, project_id, arguments, message, follow]
+  # The same server without the two tools that act: finds templates and reads task logs.
+  - id: semaphore-read
+    app: semaphore
+    tier: read
+    token_field: SEMAPHORE_AGENT_READ_TOKEN
+    allowed_tools:
+      - list_projects
+      - list_templates
+      - get_template
+      - list_tasks
+      - filter_tasks
+      - get_task
+      - get_task_raw_output
+      - get_waiting_tasks
+      - get_latest_failed_task
+      - analyze_task_failure
 
 # Each tracker bot has its own native-MCP bearer and least-privilege tool set.
 llm_router_vikunja_clerk_app_tiers: >-
@@ -211,6 +244,7 @@ llm_router_vikunja_clerk_app_tiers: >-
         'tier': 'write',
         'token_field': 'VIKUNJA_AGENT_' ~ (role | upper) ~ '_TOKEN',
         'allowed_tools': tools,
+        'allowed_params': llm_router_vikunja_agent_allowed_params if 'tasks_update' in tools else {},
       }] -%}
   {%- endfor -%}
   {{ ns.rows }}

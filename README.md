@@ -23,8 +23,8 @@ collections:
     version: v0
 ```
 
-The roles also need the collections in this repository's [requirements.yml](requirements.yml): `dryvist.homelab`
-and `jacobpevans.hermes`.
+The roles also need the collections in this repository's [requirements.yml](requirements.yml): `dryvist.homelab`,
+`jacobpevans.hermes` and `jpe_ansible.llm_serving`.
 
 ## Usage
 
@@ -43,6 +43,8 @@ playbooks directory).
 ```sh
 python -m pytest tests
 ```
+
+Tests that need a model registry or an inventory live with the consumer that holds them.
 
 ## Licence
 

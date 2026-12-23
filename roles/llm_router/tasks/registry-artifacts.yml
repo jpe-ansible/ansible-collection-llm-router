@@ -34,7 +34,7 @@
 
 - name: Load model-specific GPU artifact shards
   ansible.builtin.include_role:
-    name: llm_gpu_serving
+    name: jpe_ansible.llm_serving.llm_gpu_serving
     tasks_from: load-artifacts.yml
   vars:
     llm_gpu_serving_artifact_files_matching: '^(?!.*-mlx).*artifacts.*\.yml$'
