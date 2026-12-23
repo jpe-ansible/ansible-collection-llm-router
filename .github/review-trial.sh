@@ -12,7 +12,10 @@ mkdir -p "$(dirname "$guide")"
     cat ../trial/.github/review-stop-rule.txt
   fi
 } > "$guide"
+PR_TITLE=$(gh pr view 18 --repo "$REPO_NAME" --json title --jq .title)
+PR_BODY=$(gh pr view 18 --repo "$REPO_NAME" --json body --jq .body)
+export PR_TITLE PR_BODY
 SECONDS=0
 rc=0
-timeout --kill-after=30s 900s python /opt/openhands/extensions/plugins/pr-review/scripts/agent_script.py || rc=$?
+timeout --kill-after=30s 480s python /opt/openhands/extensions/plugins/pr-review/scripts/agent_script.py || rc=$?
 echo "TRIAL RESULT exit $rc after $SECONDS s"

@@ -17,12 +17,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
-        include:
-          - { name: more-time, sub_agents: "false", rule: "" }
-          - { name: sub-agents, sub_agents: "true", rule: "" }
-          - { name: stop-rule-1, sub_agents: "false", rule: "yes" }
-          - { name: stop-rule-2, sub_agents: "false", rule: "yes" }
+        name: [today-1, rule-1, today-2, rule-2, today-3, rule-3, today-4, rule-4]
     steps:
       - name: Checkout the head under review
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -63,14 +60,12 @@ jobs:
           REQUIRE_PINNED_ACTIONS: "true"
           COLLECT_FEEDBACK: "false"
           LOAD_PUBLIC_SKILLS: "false"
-          USE_SUB_AGENTS: ${{ matrix.sub_agents }}
-          STOP_RULE: ${{ matrix.rule }}
+          USE_SUB_AGENTS: "false"
+          STOP_RULE: ${{ startsWith(matrix.name, 'rule') && 'yes' || '' }}
           HEAD_SHA: 6c02dc7f8c0572e6d72587166c19cc8ae2020501
           PR_NUMBER: "18"
-          PR_TITLE: "fix(llm_router): level the role with its source"
-          PR_BODY: ""
           PR_BASE_BRANCH: main
-          PR_HEAD_BRANCH: trial
+          PR_HEAD_BRANCH: fix/level-with-source
           REPO_NAME: ${{ github.repository }}
           PYTHONPATH: ""
         run: bash ../trial/.github/review-trial.sh
