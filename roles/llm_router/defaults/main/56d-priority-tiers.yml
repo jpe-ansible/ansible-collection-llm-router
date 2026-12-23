@@ -43,6 +43,7 @@ llm_router_priority_key_tiers:
   hermes-default: 0
   hermes-private: 0
   donna: 0
+  jarvis: 0
   # Workstation proxies: work delegated by interactive sessions.
   litellm-local: 0
   litellm-local-workstation: 0
@@ -59,6 +60,7 @@ llm_router_priority_key_tiers:
   langfuse: 2
   langflow: 2
   hindsight: 2
+  hatchet-work-loop: 2
   llamaindex: 2
   hermes-eval: 2
   # The named profiles that host the scheduled cron fleet (roles/hermes_agent
@@ -78,9 +80,9 @@ llm_router_priority_key_tiers:
   hermes-splunk-admin: 2
   hermes-homelab-admin: 2
   hermes-github-maint: 2
-  hermes-tracker-reporter: 2
   hermes-vikunja-pm: 2
   hermes-zammad-ops: 2
+  hermes-ansible-code: 2
   hermes-orchestrator: 2
 
 llm_router_priority_default_tier: 1

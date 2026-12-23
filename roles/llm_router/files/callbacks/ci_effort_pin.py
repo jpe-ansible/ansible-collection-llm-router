@@ -5,9 +5,10 @@ import logging
 from litellm.integrations.custom_logger import CustomLogger
 
 _CI_KEY_ALIASES = frozenset({"github-actions", "github-actions-oss", "github-actions-oss-interim"})
+# The critical lane answers blocking reviews: it thinks, at a level that leaves room for the answer on a long diff.
+_LOW_EFFORT_MODELS = frozenset({"critical", "security-review"})
 _THINKING_OFF_MODELS = frozenset({
-    "medium", "standard", "critical", "review-local", "review-private", "review-oss",
-    "gate-review", "security-review",
+    "medium", "standard", "review-local", "review-private", "review-oss", "gate-review",
 })
 _SERVED_CALL_TYPES = frozenset(
     {
@@ -275,9 +276,12 @@ def pin_request(data, call_type, body, alias):
     return data
 
 
-def default_thinking_off(data, call_type):
-    model = data.get("model")
-    if _ROUTE_FAMILIES.get(call_type) != "chat" or not isinstance(model, str) or model not in _THINKING_OFF_MODELS:
+def default_thinking(data, call_type, model):
+    if _ROUTE_FAMILIES.get(call_type) != "chat" or not isinstance(model, str):
+        return
+    if model in _LOW_EFFORT_MODELS:
+        data["reasoning_effort"] = "low"
+    if model not in _THINKING_OFF_MODELS:
         return
     extra = data.get("extra_body")
     if isinstance(extra, dict) and "chat_template_kwargs" in extra:
@@ -312,7 +316,8 @@ class CiEffortPin(CustomLogger):
             if model is not None and (not isinstance(model, str) or "," in model):
                 return "The CI key must select one model per request."
         pinned = pin_request(data, call_type, body, alias)
-        default_thinking_off(pinned, call_type)
+        # The requested name: LiteLLM has already replaced data["model"] with the target of the key's alias.
+        default_thinking(pinned, call_type, body.get("model"))
         return pinned
 
 

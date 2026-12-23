@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import types
 from pathlib import Path
 
 import pytest
@@ -281,6 +282,18 @@ def test_unseeded_key_fallback_client_is_key_alias(module):
     result = module["apply_trace_contract"]({"model": "test-target"}, None, key_alias="langgraph")
     assert result["metadata"]["client"] == "langgraph"
     assert result["user"] == "langgraph"
+
+
+@pytest.mark.parametrize("call_type,body,expected", [
+    ("pass_through_endpoint", {}, None),
+    ("pass_through_endpoint", {"user": "person"}, "person"),
+    ("completion", {}, "work-loop"),
+])
+def test_pass_through_body_gets_no_user_the_caller_did_not_send(module, call_type, body, expected):
+    key = types.SimpleNamespace(metadata={}, key_alias="work-loop")
+    result = asyncio.run(module["RequestMetrics"]().async_pre_call_hook(key, None, body, call_type))
+    assert result.get("user") == expected
+    assert result["metadata"]["trace_user_id"] == (expected or "work-loop")
 
 
 def test_blank_identity_fields_fill_and_tools_reach_carriers(module):

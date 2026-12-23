@@ -19,6 +19,9 @@ llm_router_registry_dir: "{{ playbook_dir | dirname }}/llm-models.d"
 # hermes_agent defaults come from the jacobpevans.hermes collection installed beside this one.
 llm_router_hermes_agent_defaults_dir: >-
   {{ role_path | dirname | dirname | dirname }}/hermes/roles/hermes_agent/defaults/main
+# Serving profile catalogs come from the jpe_ansible.llm_serving collection installed beside this one.
+llm_router_serving_roles_dir: >-
+  {{ role_path | dirname | dirname | dirname | dirname }}/jpe_ansible/llm_serving/roles
 
 # One fail-closed switch for the Pro6000 profiles; false here for every
 # consumer. inventory/group_vars/all/ turns it on when a host belongs to
