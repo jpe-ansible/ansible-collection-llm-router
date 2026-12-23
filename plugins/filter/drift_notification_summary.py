@@ -2,6 +2,38 @@
 
 from __future__ import annotations
 
+DOCUMENTATION = r"""
+---
+name: drift_notification_summary
+short_description: Summarize sanitized router drift findings
+version_added: "0.2.0"
+author: JacobPEvans (@JacobPEvans)
+description:
+  - Turns the messages of the router's drift comparison into one notification text with counts and a fingerprint.
+options:
+  _input:
+    description: Sanitized drift messages.
+    type: list
+    elements: str
+    required: true
+  detail_ref:
+    description: Where the full list of findings can be read.
+    type: str
+    default: ""
+"""
+
+EXAMPLES = r"""
+- name: Summarize drift findings
+  ansible.builtin.set_fact:
+    drift_summary: "{{ messages | jacobpevans.llm_router.drift_notification_summary('/var/lib/drift.json') }}"
+"""
+
+RETURN = r"""
+_value:
+  description: Notification text, fingerprint, total, counts by kind and the findings.
+  type: dict
+"""
+
 import hashlib
 import re
 
