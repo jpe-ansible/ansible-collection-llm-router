@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 def test_playbook(playbook):
     run = subprocess.run(
         ["ansible-playbook", "-c", "local", "-i", "localhost,", str(playbook)],
+        check=False,
         capture_output=True,
         text=True,
         timeout=120,
