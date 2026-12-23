@@ -10,62 +10,38 @@ permissions:
   pull-requests: read
 
 jobs:
-  trial:
-    name: trial ${{ matrix.name }}
+  performance:
+    name: performance ${{ matrix.pr }}
     if: github.event.pull_request.draft
-    runs-on: review
-    timeout-minutes: 20
+    runs-on: self-hosted
+    timeout-minutes: 5
     strategy:
       fail-fast: false
-      max-parallel: 4
       matrix:
-        name: [today-1, rule-1, today-2, rule-2, today-3, rule-3, today-4, rule-4]
+        pr: [dryvist/tofu-proxmox/pull/958, dryvist/tofu-proxmox/pull/1724]
     steps:
-      - name: Checkout the head under review
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: 6c02dc7f8c0572e6d72587166c19cc8ae2020501
-          fetch-depth: 0
-          path: pr-repo
-          persist-credentials: false
-
-      - name: Checkout workflow actions
+      - name: Checkout the reviewer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: JacobPEvans/.github-ai
-          ref: v2
+          ref: feat/performance-review
           path: .ai-workflows
           persist-credentials: false
 
-      - name: Checkout the review guide
-        uses: ./.ai-workflows/.github/actions/checkout-prompts
-        with:
-          sparse-checkout: automation/openhands-review-guide.md
-
-      - name: Checkout the trial script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          path: trial
-          persist-credentials: false
-
-      - name: Run the review without write access
-        working-directory: pr-repo
+      - name: Ask for a faster way
         env:
-          LLM_MODEL: openai/medium
-          LLM_BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
-          LLM_API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ github.token }}
-          AGENT_KIND: openhands
-          REQUIRE_PINNED_ACTIONS: "true"
-          COLLECT_FEEDBACK: "false"
-          LOAD_PUBLIC_SKILLS: "false"
-          USE_SUB_AGENTS: "false"
-          STOP_RULE: ${{ startsWith(matrix.name, 'rule') && 'yes' || '' }}
-          HEAD_SHA: 6c02dc7f8c0572e6d72587166c19cc8ae2020501
-          PR_NUMBER: "18"
-          PR_BASE_BRANCH: main
-          PR_HEAD_BRANCH: fix/level-with-source
-          REPO_NAME: ${{ github.repository }}
-          PYTHONPATH: ""
-        run: bash ../trial/.github/review-trial.sh
+          BASE_URL: ${{ secrets.LLM_ROUTER_BASE_URL }}
+          API_KEY: ${{ secrets.LLM_ROUTER_API_KEY }}
+          JOB_TOKEN: ${{ github.token }}
+          MODEL: medium
+          MAX_TOKENS: 65536
+          JOB_TIMEOUT_MINUTES: 5
+          RUBRIC_FILE: ${{ github.workspace }}/.ai-workflows/pr-agent/performance.toml
+          SETTINGS_FILE: ${{ github.workspace }}/.ai-workflows/pr-agent/performance.env
+          RESULT_FILE: ${{ github.workspace }}/performance-review.md
+          PR_URL: https://github.com/${{ matrix.pr }}
+          RUN_REVIEW: "true"
+        run: bash .ai-workflows/.github/scripts/pr-agent/run.sh
+
+      - name: Show the comment
+        run: test ! -e performance-review.md || cat performance-review.md
