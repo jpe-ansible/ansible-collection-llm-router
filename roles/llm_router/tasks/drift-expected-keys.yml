@@ -26,6 +26,14 @@
       {%- set object_permission = object_permission | combine({
         'mcp_servers': registered_key_mcp_servers}) -%}
       {%- endif -%}
+      {#- seed-keys.yml adds '&zdr' to every key that is not public. -#}
+      {%- set sensitivity_tag = key.sensitivity_tag | default('&sensitivity:sensitive') -%}
+      {%- set declared_tags = ((key.metadata | default({})).get('tags', [])
+        | default([], true) | list + (key.tags | default([]) | list))
+        | reject('match', '^([&!])?sensitivity:') | unique | list -%}
+      {%- if sensitivity_tag != '&sensitivity:public' -%}
+      {%- set declared_tags = (declared_tags | reject('match', '^([&!])?zdr$') | list) + ['&zdr'] -%}
+      {%- endif -%}
       {%- set flags = {
         'models': key.models | default([], true),
         'allowed_routes': key.allowed_routes | default([], true),
@@ -41,10 +49,7 @@
         'router_settings': (referenced_settings[key.router_settings_ref]
           if key.router_settings_ref is defined else key.router_settings | default({}, true))
           | combine((key.router_settings | default({})) if key.priority_tier is defined else {}),
-        'metadata_tags': ((key.metadata | default({})).get('tags', [])
-          | default([], true) | list + (key.tags | default([]) | list))
-          | reject('match', '^([&!])?sensitivity:') | unique | list
-          + [key.sensitivity_tag | default('&sensitivity:sensitive')],
+        'metadata_tags': declared_tags + [sensitivity_tag],
         'object_permission': object_permission
       } -%}
       {%- set git_file = llm_router_drift_workstation_key_git_file

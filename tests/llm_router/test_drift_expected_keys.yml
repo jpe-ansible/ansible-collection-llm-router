@@ -16,6 +16,10 @@
           routing_strategy: simple-shuffle
       - alias: unconfigured-key
         value: fixture-unconfigured-key
+      - alias: public-key
+        value: fixture-public-key
+        tags: ['&local']
+        sensitivity_tag: '&sensitivity:public'
     llm_router_review_key_router_settings:
       fixture-ref:
         fallbacks:
@@ -33,7 +37,7 @@
       ansible.builtin.assert:
         quiet: true
         that:
-          - _llm_router_drift_expected_keys | length == 3
+          - _llm_router_drift_expected_keys | length == 4
           - _llm_router_drift_expected_keys[0].flags.allowed_passthrough_routes == ['/v1/systemone']
           - _llm_router_drift_expected_keys[1].flags.allowed_passthrough_routes == []
           - >-
@@ -41,3 +45,5 @@
             {'fallbacks': {'fixture-model': ['fallback-model']}}
           - "_llm_router_drift_expected_keys[1].flags.router_settings == {'routing_strategy': 'simple-shuffle'}"
           - "_llm_router_drift_expected_keys[2].flags.router_settings == {}"
+          - "_llm_router_drift_expected_keys[2].flags.metadata_tags == ['&zdr', '&sensitivity:sensitive']"
+          - "_llm_router_drift_expected_keys[3].flags.metadata_tags == ['&local', '&sensitivity:public']"
