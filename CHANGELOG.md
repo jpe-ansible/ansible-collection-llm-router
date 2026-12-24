@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.5.1...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-5ab6eb116bff827f ([cfc2ade](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cfc2ade3df451f24b559095e60d9d11e4e054531))
+* describe the arguments of redis ([#39](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/39)) ([cfc2ade](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cfc2ade3df451f24b559095e60d9d11e4e054531))
+
 ## [0.5.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.5.0...v0.5.1) (2026-12-24)
 
 
