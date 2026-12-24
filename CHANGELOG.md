@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.1...v0.3.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **llm_router:** let a seed entry own its routes in every mode ([#29](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/29)) ([874fe0e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/874fe0edd5fddece979a8cf4642c2ecd3c05dfd6))
+
 ## [0.3.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.0...v0.3.1) (2026-12-24)
 
 
