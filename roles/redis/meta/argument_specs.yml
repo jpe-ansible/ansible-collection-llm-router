@@ -1,0 +1,67 @@
+---
+# Argument specifications for the redis role, so ansible-doc shows the
+# arguments and Ansible checks their types when the role starts.
+
+argument_specs:
+  main:
+    short_description: Install and configure a shared Redis instance
+    description:
+      - Installs a Redis server, renders its configuration file, and enables
+        and starts the service. The instance is the shared store that the LLM
+        router pool counts spend in.
+    options:
+      redis_service:
+        description: Name of the systemd service unit that the role enables and starts.
+        type: str
+        default: redis-server
+      redis_config_file:
+        description: Path of the server configuration file that the role renders and manages.
+        type: path
+        default: /etc/redis/redis.conf
+      redis_data_dir:
+        description: Directory that the role creates for the server's data files.
+        type: path
+        default: /var/lib/redis
+      redis_user:
+        description: User that the role makes owner of the configuration file and the data directory.
+        type: str
+        default: redis
+      redis_group:
+        description: Group that the role makes owner of the configuration file and the data directory.
+        type: str
+        default: redis
+      redis_port:
+        description: >-
+          TCP port the server listens on. The role derives it from the shared
+          port registry (tofu_data.constants.service_ports.redis_default)
+          instead of a literal.
+        type: int
+      redis_bind_address:
+        description: >-
+          Address list the server binds to. The role derives it from the
+          guest's primary IPv4 address plus loopback, so on-box checks work
+          without a second address.
+        type: str
+      redis_password:
+        description: >-
+          Authentication password for the instance, written into the
+          configuration as requirepass. The role derives it from the
+          LLM_ROUTER_REDIS_PASSWORD secret, falling back to an environment
+          variable of the same name, and fails the converge when neither is
+          set.
+        type: str
+        no_log: true
+      redis_maxmemory:
+        description: Memory ceiling the server enforces for its dataset.
+        type: str
+        default: 256mb
+      redis_maxmemory_policy:
+        description: >-
+          Policy the server follows when the memory ceiling is reached; the
+          default makes writes fail instead of dropping spend counters.
+        type: str
+        default: noeviction
+      redis_appendonly:
+        description: Whether append-only file persistence is enabled.
+        type: str
+        default: "yes"
