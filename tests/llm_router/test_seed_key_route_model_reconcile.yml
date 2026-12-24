@@ -1,8 +1,7 @@
 ---
-# Regression/contract test for reconcile-seeded-key-policy.yml's key diff:
-# MCP permissions, models, and sensitivity reconcile in every mode; routes
-# remain rebuild-only unless the entry sets `routes_authoritative: true`,
-# and other metadata remain rebuild-only, with one update per changed key.
+# Contract test for the key diff of reconcile-seeded-key-policy.yml: MCP
+# permissions, models and sensitivity follow the seed in every mode; other
+# metadata, and routes without `routes_authoritative: true`, only in rebuild.
 #
 # Run (from the REPO ROOT):
 #   ansible-playbook tests/llm_router/test_seed_key_route_model_reconcile.yml -i localhost, -c local
@@ -20,15 +19,14 @@
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
 
-    # One full-object /key/list snapshot with every case:
+    # One /key/list snapshot with every case:
     #   - steady: live matches the seed -> no update.
     #   - widened-routes: routes differ -> one update with routes AND models.
     #   - owned-routes: `routes_authoritative: true` -> replaced in initial mode too.
     #   - malformed-live: neither allowed_routes nor models -> read as none/[].
     #   - authoritative-narrow: live has a name the seed dropped -> changed.
     #   - live-only: no seed entry -> never a candidate.
-    #   - null-models, null-routes: the key is present but null, which
-    #     default(...) alone does not replace -> read as []/none.
+    #   - null-models, null-routes: present but null -> read as []/none.
     llm_router_existing_keys:
       json:
         keys:
@@ -202,8 +200,7 @@
         fail_msg: >-
           Expected exactly the seven changed aliases, got
           {{ _llm_router_key_updates | map(attribute='alias') | list }}.
-          steady must be absent (nothing differs); live-only must be absent
-          (no seed entry names it — current behavior preserved).
+          steady (no difference) and live-only (no seed entry) must be absent.
 
     - name: Assert the route-changed key's body carries BOTH fields in one call
       ansible.builtin.assert:
