@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.5.0...v0.5.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **llm_router:** accept local-only Hermes keys in the key check ([#37](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/37)) ([cb7ab83](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cb7ab838e76df854fe5164856954d52854956f84))
+
 ## [0.5.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
