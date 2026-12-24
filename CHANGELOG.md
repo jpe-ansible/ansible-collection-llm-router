@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.2...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* **llm_router:** keep the review of open source pull requests on local models ([#32](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/32)) ([d269921](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/d269921f811d2f1f4e9adb6bc04bb96fcd63787a))
+
+
+### Bug Fixes
+
+* **llm_router:** keep the declared order in fallback lists ([#33](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/33)) ([056038a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/056038adc8a9885270c2f1726d5140a2b91d0ea0))
+
 ## [0.3.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.1...v0.3.2) (2026-12-24)
 
 
