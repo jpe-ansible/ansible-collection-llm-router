@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **llm_router:** let the evals key reach the small coder ([#24](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/24)) ([ec036b6](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/ec036b6cd28f8de3d128e1b918e1a4c62e2be1d7))
+
 ## [0.2.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.1.4...v0.2.0) (2026-12-23)
 
 
