@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.0...v0.3.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **llm_router:** take the evals scope from the model registry ([#27](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/27)) ([8d9bf74](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8d9bf7458f5eb83ef7464911831f965841b614a3))
+
 ## [0.3.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
