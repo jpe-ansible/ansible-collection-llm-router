@@ -10,6 +10,10 @@ _llm_router_model_id_key_exceptions:
   - model_ids: "{{ llm_router_freellmapi_only_model_ids }}"
     allowed_keys: [freellmapi]
 
+# Aliases of keys that reach local models only, whatever their tier or declared
+# classes. While the local models are busy, such a key gets an error.
+llm_router_local_only_key_aliases: []
+
 _llm_router_virtual_keys_source: >-
   {%- set _ci_only_groups = llm_router_registry_enabled
         | selectattr('review_private_only', 'defined')
@@ -53,7 +57,7 @@ _llm_router_virtual_keys_source: >-
                      + (_tier_metadata.tags | default([]))),
         'settings': _policy.router_settings, 'settings_before': _before}}) -%}
   {%- set _tier_settings = (_key.router_settings | default({})) | combine(_policy.router_settings) -%}
-  {%- if _priority_tier == 2 -%}
+  {%- if _priority_tier == 2 or k.alias in llm_router_local_only_key_aliases -%}
   {%- set _tier_tags = _tier_tags + ['&local'] -%}
   {%- set _key = _key | combine({'allowed_classes': ['local'], 'zdr_only': false}) -%}
   {%- endif -%}
