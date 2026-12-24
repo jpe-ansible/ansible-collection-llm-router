@@ -187,8 +187,9 @@ role by hand or through the Admin UI — moved to
 Settings other than `fallbacks` stay Admin UI-owned after first seed in `initial` mode.
 Virtual-key model allowlists and MCP permissions follow Git on every
 converge; `models_authoritative: false` keeps additive model extensions.
-Key budgets also follow Git on every converge. In `initial`, routes and
-attribution metadata remain UI-owned. See
+Key budgets also follow Git on every converge. In `initial`, attribution
+metadata and routes remain UI-owned, except routes of an entry with
+`routes_authoritative: true`. See
 [`llm_router_seed_mode`](../../docs/LLM_ROUTER_SETTINGS_SEED_MODE.md#same-contract-elsewhere).
 
 - **`initial`** (default) — the converge seeds the full `router_settings`

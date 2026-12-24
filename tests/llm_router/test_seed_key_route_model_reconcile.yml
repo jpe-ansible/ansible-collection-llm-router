@@ -1,7 +1,7 @@
 ---
-# Regression/contract test for reconcile-seeded-key-policy.yml's key diff:
-# MCP permissions, models, and sensitivity reconcile in every mode; routes
-# and other metadata remain rebuild-only, with one update per changed key.
+# Contract test for the key diff of reconcile-seeded-key-policy.yml: MCP
+# permissions, models and sensitivity follow the seed in every mode; other
+# metadata, and routes without `routes_authoritative: true`, only in rebuild.
 #
 # Run (from the REPO ROOT):
 #   ansible-playbook tests/llm_router/test_seed_key_route_model_reconcile.yml -i localhost, -c local
@@ -19,26 +19,14 @@
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
 
-    # One /key/list?...&return_full_object=true snapshot covering every case
-    # this test exercises:
-    #   - steady: live already matches the seed on both fields -> no update.
-    #   - widened-routes: seed's allowed_routes differs from live -> one
-    #     update carrying BOTH allowed_routes and models (the unchanged
-    #     field rides along in the same body).
-    #   - malformed-live: a live record with neither allowed_routes nor
-    #     models at all — the rejectattr trap. The diff must not crash on
-    #     it, and must treat the missing fields as none/[] (fail safe),
-    #     the same class of missing-key bug fixed in #945.
-    #   - authoritative-narrow: a models_authoritative seed whose live list
-    #     carries a name the seed no longer does — must be flagged changed
-    #     even though nothing was ADDED, only removed.
-    #   - live-only: a live key with no matching llm_router_virtual_keys
-    #     entry at all — never a candidate, current behavior preserved.
-    #   - null-models: a live record whose `models` key is PRESENT but JSON
-    #     null — the null-vs-missing gap: default(...) alone only
-    #     substitutes for a MISSING key, so an unguarded null here used to
-    #     raise in the difference() call below instead of being treated as [].
-    #   - null-routes: same null-vs-missing gap, for `allowed_routes` instead.
+    # One /key/list snapshot with every case:
+    #   - steady: live matches the seed -> no update.
+    #   - widened-routes: routes differ -> one update with routes AND models.
+    #   - owned-routes: `routes_authoritative: true` -> replaced in initial mode too.
+    #   - malformed-live: neither allowed_routes nor models -> read as none/[].
+    #   - authoritative-narrow: live has a name the seed dropped -> changed.
+    #   - live-only: no seed entry -> never a candidate.
+    #   - null-models, null-routes: present but null -> read as []/none.
     llm_router_existing_keys:
       json:
         keys:
@@ -51,6 +39,11 @@
             models: [fixture-small]
             allowed_routes: ["/metrics"]
             metadata: {app: widened-routes, tier: local, tags: ['ui-edited', '&zdr', '&sensitivity:sensitive']}
+            object_permission: {mcp_servers: [no-mcp-servers]}
+          - key_alias: owned-routes
+            models: [fixture-small]
+            allowed_routes: ["/metrics"]
+            metadata: {app: owned-routes, tier: local, tags: ['&zdr', '&sensitivity:sensitive']}
             object_permission: {mcp_servers: [no-mcp-servers]}
           - key_alias: malformed-live
             object_permission: {mcp_servers: [no-mcp-servers]}
@@ -88,6 +81,13 @@
         metadata: {allowed_passthrough_routes: ['/v1/systemone']}
         tags: ['&zdr', '!free']
         router_settings: {enable_tag_filtering: true}
+      - alias: owned-routes
+        value: "sk-{{ 'h' * 20 }}"
+        models: [fixture-small]
+        allowed_routes: ["/metrics", "/metrics/"]
+        routes_authoritative: true
+        tags: ['&zdr', '!free']
+        router_settings: {enable_tag_filtering: true}
       - alias: malformed-live
         value: "sk-{{ 'c' * 20 }}"
         models: [fixture-small, fixture-embed]
@@ -109,12 +109,11 @@
         models: [fixture-small]
         object_permission: {mcp_servers: [zammad, slack]}
 
-    # Hand-set, not extracted: this helper's own expression already has
-    # dedicated coverage in test_seed_key_live_aliases.yml. Every live
-    # key_alias belongs here, matching what a real /key/list read returns.
+    # Every live key_alias; test_seed_key_live_aliases.yml covers the helper.
     _llm_router_live_key_aliases:
       - steady
       - widened-routes
+      - owned-routes
       - malformed-live
       - authoritative-narrow
       - live-only
@@ -169,9 +168,7 @@
             lookup('ansible.builtin.file', _role_dir ~ '/tasks/seed-keys.yml')
         fail_msg: The seed task no longer imports its caller policy reconciler.
 
-    # Same "write to a real template file, render, from_yaml" technique as
-    # tests/inventory_load/test_ssh_probe_result_selection.yml: a string
-    # held in a variable is not re-templated just by referencing it again.
+    # A string held in a variable is not templated by referencing it, a file is.
     - name: Persist the extracted expression as a renderable template
       ansible.builtin.tempfile:
         state: file
@@ -190,23 +187,20 @@
 
     - name: Render the real, live expression against the fixture above
       ansible.builtin.set_fact:
-        # No | from_yaml: on this ansible-core the template lookup already
-        # returns the rendered expression's native type (a list here), and
-        # piping an already-native value through from_yaml is a deprecation
-        # warning (removed in 2.23), not a no-op.
+        # No | from_yaml: the template lookup already returns a list here.
         _llm_router_key_updates: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
 
-    - name: Assert only the six genuinely-changed keys are updated, each exactly once
+    - name: Assert only the seven genuinely-changed keys are updated, each exactly once
       ansible.builtin.assert:
         quiet: true
         that:
           - _llm_router_key_updates | map(attribute='alias') | sort
-            == ['authoritative-narrow', 'malformed-live', 'mcp-reader', 'null-models', 'null-routes', 'widened-routes']
+            == ['authoritative-narrow', 'malformed-live', 'mcp-reader', 'null-models',
+                'null-routes', 'owned-routes', 'widened-routes']
         fail_msg: >-
-          Expected exactly the six changed aliases, got
+          Expected exactly the seven changed aliases, got
           {{ _llm_router_key_updates | map(attribute='alias') | list }}.
-          steady must be absent (nothing differs); live-only must be absent
-          (no seed entry names it — current behavior preserved).
+          steady (no difference) and live-only (no seed entry) must be absent.
 
     - name: Assert the route-changed key's body carries BOTH fields in one call
       ansible.builtin.assert:
@@ -238,6 +232,18 @@
         _initial: >-
           {{ lookup('ansible.builtin.template', _diff_template_file.path)
              | selectattr('alias', 'equalto', 'widened-routes') | first }}
+
+    - name: Assert initial mode replaces the routes of an entry that owns them
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _owned.body.allowed_routes == ['/metrics', '/metrics/']
+          - "'models' not in _owned.body"
+        fail_msg: "initial-mode owned-routes body: {{ _owned.body }}"
+      vars:
+        _owned: >-
+          {{ lookup('ansible.builtin.template', _diff_template_file.path)
+             | selectattr('alias', 'equalto', 'owned-routes') | first }}
 
     - name: Restore rebuild mode for the remaining fixtures
       ansible.builtin.set_fact:
@@ -296,8 +302,7 @@
       ansible.builtin.set_fact:
         _llm_router_key_updates_second_run: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
       vars:
-        # The live snapshot AFTER the six updates above would have landed:
-        # every seed entry now matches live on both fields.
+        # Live after the updates above: every seed entry matches on both fields.
         llm_router_existing_keys:
           json:
             keys:
@@ -313,6 +318,11 @@
                   tier: local
                   tags: ['ui-edited', '&zdr', '&sensitivity:sensitive']
                   allowed_passthrough_routes: ['/v1/systemone']
+                object_permission: {mcp_servers: [no-mcp-servers]}
+              - key_alias: owned-routes
+                models: [fixture-small]
+                allowed_routes: ["/metrics", "/metrics/"]
+                metadata: {app: owned-routes, tier: local, tags: ['&zdr', '&sensitivity:sensitive']}
                 object_permission: {mcp_servers: [no-mcp-servers]}
               - key_alias: malformed-live
                 models: [fixture-small, fixture-embed]
