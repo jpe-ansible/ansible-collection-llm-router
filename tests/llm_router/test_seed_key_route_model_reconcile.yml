@@ -20,28 +20,15 @@
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
 
-    # One /key/list?...&return_full_object=true snapshot covering every case
-    # this test exercises:
-    #   - steady: live already matches the seed on both fields -> no update.
-    #   - widened-routes: seed's allowed_routes differs from live -> one
-    #     update carrying BOTH allowed_routes and models (the unchanged
-    #     field rides along in the same body).
-    #   - owned-routes: a seed entry that sets `routes_authoritative: true`;
-    #     its live routes differ, so even initial mode must replace them.
-    #   - malformed-live: a live record with neither allowed_routes nor
-    #     models at all — the rejectattr trap. The diff must not crash on
-    #     it, and must treat the missing fields as none/[] (fail safe),
-    #     the same class of missing-key bug fixed in #945.
-    #   - authoritative-narrow: a models_authoritative seed whose live list
-    #     carries a name the seed no longer does — must be flagged changed
-    #     even though nothing was ADDED, only removed.
-    #   - live-only: a live key with no matching llm_router_virtual_keys
-    #     entry at all — never a candidate, current behavior preserved.
-    #   - null-models: a live record whose `models` key is PRESENT but JSON
-    #     null — the null-vs-missing gap: default(...) alone only
-    #     substitutes for a MISSING key, so an unguarded null here used to
-    #     raise in the difference() call below instead of being treated as [].
-    #   - null-routes: same null-vs-missing gap, for `allowed_routes` instead.
+    # One full-object /key/list snapshot with every case:
+    #   - steady: live matches the seed -> no update.
+    #   - widened-routes: routes differ -> one update with routes AND models.
+    #   - owned-routes: `routes_authoritative: true` -> replaced in initial mode too.
+    #   - malformed-live: neither allowed_routes nor models -> read as none/[].
+    #   - authoritative-narrow: live has a name the seed dropped -> changed.
+    #   - live-only: no seed entry -> never a candidate.
+    #   - null-models, null-routes: the key is present but null, which
+    #     default(...) alone does not replace -> read as []/none.
     llm_router_existing_keys:
       json:
         keys:
@@ -124,9 +111,7 @@
         models: [fixture-small]
         object_permission: {mcp_servers: [zammad, slack]}
 
-    # Hand-set, not extracted: this helper's own expression already has
-    # dedicated coverage in test_seed_key_live_aliases.yml. Every live
-    # key_alias belongs here, matching what a real /key/list read returns.
+    # Every live key_alias; test_seed_key_live_aliases.yml covers the helper.
     _llm_router_live_key_aliases:
       - steady
       - widened-routes
@@ -185,9 +170,7 @@
             lookup('ansible.builtin.file', _role_dir ~ '/tasks/seed-keys.yml')
         fail_msg: The seed task no longer imports its caller policy reconciler.
 
-    # Same "write to a real template file, render, from_yaml" technique as
-    # tests/inventory_load/test_ssh_probe_result_selection.yml: a string
-    # held in a variable is not re-templated just by referencing it again.
+    # A string held in a variable is not templated by referencing it, a file is.
     - name: Persist the extracted expression as a renderable template
       ansible.builtin.tempfile:
         state: file
@@ -206,10 +189,7 @@
 
     - name: Render the real, live expression against the fixture above
       ansible.builtin.set_fact:
-        # No | from_yaml: on this ansible-core the template lookup already
-        # returns the rendered expression's native type (a list here), and
-        # piping an already-native value through from_yaml is a deprecation
-        # warning (removed in 2.23), not a no-op.
+        # No | from_yaml: the template lookup already returns a list here.
         _llm_router_key_updates: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
 
     - name: Assert only the seven genuinely-changed keys are updated, each exactly once
@@ -325,8 +305,7 @@
       ansible.builtin.set_fact:
         _llm_router_key_updates_second_run: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
       vars:
-        # The live snapshot AFTER the six updates above would have landed:
-        # every seed entry now matches live on both fields.
+        # Live after the updates above: every seed entry matches on both fields.
         llm_router_existing_keys:
           json:
             keys:
