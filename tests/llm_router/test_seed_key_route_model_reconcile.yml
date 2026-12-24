@@ -1,6 +1,7 @@
 ---
 # Regression/contract test for reconcile-seeded-key-policy.yml's key diff:
 # MCP permissions, models, and sensitivity reconcile in every mode; routes
+# remain rebuild-only unless the entry sets `routes_authoritative: true`,
 # and other metadata remain rebuild-only, with one update per changed key.
 #
 # Run (from the REPO ROOT):
@@ -25,6 +26,8 @@
     #   - widened-routes: seed's allowed_routes differs from live -> one
     #     update carrying BOTH allowed_routes and models (the unchanged
     #     field rides along in the same body).
+    #   - owned-routes: a seed entry that sets `routes_authoritative: true`;
+    #     its live routes differ, so even initial mode must replace them.
     #   - malformed-live: a live record with neither allowed_routes nor
     #     models at all — the rejectattr trap. The diff must not crash on
     #     it, and must treat the missing fields as none/[] (fail safe),
@@ -51,6 +54,11 @@
             models: [fixture-small]
             allowed_routes: ["/metrics"]
             metadata: {app: widened-routes, tier: local, tags: ['ui-edited', '&zdr', '&sensitivity:sensitive']}
+            object_permission: {mcp_servers: [no-mcp-servers]}
+          - key_alias: owned-routes
+            models: [fixture-small]
+            allowed_routes: ["/metrics"]
+            metadata: {app: owned-routes, tier: local, tags: ['&zdr', '&sensitivity:sensitive']}
             object_permission: {mcp_servers: [no-mcp-servers]}
           - key_alias: malformed-live
             object_permission: {mcp_servers: [no-mcp-servers]}
@@ -88,6 +96,13 @@
         metadata: {allowed_passthrough_routes: ['/v1/systemone']}
         tags: ['&zdr', '!free']
         router_settings: {enable_tag_filtering: true}
+      - alias: owned-routes
+        value: "sk-{{ 'h' * 20 }}"
+        models: [fixture-small]
+        allowed_routes: ["/metrics", "/metrics/"]
+        routes_authoritative: true
+        tags: ['&zdr', '!free']
+        router_settings: {enable_tag_filtering: true}
       - alias: malformed-live
         value: "sk-{{ 'c' * 20 }}"
         models: [fixture-small, fixture-embed]
@@ -115,6 +130,7 @@
     _llm_router_live_key_aliases:
       - steady
       - widened-routes
+      - owned-routes
       - malformed-live
       - authoritative-narrow
       - live-only
@@ -196,14 +212,15 @@
         # warning (removed in 2.23), not a no-op.
         _llm_router_key_updates: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
 
-    - name: Assert only the six genuinely-changed keys are updated, each exactly once
+    - name: Assert only the seven genuinely-changed keys are updated, each exactly once
       ansible.builtin.assert:
         quiet: true
         that:
           - _llm_router_key_updates | map(attribute='alias') | sort
-            == ['authoritative-narrow', 'malformed-live', 'mcp-reader', 'null-models', 'null-routes', 'widened-routes']
+            == ['authoritative-narrow', 'malformed-live', 'mcp-reader', 'null-models',
+                'null-routes', 'owned-routes', 'widened-routes']
         fail_msg: >-
-          Expected exactly the six changed aliases, got
+          Expected exactly the seven changed aliases, got
           {{ _llm_router_key_updates | map(attribute='alias') | list }}.
           steady must be absent (nothing differs); live-only must be absent
           (no seed entry names it — current behavior preserved).
@@ -238,6 +255,18 @@
         _initial: >-
           {{ lookup('ansible.builtin.template', _diff_template_file.path)
              | selectattr('alias', 'equalto', 'widened-routes') | first }}
+
+    - name: Assert initial mode replaces the routes of an entry that owns them
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _owned.body.allowed_routes == ['/metrics', '/metrics/']
+          - "'models' not in _owned.body"
+        fail_msg: "initial-mode owned-routes body: {{ _owned.body }}"
+      vars:
+        _owned: >-
+          {{ lookup('ansible.builtin.template', _diff_template_file.path)
+             | selectattr('alias', 'equalto', 'owned-routes') | first }}
 
     - name: Restore rebuild mode for the remaining fixtures
       ansible.builtin.set_fact:
@@ -313,6 +342,11 @@
                   tier: local
                   tags: ['ui-edited', '&zdr', '&sensitivity:sensitive']
                   allowed_passthrough_routes: ['/v1/systemone']
+                object_permission: {mcp_servers: [no-mcp-servers]}
+              - key_alias: owned-routes
+                models: [fixture-small]
+                allowed_routes: ["/metrics", "/metrics/"]
+                metadata: {app: owned-routes, tier: local, tags: ['&zdr', '&sensitivity:sensitive']}
                 object_permission: {mcp_servers: [no-mcp-servers]}
               - key_alias: malformed-live
                 models: [fixture-small, fixture-embed]

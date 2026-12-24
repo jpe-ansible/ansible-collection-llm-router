@@ -166,6 +166,7 @@ _llm_router_static_virtual_keys_core:
     models: "{{ ['no-default-models'] }}"
     allowed_classes: [local]
     models_authoritative: true
+    routes_authoritative: true
     allowed_routes: >-
       {{ ['/metrics', '/metrics/']
          + ((llm_router_zcode_usage_endpoints | map(attribute='path') | list)

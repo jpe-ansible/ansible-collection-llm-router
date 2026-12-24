@@ -12,6 +12,10 @@
 # defaults to authoritative, so retired names are removed and new
 # registry-derived names reach existing keys on the next converge.
 #
+# A seed entry may set `routes_authoritative: true` to have its
+# `allowed_routes` replaced in every mode; without it, routes stay UI-owned in
+# `initial` mode.
+#
 # A seed entry that names a settings entry with `router_settings_ref` has those
 # router settings (its own fallback map) replaced in every mode; entries
 # without a reference preserve live settings while enforcing their priority policy.
@@ -87,6 +91,8 @@
       {%- set _router_settings_changed = (_router_settings_target | length > 0 or _tier_changed)
             and _live_router_settings != _router_settings_target -%}
       {%- set _routes_changed = (_k.allowed_routes is defined) and (_live_routes != _k.allowed_routes) -%}
+      {%- set _routes_owned = _k.allowed_routes is defined
+            and (llm_router_seed_mode == 'rebuild' or (_k.routes_authoritative | default(false) | bool)) -%}
       {%- set _live_permission = (llm_router_existing_keys.json['keys'] | default([])
               | selectattr('key_alias', 'equalto', _k.alias)
               | map(attribute='object_permission', default={}) | first | default({}, true)) -%}
@@ -167,6 +173,7 @@
             or _aliases_changed
             or (_authoritative and _models_changed)
             or _router_settings_changed
+            or (_routes_owned and _routes_changed)
             or (llm_router_seed_mode == 'rebuild' and _rebuild_fields_changed) -%}
       {%- set _body = {'key': _k.value, 'object_permission': _permission_target} -%}
       {%- if _team_changed -%}
@@ -187,10 +194,11 @@
       {%- endif -%}
       {%- set _body = _body | combine({'metadata': _initial_live_metadata}) -%}
       {%- endif -%}
+      {%- if _routes_owned -%}
+      {%- set _body = _body | combine({'allowed_routes': _k.allowed_routes}) -%}
+      {%- endif -%}
       {%- if llm_router_seed_mode == 'rebuild' -%}
       {%- set _body = _body | combine({'models': _models_target}) -%}
-      {%- set _body = (_body | combine({'allowed_routes': _k.allowed_routes}))
-            if (_k.allowed_routes is defined) else _body -%}
       {%- set _body = _body | combine({'metadata': (_live_metadata | combine(_metadata_target, recursive=true))}) -%}
       {%- if _policy -%}
       {%- set _body = _body | combine({'metadata': _body.metadata | combine({'priority_policy': _provenance})}) -%}
