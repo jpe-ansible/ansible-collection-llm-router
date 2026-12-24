@@ -90,7 +90,7 @@ llm_router_small_alias_local_zdr_entrypoint: >-
      and llm_router_small_capability_name in llm_router_zdr_entry_point_names }}
 llm_router_small_alias_zdr_context_window_targets: >-
   {%- set _override = llm_router_entry_point_fallback_overrides.get(llm_router_small_capability_name) -%}
-  {%- set _wider = (_override | intersect(llm_router_context_window_override_wider_groups))
+  {%- set _wider = (_override | select('in', llm_router_context_window_override_wider_groups) | unique)
         if _override is not none else llm_router_context_window_wider_groups -%}
   {{ _wider
      | reject('in', llm_router_zdr_unasserted_terminal_rungs)
@@ -146,7 +146,7 @@ llm_router_context_window_fallbacks: >-
   {%- for group in llm_router_context_window_escape_groups -%}
   {%- if group not in llm_router_local_only_fail_fast_names -%}
   {%- set _override = llm_router_entry_point_fallback_overrides.get(group) -%}
-  {%- set _wider = ((_override | intersect(llm_router_context_window_override_wider_groups))
+  {%- set _wider = ((_override | select('in', llm_router_context_window_override_wider_groups) | unique)
         if _override is not none else llm_router_context_window_wider_groups)
         | reject('in', llm_router_freellmapi_only_model_ids | default([])) | list -%}
   {%- if group == llm_router_small_capability_name
