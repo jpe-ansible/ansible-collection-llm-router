@@ -278,8 +278,8 @@ _llm_router_static_virtual_keys_core:
     router_settings:
       enable_tag_filtering: true
   # CI, open-source repositories: the public review alias, the medium
-  # capability it resolves to, and the groups its chain walks, which are the
-  # local rungs and then the paid terminal rungs.
+  # capability it resolves to, and the groups its chain walks, which are all
+  # local.
   # Its value is an apps-domain secret (github-actions-oss) behind the same
   # switch that fetches it (openbao_secrets 10-domains.yml); off or unseeded,
   # the key is not minted.
@@ -287,6 +287,7 @@ _llm_router_static_virtual_keys_core:
     value: >-
       {{ bao_apps_secrets.github_actions_oss_llm_router_key | default('', true)
          if llm_router_oss_ci_key_enabled | default(false) | bool else '' }}
+    allowed_classes: [local]
     models: >-
       {{ ([llm_router_review_aliases.oss, llm_router_primary_model]
           + llm_router_review_oss_chain + llm_router_agent_only_groups
