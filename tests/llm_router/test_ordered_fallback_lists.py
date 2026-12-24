@@ -16,7 +16,7 @@ LADDER = {
     "llm_router_sandbox_only_model_ids": ["sandbox"],
 }
 ESCAPE = {
-    "llm_router_entry_point_fallback_overrides": {"long": GROUPS, "small": GROUPS},
+    "llm_router_entry_point_fallback_overrides": {"long": GROUPS + GROUPS[:1], "small": GROUPS + GROUPS[:1]},
     "llm_router_context_window_override_wider_groups": GROUPS[::-1],
     "llm_router_context_window_wider_groups": GROUPS,
     "llm_router_context_window_escape_groups": ["long"],
