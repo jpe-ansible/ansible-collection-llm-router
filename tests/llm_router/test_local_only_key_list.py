@@ -5,7 +5,9 @@ from pathlib import Path
 
 import yaml
 
-DEFAULTS = Path(__file__).resolve().parents[2] / "roles" / "llm_router" / "defaults" / "main"
+ROLE = Path(__file__).resolve().parents[2] / "roles" / "llm_router"
+DEFAULTS = ROLE / "defaults" / "main"
+HERMES_CHECK = ROLE / "tasks" / "assert-hermes-profile-key-brain-model.yml"
 RUNGS = {"local": ["local-model"], "sub": [], "paid-zdr": ["hosted-model"], "free": [], "retains": []}
 
 
@@ -53,3 +55,38 @@ def test_listed_key_reaches_local_models_only(tmp_path):
     assert "&local" in keys["listed"]["tags"]
     assert keys["other"]["models"] == ["local-model", "hosted-model"]
     assert "&local" not in keys["other"]["tags"]
+
+
+def run_hermes_check(tmp_path, models):
+    """Run the role's own check of the Hermes keys on one tier-0 key that the list names."""
+    listed = {"alias": "hermes-listed", "priority_tier": 0, "allowed_classes": ["local"], "models": models}
+    play = [{
+        "hosts": "localhost",
+        "gather_facts": False,
+        "vars": {
+            "llm_router_local_only_key_aliases": ["hermes-listed"],
+            "_llm_router_virtual_keys_without_values": [listed],
+            "llm_router_d1_group_class_by_name": {"review-local": "local", "hosted-model": "paid-zdr"},
+            "llm_router_review_aliases": {"local": "review-local"},
+            "_llm_router_hermes_local_only_profiles": [],
+            "_llm_router_directly_callable_ladder_names": ["review-local", "hosted-model"],
+            "llm_router_hermes_default_fallback_chain": [],
+            "_llm_router_agent_excluded_groups": [],
+        },
+        "tasks": [{"ansible.builtin.include_tasks": str(HERMES_CHECK)}],
+    }]
+    playbook = tmp_path / "play.json"
+    playbook.write_text(json.dumps(play))
+    return subprocess.run(["ansible-playbook", "-i", "localhost,", "-c", "local", str(playbook)],
+                          capture_output=True, text=True, check=False, timeout=60)
+
+
+def test_listed_hermes_key_needs_no_hosted_model(tmp_path):
+    run = run_hermes_check(tmp_path, ["review-local"])
+    assert run.returncode == 0, run.stdout + run.stderr
+
+
+def test_listed_hermes_key_with_a_hosted_model_is_refused(tmp_path):
+    run = run_hermes_check(tmp_path, ["review-local", "hosted-model"])
+    assert run.returncode != 0
+    assert "cloud=['hosted-model']" in run.stdout
