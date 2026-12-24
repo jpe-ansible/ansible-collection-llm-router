@@ -2,5 +2,45 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>JacobPEvans/.github"
+  ],
+  "vulnerabilityAlerts": {
+    "automerge": false
+  },
+  "pip-compile": {
+    "managerFilePatterns": [
+      "/^roles\\/llm_router\\/files\\/requirements\\.txt$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Keep the llm_router compiled requirements on the pip-compile manager.",
+      "matchManagers": [
+        "pip_requirements"
+      ],
+      "matchFileNames": [
+        "roles/llm_router/files/requirements.txt"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Propose LiteLLM releases only after seven days.",
+      "matchDepNames": [
+        "litellm"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Hold prisma at the version LiteLLM's proxy is tested with; lift it when LiteLLM's pinned prisma changes.",
+      "matchManagers": [
+        "pip-compile"
+      ],
+      "matchFileNames": [
+        "roles/llm_router/files/requirements.txt"
+      ],
+      "matchDepNames": [
+        "prisma"
+      ],
+      "allowedVersions": "<=0.11.0"
+    }
   ]
 }
