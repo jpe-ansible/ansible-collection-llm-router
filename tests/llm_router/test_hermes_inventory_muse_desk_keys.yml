@@ -1,0 +1,107 @@
+---
+# The two narrow profile keys render exactly their declared models and no tool
+# servers while their OpenBao fields are filled, and not at all while the
+# fields are absent. The OCR model joins the inventory key only while it is
+# non-empty. Only the two new rows are declared: the clerk policies grant
+# models to aliases their own maps name, and they name neither alias.
+#
+# Run from the repository root:
+#   ansible-playbook tests/llm_router/test_hermes_inventory_muse_desk_keys.yml -i localhost, -c local
+- name: Verify the inventory and muse-desk keys render only their own models
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    # Fixed projections the two rows read; the model registry is out of scope.
+    llm_router_primary_model: medium
+    _llm_router_hermes_profile_daily_budget: 2.0
+    # 60-virtual-keys.yml projection inputs, as test_local_only_key_list.py fixes them.
+    _llm_router_declared_virtual_keys: >-
+      {{ _llm_router_target_virtual_keys
+         | selectattr('alias', 'in', ['hermes-inventory', 'hermes-muse-desk']) | list }}
+    _llm_router_m_d1_rungs_by_class: {local: [medium], sub: [], paid-zdr: [], free: [], retains: []}
+    llm_router_d1_zdr_rungs_by_class: {local: [medium], sub: [], paid-zdr: [], free: [], retains: []}
+    llm_router_d1_group_class_by_name: {medium: local, ocr-fixture: local}
+    _llm_router_private_zdr_model_scope: []
+    llm_router_pip_packages: ['litellm[proxy]==1.0.0']
+    llm_router_role_deployments: []
+    llm_router_small_capability_name: small
+    llm_router_rendered_capability_names: []
+    llm_router_studio_small_fallback_route: ''
+    llm_router_model_group_aliases: {}
+    llm_router_trace_environment: test
+    llm_router_benchmark_trace_fields: []
+    _llm_router_trust_scoped_key_caller_ids: {}
+    llm_router_benchmark_only_model_names: []
+    llm_router_sandbox_only_model_ids: []
+    llm_router_freellmapi_only_model_ids: []
+    llm_router_registry_enabled: []
+    llm_router_zdr_unasserted_terminal_rungs: []
+    llm_router_zdr_false_group_names: []
+    _llm_router_agent_excluded_groups: []
+    llm_router_mcp_default_object_permission: {}
+  tasks:
+    - name: Load the target-key declarations, the tier map and the key projection
+      ansible.builtin.include_vars:
+        file: "{{ _role_dir }}/defaults/main/{{ item }}"
+      loop:
+        - 56a-target-keys.yml
+        - 56d-priority-tiers.yml
+        - 60-virtual-keys.yml
+
+    - name: Render with both fields filled and the OCR model on
+      ansible.builtin.set_fact:
+        _rendered: "{{ _llm_router_virtual_keys_source }}"
+      vars:
+        bao_apps_secrets:
+          hermes_inventory_llm_router_key: sk-fixture-inventory-key
+          hermes_muse_desk_llm_router_key: sk-fixture-muse-desk-key
+        llm_router_ocr_model: ocr-fixture
+
+    - name: Assert both keys render with exactly their models and no tool servers
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _rendered | map(attribute='alias') | sort | list
+            == ['hermes-inventory', 'hermes-muse-desk']
+          - >-
+            (_rendered | selectattr('alias', 'equalto', 'hermes-inventory') | first).models
+            == ['medium', 'ocr-fixture']
+          - >-
+            (_rendered | selectattr('alias', 'equalto', 'hermes-muse-desk') | first).models
+            == ['medium']
+          - >-
+            (_rendered | selectattr('alias', 'equalto', 'hermes-inventory') | first).object_permission
+            == {'mcp_servers': [], 'mcp_access_groups': [], 'agents': []}
+          - >-
+            (_rendered | selectattr('alias', 'equalto', 'hermes-muse-desk') | first).object_permission
+            == {'mcp_servers': [], 'mcp_access_groups': [], 'agents': []}
+
+    - name: Render with both fields filled and no OCR model switched on
+      ansible.builtin.set_fact:
+        _rendered: "{{ _llm_router_virtual_keys_source }}"
+      vars:
+        bao_apps_secrets:
+          hermes_inventory_llm_router_key: sk-fixture-inventory-key
+          hermes_muse_desk_llm_router_key: sk-fixture-muse-desk-key
+        llm_router_ocr_model: ''
+
+    - name: Assert the empty OCR name stays out of the inventory key
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            (_rendered | selectattr('alias', 'equalto', 'hermes-inventory') | first).models
+            == ['medium']
+
+    - name: Render with both fields absent
+      ansible.builtin.set_fact:
+        _rendered: "{{ _llm_router_virtual_keys_source }}"
+      vars:
+        bao_apps_secrets: {}
+
+    - name: Assert neither key renders without its field
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _rendered | length == 0
