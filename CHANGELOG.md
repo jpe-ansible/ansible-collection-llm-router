@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* **llm_router:** limit listed keys to local models ([#35](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/35)) ([c469363](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/c4693631663d8f3545e306270b74857925367276))
+
 ## [0.4.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.3.2...v0.4.0) (2026-12-24)
 
 
