@@ -188,7 +188,8 @@ llm_router_fallback_map: "{{ _llm_router_m_fallback_map }}"
 llm_router_review_key_fallbacks: >-
   {%- set ns = namespace(private=[], oss=[]) -%}
   {%- set _primary = llm_router_primary_model -%}
-  {%- set _local = _llm_router_m_d1_rungs_by_class['local'] -%}
+  {#- The Studio route behind the small capability is local but no ladder rung. -#}
+  {%- set _local = _llm_router_m_d1_rungs_by_class['local'] + [llm_router_studio_small_fallback_route] -%}
   {%- set _private = llm_router_review_private_chain
         | reject('in', llm_router_freellmapi_only_model_ids | default([])) | list -%}
   {%- set _oss = llm_router_review_oss_chain
