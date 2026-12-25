@@ -1,0 +1,42 @@
+---
+# Reads the agent-key header, else the bearer value of the authorization header, else nothing.
+agentgateway_docker_a2a_caller_key_expression: >-
+  "x-agent-key" in request.headers ? request.headers["x-agent-key"] :
+  ("authorization" in request.headers
+  && request.headers["authorization"].startsWith("Bearer ")
+  ? request.headers["authorization"].substring(7) : "")
+
+# Schema: https://raw.githubusercontent.com/agentgateway/agentgateway/v1.6.0/schema/config.json
+# Route policies use apiKey, authorization, and requestHeaderModifier;
+# Dify backends use mcp.targets[].mcp.host. Verified 2026-11-06.
+# Each entry: {agent: <name>, allowed_callers: [<caller names>]}.
+# Defaults derive Hermes callers by tier and LangGraph callers by registration;
+# roster-derived A2A agents use their declared a2a_callers, else the tier.
+# A supplied roster replaces these defaults; missing entries deny every caller.
+agentgateway_docker_agent_roster: >-
+  {%- set tier_callers = (ai_callers | default({})) | dict2items
+      | selectattr('value.trust_tier', 'equalto', agentgateway_docker_a2a_allowed_tier)
+      | map(attribute='key') | select('in', agentgateway_docker_roster_keys) | list -%}
+  {%- set roster = [{'agent': 'hermes', 'allowed_callers': tier_callers},
+                    {'agent': 'langgraph', 'allowed_callers': agentgateway_docker_roster_keys | list}] -%}
+  {#- A roster-derived A2A target allows the agent's declared a2a_callers that hold a gateway key, else the tier. -#}
+  {%- for target in agentgateway_docker_roster_a2a_targets -%}
+    {%- set declared = (ai_agents | default({})).get(target.name, {}).get('a2a_callers', []) -%}
+    {%- set _ = roster.append({'agent': target.name, 'allowed_callers':
+        (declared | select('in', agentgateway_docker_roster_keys) | list) if declared else tier_callers}) -%}
+  {%- endfor -%}
+  {%- for target in agentgateway_docker_dify_mcp_targets | default([]) -%}
+    {%- set _ = roster.append({'agent': target.name, 'allowed_callers': tier_callers}) -%}
+  {%- endfor -%}
+  {{ roster }}
+
+# Dify-published MCP servers, one per live app: {name: dify-<app>, url: <server URL>}.
+# URLs are deployment inputs; the role holds no app definitions or prompts.
+# Each server is exposed at /agents/dify-<app> with the roster's peer allowlist.
+agentgateway_docker_dify_mcp_targets: []
+
+# Signed webhook relays: {name, host, backend_path, signature_header,
+# verified_header (default linear-signature)}. /hooks/<name> forwards to
+# host + backend_path and copies the sender's signature header to the name the
+# backend verifies. No caller key: the backend checks the HMAC.
+agentgateway_docker_signed_webhook_routes: []

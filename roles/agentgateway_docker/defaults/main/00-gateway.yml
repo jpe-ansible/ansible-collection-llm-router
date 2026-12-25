@@ -1,0 +1,265 @@
+---
+# agentgateway — AI-first data plane (agentgateway.dev, AAIF/Linux Foundation).
+# Unifies MCP, LLM, and A2A traffic behind one governed proxy. Deployed as a
+# single-container Docker-Compose-in-LXC stack. MCP-first: only MCP/tool
+# traffic flows through the gateway; agents keep dialing the LiteLLM router
+# directly for inference (LLM routing through the gateway is a later opt-in).
+#
+# The gateway config is fully regenerated from the template on every converge
+# (config as code — no state on the guest worth backing up).
+
+# =============================================================================
+# Container image — pinned by tag AND digest. Bump via Renovate or manual review.
+# cr.agentgateway.dev is the upstream-documented registry (mirrors ghcr.io).
+# Digest = the v1.6.0 image index, resolved from cr.agentgateway.dev on
+# 2026-10-31. The tag stays for readability; the digest is what gets pulled.
+# =============================================================================
+agentgateway_docker_image: >-
+  cr.agentgateway.dev/agentgateway:v1.6.0@sha256:9d3e6044ddcdc0878b1787f77bd401252b95e22684203fb5e874c4c42d2ed90c
+
+agentgateway_docker_container_name: agentgateway
+
+# Restart policy for the gateway service.
+agentgateway_docker_restart_policy: unless-stopped
+
+# =============================================================================
+# Filesystem layout — config only; the gateway itself is stateless.
+# =============================================================================
+agentgateway_docker_data_dir: /opt/agentgateway
+
+# =============================================================================
+# Ports — pulled from the OpenTofu pipeline_constants (DRY: no port literals).
+# proxy   = MCP/LLM/A2A traffic port callers dial (Traefik-fronted as
+#           https://mcp.<domain>)
+# admin   = admin UI / xDS config dump (Traefik-fronted, internal-only)
+# metrics = stats server Prometheus /metrics (scraped directly, internal-only)
+# =============================================================================
+_agentgateway_docker_port_err: >-
+  tofu_data.constants.service_ports.agentgateway_* missing —
+  regenerate tofu_inventory.json via
+  `tofu output -json ansible_inventory`.
+agentgateway_docker_proxy_port: >-
+  {{ hostvars['localhost']['tofu_data']
+     ['constants']['service_ports']['agentgateway_proxy']
+     | mandatory(_agentgateway_docker_port_err) }}
+agentgateway_docker_admin_port: >-
+  {{ hostvars['localhost']['tofu_data']
+     ['constants']['service_ports']['agentgateway_admin']
+     | mandatory(_agentgateway_docker_port_err) }}
+agentgateway_docker_metrics_port: >-
+  {{ hostvars['localhost']['tofu_data']
+     ['constants']['service_ports']['agentgateway_metrics']
+     | mandatory(_agentgateway_docker_port_err) }}
+
+# =============================================================================
+# MCP targets — the tool servers the gateway serves on the proxy port. Each
+# target gets its own path-scoped route at the capability name (/<name>), so
+# every runtime (Claude Code, Codex, Hermes, ...) configures one MCP server
+# entry per path.
+#
+# Auth: passthrough, and per-target routes keep it safe — the caller's
+# Authorization header only ever reaches the one backend behind its path.
+# The Splunk MCP target keeps its own token contract (tokens minted by
+# Splunk's GET /services/mcp_token, aud=mcp). A gateway-held backendAuth key
+# (from OpenBao) is a planned follow-up so callers need no per-backend
+# credential.
+#
+# The Splunk backend uses the management proxy route, whose publicly valid
+# certificate is verified normally. The template still supports
+# tls_insecure for explicit overrides, but no default target uses it.
+# =============================================================================
+# The management proxy publishes this route at splunk-mgmt.<subdomain> on 443.
+agentgateway_docker_splunk_mcp_host: >-
+  https://splunk-mgmt.{{
+  lookup('env', 'PROXMOX_SUBDOMAIN') or
+  undef('PROXMOX_SUBDOMAIN required (Doppler)') }}/services/mcp
+
+agentgateway_docker_mcp_targets:
+  - name: splunk
+    host: "{{ agentgateway_docker_splunk_mcp_host }}"
+    # Off /duet: this route passes the caller's own Splunk token through, and
+    # /duet strips caller credentials, so Splunk would refuse every call.
+    duet: false
+  # Context7 (library docs MCP) — proves the outbound-HTTPS federation path.
+  # Keyless tier; add a backendAuth key via OpenBao if rate limits bite.
+  - name: context7
+    host: "https://mcp.context7.com/mcp"
+
+# Remote MCP servers proxied with a gateway-held credential and a tool
+# allow-list. Each item: name (route /<name>), host, backend_token (sent to the
+# backend from a file owned by root and readable by the gateway group),
+# optional backend_token_prefix (default "Bearer "), inbound_token (the single
+# caller's bearer, at least 32 characters; only its SHA-256 is rendered) and
+# allowed_tools (the only tools the route lists or calls). An item in either
+# list may set duet: false to keep it off Claude Duet's /duet route
+# (18-mcp-catalog.yml). Supplied by inventory; empty renders nothing.
+agentgateway_docker_proxied_mcp_targets: []
+agentgateway_docker_proxied_mcp_secrets_dir: "{{ agentgateway_docker_data_dir }}/proxied-mcp-secrets"
+agentgateway_docker_proxied_mcp_secrets_path: /proxied-mcp-secrets
+
+# Per-agent caller keys from the dedicated gateway-reader domain. A caller with no
+# seeded key (an unseeded registry leaf, or a roster agent missing its key) is
+# omitted, so config.yaml.j2 never renders `key: ""`. The roster presence check
+# lives in tasks/main.yml.
+agentgateway_docker_roster_keys: >-
+  {%- set keys = {} -%}
+  {%- set agent_keys = (openbao_secrets_by_domain | default({})).get('agentgateway-agent-keys', {}) -%}
+  {%- for agent, field in (ai_agent_gateway_key_fields | default({})).items() -%}
+    {%- set key = agent_keys.get(field, '') | default('', true) | trim -%}
+    {%- if key | length > 0 -%}
+      {%- set _ = keys.update({agent: key}) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{ keys }}
+agentgateway_docker_container_gid: "65532"
+
+# =============================================================================
+# Qdrant MCP sidecar — the official mcp-server-qdrant, run as a second compose
+# service so agents can store and find vectors through the governed /memory
+# route. The sidecar uses a collection-scoped JWT; the route exposes no Qdrant
+# credential to callers.
+# Container-to-container over the compose network — no host port, no new tofu
+# constant, no DNS record.
+#
+# Upstream publishes no container image, so the pinned uv base image runs the
+# pinned PyPI release via uvx (Renovate tracks both pins).
+#
+# Inert-until-creds: an empty scoped JWT omits the sidecar service and its
+# gateway route, so the role converges cleanly before the key is seeded.
+# =============================================================================
+agentgateway_docker_qdrant_mcp_enabled: true
+agentgateway_docker_qdrant_mcp_image: >-
+  ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
+agentgateway_docker_qdrant_mcp_version: "0.8.1"
+# Compose-network-internal port only (FastMCP default) — never published on
+# the LXC, so it is deliberately NOT a tofu pipeline_constant.
+agentgateway_docker_qdrant_mcp_port: 8000
+# The MCP server's own working collection (its fastembed vectors are not
+# compatible with llamaindex's homelab_docs collection — keep them separate).
+agentgateway_docker_qdrant_mcp_collection: agent_memories
+# tofu_data.containers.qdrant.ip is ALREADY the resolvable FQDN (same
+# precedent as the langgraph A2A target below); port from tofu constants.
+agentgateway_docker_qdrant_url: >-
+  http://{{ hostvars['localhost']['tofu_data']['containers']['qdrant']['ip'] }}:{{
+  hostvars['localhost']['tofu_data']['constants']['vector_db_ports']['qdrant_http']
+  | mandatory('tofu_data.constants.vector_db_ports.qdrant_http missing — regenerate tofu_inventory.json') }}
+# ai/qdrant QDRANT_API_KEY from bao_local_llm_secrets; used by docs search.
+agentgateway_docker_qdrant_api_key: >-
+  {{ (bao_local_llm_secrets | default({}))['QDRANT_API_KEY']
+     | mandatory('QDRANT_API_KEY must be set in the environment') }}
+# Collection-scoped JWT published by qdrant_docker, or fetched on later runs.
+agentgateway_docker_qdrant_memory_mcp_api_key: >-
+  {{ hostvars['localhost'].qdrant_docker_memory_mcp_jwt
+     | default((bao_local_llm_secrets | default({})).get('QDRANT_MEMORY_MCP_JWT', ''), true) }}
+
+# =============================================================================
+# Docs-search MCP sidecar — a ~60-line FastMCP server (files/mcp_docs_server.py)
+# exposing one read-only search_docs tool over llamaindex's homelab_docs
+# collection. It embeds each query through the LLM router's OpenAI-compatible
+# /embeddings endpoint — the SAME deployment the indexer used to build the
+# collection — and searches Qdrant over REST, so this container loads no
+# embedding model. (mcp-server-qdrant with a local fastembed nomic model was
+# tried first and OOM-killed on this LXC's memory budget; router-side
+# embedding also removes the fastembed-vs-GGUF implementation skew.)
+# Served at the /docs capability route; same inert-until-creds gating as the
+# memory sidecar.
+# =============================================================================
+agentgateway_docker_docs_mcp_enabled: true
+# FastMCP release the sidecar runs via `uv run --with`.
+# renovate: datasource=pypi depName=fastmcp
+agentgateway_docker_docs_mcp_fastmcp_version: "4.2.10"
+# httpx, installed beside FastMCP by both FastMCP sidecars (mcp-docs and
+# mcp-nautobot); their server scripts import it directly.
+# renovate: datasource=pypi depName=httpx
+agentgateway_docker_mcp_sidecar_httpx_version: "0.29.0"
+# Compose-network-internal only, like the memory sidecar's port.
+agentgateway_docker_docs_mcp_port: 8001
+agentgateway_docker_docs_mcp_collection: homelab_docs
+# Router endpoint + model alias — identical contract to the llamaindex role.
+agentgateway_docker_docs_mcp_router_base_url: >-
+  https://llm.{{ lookup('env', 'PROXMOX_SUBDOMAIN')
+  or undef('PROXMOX_SUBDOMAIN required (Doppler)') }}/v1
+agentgateway_docker_docs_mcp_embed_model: "embed"
+# Own scoped router key (56-virtual-keys.yml alias: agentgateway) — every
+# consumer gets its own key, never the shared master key.
+agentgateway_docker_docs_mcp_router_api_key: >-
+  {{ bao_apps_secrets.agentgateway_llm_router_key
+     | mandatory('agentgateway_llm_router_key is not seeded: run the apps openbao provisioning first') }}
+
+# =============================================================================
+# Nautobot MCP sidecar — a ~40-line FastMCP GraphQL passthrough
+# (files/mcp_nautobot_server.py) over Nautobot's own /graphql/ endpoint, same
+# shape as the docs-search sidecar (one read-only tool, no local state). No
+# separate Nautobot MCP server exists upstream worth taking a dependency on
+# (evaluated the nautobot-mcp PyPI plugin: it installs INTO Nautobot's own
+# process and its auth story is undocumented — a sidecar keeps the read-only
+# boundary in a credential we mint ourselves and never touches the live
+# Nautobot install). Served at the /nautobot capability route; same
+# inert-until-creds gating as the other sidecars.
+#
+# READ-ONLY credential: seed the svc-mcp-ro token minted by
+# ansible-proxmox-apps' roles/nautobot/tasks/mcp_token.yml (opt-in via
+# nautobot_mcp_token_publish_openbao) — NOT the superuser token. Inert-until-
+# creds: an empty token omits both the sidecar service and its route, so the
+# role converges cleanly before the operator seeds it.
+# =============================================================================
+agentgateway_docker_nautobot_mcp_enabled: true
+# Same base image as the docs/qdrant sidecars (uv, so `uv run --with fastmcp`
+# needs no separate Dockerfile).
+# renovate: datasource=pypi depName=fastmcp
+agentgateway_docker_nautobot_mcp_fastmcp_version: "4.2.10"
+# Compose-network-internal only, like the docs/qdrant sidecar ports.
+agentgateway_docker_nautobot_mcp_port: 8003
+# Nautobot's public UI FQDN also serves GraphQL at /graphql/ — same vhost the
+# GraphQL dynamic inventory dials (inventory/nautobot.yml). Override via
+# NAUTOBOT_MCP_URL if Nautobot moves; inert anyway until the read token exists.
+agentgateway_docker_nautobot_url: >-
+  {{ lookup('env', 'NAUTOBOT_MCP_URL')
+     | default('https://nautobot.' ~ (lookup('env', 'PROXMOX_SUBDOMAIN')
+        or undef('PROXMOX_SUBDOMAIN required (Doppler)')), true) }}
+# Bao-first, controller-env fallback — READ-scoped token only. Empty => the
+# sidecar and /nautobot route are both omitted.
+agentgateway_docker_nautobot_read_token: >-
+  {{ (bao_local_llm_secrets | default({}))['NAUTOBOT_MCP_TOKEN']
+     | default(lookup('env', 'NAUTOBOT_MCP_TOKEN'), true) }}
+
+# =============================================================================
+# Homebox MCP sidecar — a ~110-line FastMCP GET passthrough
+# (files/mcp_homebox_server.py) over Homebox's own v1 REST API (items,
+# locations, tags, group statistics), same shape as the Nautobot sidecar (thin
+# passthrough, no local state). READ-ONLY by construction in the server, not
+# in the credential: a Homebox API key always carries its creating user's
+# full access (Homebox has no read-only key or role), so the sidecar exposes
+# only GET tools and refuses every other method before the socket is touched.
+# Served at the /homebox capability route; same inert-until-creds gating as
+# the other sidecars.
+# =============================================================================
+agentgateway_docker_homebox_mcp_enabled: true
+# Same base image as the nautobot/docs/qdrant sidecars (uv, so `uv run --with
+# fastmcp` needs no separate Dockerfile); fastmcp and httpx pins below.
+# renovate: datasource=pypi depName=fastmcp
+agentgateway_docker_homebox_mcp_fastmcp_version: "4.2.10"
+# Compose-network-internal only, like the nautobot/docs sidecar ports.
+agentgateway_docker_homebox_mcp_port: 8006
+# Homebox's public UI FQDN also serves the v1 API. Override via HOMEBOX_MCP_URL
+# if Homebox moves; inert anyway until the read token exists.
+agentgateway_docker_homebox_url: >-
+  {{ lookup('env', 'HOMEBOX_MCP_URL')
+     | default('https://homebox.' ~ (lookup('env', 'PROXMOX_SUBDOMAIN')
+        or undef('PROXMOX_SUBDOMAIN required (Doppler)')), true) }}
+# Bao-first, controller-env fallback. Empty => the sidecar and /homebox route
+# are both omitted.
+agentgateway_docker_homebox_read_token: >-
+  {{ (bao_local_llm_secrets | default({}))['HOMEBOX_MCP_TOKEN']
+     | default(lookup('env', 'HOMEBOX_MCP_TOKEN'), true) }}
+agentgateway_docker_homebox_legacy_env_file: "{{ agentgateway_docker_data_dir }}/homebox.env"
+
+# =============================================================================
+# Tracing — OTLP/HTTP to the shared Cribl Stream receiver (telemetry always via
+# Cribl; traces go to Langfuse + Phoenix). Endpoint contract comes from
+# group_vars/all/. Sampling: keep everything while traffic is low.
+# =============================================================================
+agentgateway_docker_otlp_endpoint: >-
+  {{ ai_orchestration_otel_endpoint
+     | mandatory('ai_orchestration_otel_endpoint must be set in group_vars (Cribl Stream OTLP receiver URL)') }}
+agentgateway_docker_trace_sampling: "true"
