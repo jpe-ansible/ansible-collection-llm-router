@@ -20,6 +20,8 @@ tags:
   - redis
 repository: https://github.com/jpe-ansible/ansible-collection-llm-router
 issues: https://github.com/jpe-ansible/ansible-collection-llm-router/issues
+documentation: https://github.com/jpe-ansible/ansible-collection-llm-router
+homepage: https://github.com/jpe-ansible/ansible-collection-llm-router
 build_ignore:
   - "*.tar.gz"
   - .DS_Store

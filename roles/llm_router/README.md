@@ -262,7 +262,7 @@ What this proxy records, which record may be measured against, and the health
 endpoint contract:
 [docs/LLM_ROUTER_OBSERVABILITY.md](../../docs/LLM_ROUTER_OBSERVABILITY.md).
 
-## Key variables (`defaults/main.yml`)
+## Key variables (`defaults/main/`)
 
 | Var | Default | Purpose |
 | --- | --- | --- |
