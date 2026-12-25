@@ -81,7 +81,7 @@ def gateway(binary, tmp_path_factory):
     data.write_text(json.dumps({
         "config_path": str(rendered),
         "ansible_managed": "test",
-        "ai_agents": {},
+        "ai_agents": {"peer": {"trust_tier": "trusted", "a2a_url": f"http://127.0.0.1:{backend.server_port}/"}},
         "ai_agent_owner": {},
         "agentgateway_docker_a2a_allowed_tier": "trusted",
         "bao_local_llm_secrets": {"QDRANT_API_KEY": "test"},
@@ -210,3 +210,20 @@ def test_no_request_form_reaches_a_profile_of_other_callers(gateway, attempt, pr
     path, body = ATTEMPTS[attempt]
     path = path.format(profile=profile, upper=profile.upper(), encoded=f"%{ord(profile[0]):x}{profile[1:]}")
     assert ask(gateway, "codex", path, body and body(profile)) != profile
+
+
+@pytest.mark.parametrize("path", ["/a2a/hermes/", "/a2a/peer/"])
+@pytest.mark.parametrize(("body", "served"), [
+    (rpc(), "main"),
+    ({**rpc(), "method": "SendStreamingMessage"}, "main"),
+    ({**rpc(), "method": "tasks/list"}, 403),
+    ({**rpc(), "method": "tasks/get"}, 403),
+    ({**rpc(), "method": "tasks/pushNotificationConfig/set"}, 403),
+    (rpc(tenant=OWN), 403),
+])
+def test_a_route_without_a_profile_only_takes_messages(gateway, path, body, served):
+    assert ask(gateway, "codex", path, body) == served
+
+
+def test_a_roster_agent_has_no_profile_path(gateway):
+    assert ask(gateway, "codex", f"/a2a/peer/{OWN}/") == 403
