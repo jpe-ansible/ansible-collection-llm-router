@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.2...v0.7.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **llm_router:** give local-only keys a fallback map with local models only ([#48](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/48)) ([85394fe](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/85394fea040282e9dd2e6723148d104b3051f317))
+
 ## [0.7.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.1...v0.7.2) (2026-12-25)
 
 
