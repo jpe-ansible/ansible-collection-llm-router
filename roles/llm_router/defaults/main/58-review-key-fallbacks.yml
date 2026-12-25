@@ -184,9 +184,10 @@ llm_router_fallback_map: "{{ _llm_router_m_fallback_map }}"
 # Each scoped CI key gets the complete pre-role map, with only its primary
 # capability entry replaced by that key's declared review chain. Both CI keys
 # (github-actions for private and github-actions-oss for open source
-# repositories) keep only local rungs in every chain.
+# repositories) keep only local rungs in every chain. The local set does the same
+# for every other key whose only class is local (60-virtual-keys.yml).
 llm_router_review_key_fallbacks: >-
-  {%- set ns = namespace(private=[], oss=[]) -%}
+  {%- set ns = namespace(private=[], oss=[], local=[]) -%}
   {%- set _primary = llm_router_primary_model -%}
   {#- The Studio route behind the small capability is local but no ladder rung. -#}
   {%- set _local = _llm_router_m_d1_rungs_by_class['local'] + [llm_router_studio_small_fallback_route] -%}
@@ -204,10 +205,14 @@ llm_router_review_key_fallbacks: >-
   {%- set _discard = ns.private.append({_name: _private_chain}) -%}
   {%- set _discard = ns.oss.append({_name: _oss_chain}) -%}
   {%- endfor -%}
-  {{ {'private': ns.private, 'oss': ns.oss} }}
+  {#- The local set keeps the declared role ladders, so `large` still reaches `medium`. -#}
+  {%- for _name, _chain in _llm_router_fallback_map_source.items() -%}
+  {%- set _discard = ns.local.append({_name: _chain | select('in', _local) | list}) -%}
+  {%- endfor -%}
+  {{ {'private': ns.private, 'oss': ns.oss, 'local': ns.local} }}
 
 # Context-window escapes target wider cloud rungs (37-context-window-escape.yml),
-# so both CI keys override them with an empty list. Their own fallbacks lists
+# so each of these sets overrides them with an empty list. Their own fallbacks lists
 # also replace the router's '*' default_fallbacks entry.
 # LiteLLM applies a key's alias list at login and shows callbacks only the target.
 # The critical lane is left out: ci_effort_pin.py needs its name, and the
@@ -222,4 +227,5 @@ llm_router_review_key_router_settings: >-
                 'context_window_fallbacks': []},
     'oss': {'model_group_alias': _aliases, 'fallbacks': _fallbacks.oss,
             'context_window_fallbacks': []},
+    'local': {'fallbacks': _fallbacks.local, 'context_window_fallbacks': []},
   } }}

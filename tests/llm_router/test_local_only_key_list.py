@@ -40,22 +40,60 @@ INPUTS = {
 }
 
 
-def test_listed_key_reaches_local_models_only(tmp_path):
-    template = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())["_llm_router_virtual_keys_source"]
+def render(tmp_path, template, **inputs):
+    """Render one template of the role with the given inputs."""
     variables = tmp_path / "vars.json"
-    variables.write_text(json.dumps({**INPUTS, "result": template}))
+    variables.write_text(json.dumps({**inputs, "result": template}))
     run = subprocess.run(
         ["ansible", "localhost", "-i", "localhost,", "-c", "local", "-m", "ansible.builtin.debug",
          "-a", "var=result", "-e", f"@{variables}"],
         capture_output=True, text=True, check=False, timeout=60,
     )
     assert run.returncode == 0, run.stdout + run.stderr
-    keys = {item["alias"]: item for item in json.loads(run.stdout.split("=>", 1)[1])["result"]}
+    return json.loads(run.stdout.split("=>", 1)[1])["result"]
+
+
+def test_listed_key_reaches_local_models_only(tmp_path):
+    template = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())["_llm_router_virtual_keys_source"]
+    keys = {item["alias"]: item for item in render(tmp_path, template, **INPUTS)}
     assert keys["listed"]["models"] == ["local-model"]
     assert keys["listed"]["allowed_classes"] == ["local"]
     assert "&local" in keys["listed"]["tags"]
+    assert keys["listed"]["router_settings_ref"] == "local"
+    assert "router_settings_ref" not in keys["other"]
     assert keys["other"]["models"] == ["local-model", "hosted-model"]
     assert "&local" not in keys["other"]["tags"]
+
+
+def test_local_key_settings_drop_every_hosted_step(tmp_path):
+    declared = yaml.safe_load((DEFAULTS / "58-review-key-fallbacks.yml").read_text())
+    settings = render(
+        tmp_path, declared["llm_router_review_key_router_settings"],
+        llm_router_review_key_fallbacks=declared["llm_router_review_key_fallbacks"],
+        llm_router_primary_model="medium", llm_router_studio_small_fallback_route="studio-small",
+        _llm_router_m_d1_rungs_by_class={"local": ["medium", "large"]},
+        llm_router_review_private_chain=[], llm_router_review_oss_chain=[],
+        llm_router_model_group_aliases={}, llm_router_lane_purpose_aliases={"critical": []},
+        _llm_router_fallback_map_base_source={},
+        _llm_router_fallback_map_source={"medium": ["hosted-model"], "large": ["medium", "hosted-model"]},
+    )
+    assert settings["local"] == {
+        "fallbacks": [{"medium": []}, {"large": ["medium"]}], "context_window_fallbacks": []}
+
+
+@pytest.mark.parametrize(("named_set", "expected"), [
+    ({"router_settings_ref": "local"}, {"fallbacks": [], "enable_tag_filtering": True}),
+    ({}, {"enable_tag_filtering": True}),
+])
+def test_new_key_starts_with_the_set_it_names(tmp_path, named_set, expected):
+    tasks = yaml.safe_load((ROLE / "tasks" / "seed-keys.yml").read_text())
+    create = next(task["ansible.builtin.uri"] for task in tasks
+                  if task.get("ansible.builtin.uri", {}).get("url", "").endswith("/key/generate"))
+    assert render(
+        tmp_path, create["body"]["router_settings"],
+        item={"router_settings": {"enable_tag_filtering": True}, **named_set},
+        llm_router_review_key_router_settings={"local": {"fallbacks": []}},
+    ) == expected
 
 
 def run_hermes_check(tmp_path, models, **fields):
