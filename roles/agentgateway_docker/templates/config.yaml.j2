@@ -24,7 +24,7 @@
 {%- set agentgateway_docker_api_key_block %}
           keys:{{ ' []' if not agentgateway_docker_roster_keys else '' }}
 {% for agent_name, agent_key in agentgateway_docker_roster_keys | dictsort %}
-            - key: {{ agent_key | to_json }}
+            - keyHash: {{ ('sha256:' ~ (agent_key | hash('sha256'))) | to_json }}
               metadata:
                 agent: {{ agent_name | to_json }}
 {% if agentgateway_docker_hindsight_roster_tiers is defined and agent_name in agentgateway_docker_hindsight_roster_tiers %}

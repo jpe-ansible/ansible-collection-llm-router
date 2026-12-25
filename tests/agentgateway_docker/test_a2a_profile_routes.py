@@ -186,6 +186,11 @@ def test_the_log_names_the_caller(gateway, folder, caller, status):
     assert f"caller={caller}" in lines[0].replace('"', "")
 
 
+def test_the_configuration_holds_no_caller_key(gateway, folder):
+    text = (folder / "rendered.yaml").read_text()
+    assert not [caller for caller in CALLERS if f"key-{caller}" in text]
+
+
 @pytest.mark.parametrize("path", [
     "/a2a/hermes/.well-known/agent-card.json", f"/a2a/hermes/{OWN}/.well-known/agent.json"])
 def test_a_caller_reads_the_agent_card(gateway, path):
