@@ -39,6 +39,17 @@ def test_team_servers_are_the_union_of_their_keys_servers():
     assert servers == {"tier-1": ["vikunja", "zammad"], "tier-0": ["no-mcp-servers"], "tier-2": []}
 
 
+def test_team_search_tools_are_the_union_of_their_keys_tools():
+    keys = [
+        {"alias": "a", "team_id": "tier-1", "object_permission": {"search_tools": ["search"]}},
+        {"alias": "b", "team_id": "tier-1", "object_permission": {"search_tools": []}},
+        {"alias": "c", "team_id": "tier-0", "object_permission": {"search_tools": []}},
+    ]
+    template = jinja2.Environment().from_string(DEFAULTS["llm_router_priority_team_search_tools"])
+    tools = ast.literal_eval(template.render(_llm_router_virtual_keys_without_values=keys).strip())
+    assert tools == {"tier-1": ["search"], "tier-0": []}
+
+
 def test_priority_team_writes_send_the_team_groups():
     create = _task("Create absent priority teams")["ansible.builtin.uri"]["body"]
     update_task = _task("Reconcile existing priority team tags")
@@ -51,10 +62,15 @@ def test_priority_team_writes_send_the_team_groups():
     assert update["object_permission"]["mcp_servers"] == "{{ _mcp_servers }}"
     assert "llm_router_priority_team_mcp_servers" in update_task["vars"]["_mcp_servers"]
     assert "_mcp_servers != _live_mcp_servers" in " ".join(update_task["when"])
+    assert "llm_router_priority_team_search_tools" in create["object_permission"]["search_tools"]
+    assert update["object_permission"]["search_tools"] == "{{ _search_tools }}"
+    assert "llm_router_priority_team_search_tools" in update_task["vars"]["_search_tools"]
+    assert "_search_tools != _live_search_tools" in " ".join(update_task["when"])
 
 
 if __name__ == "__main__":
     test_team_groups_are_the_union_of_their_keys_groups()
     test_team_servers_are_the_union_of_their_keys_servers()
+    test_team_search_tools_are_the_union_of_their_keys_tools()
     test_priority_team_writes_send_the_team_groups()
     print("all checks passed")
