@@ -1,5 +1,5 @@
 ---
-# Open WebUI native install (uv venv + systemd) in the guest. Idempotent.
+# Open WebUI native install (uv venv + systemd). Idempotent.
 
 - name: Assert the Open WebUI secret key is provided
   ansible.builtin.assert:

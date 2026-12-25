@@ -11,6 +11,7 @@ Ansible collection that deploys an OpenAI-compatible LLM router and its Redis sp
 | --- | --- |
 | jacobpevans.llm_router.llm_router | Deploys the LiteLLM proxy with its model registry, keys and tiers. |
 | jacobpevans.llm_router.redis | Installs the Redis instance that holds the router pool's shared spend accounting. |
+| jacobpevans.llm_router.open_webui | Installs Open WebUI, the chat page in front of the router. |
 
 ## Install
 

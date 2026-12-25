@@ -1,8 +1,7 @@
 ---
-# open_webui role defaults — Open WebUI chat front-end (the guest).
-# Talks to Ollama (the guest) and is fronted by Traefik at https://llm.<subdomain>.
-# Native install via uv into a venv + systemd (no Docker). Restart-on-failure is
-# applied DRY by the shared systemd_restart_policy role (Phase 9) via group_vars.
+# Open WebUI, the chat page in front of the router. Runs from a uv venv under
+# systemd (no Docker), behind Traefik. The restart policy is not set here: it
+# comes from the consumer's values for the shared systemd_restart_policy role.
 
 open_webui_user: open-webui
 open_webui_home: /opt/open-webui
@@ -17,13 +16,13 @@ open_webui_port: "{{ tofu_data.constants.service_ports.open_webui_web }}"
 
 # Backend = the LiteLLM router (the fabric front door), OpenAI-compatible, reached
 # by its neutral FQDN — never a hardcoded IP. The router routes by model alias, so
-# Open WebUI sees every tier through this one endpoint. The api key is the router
-# master key, env-sourced (SOPS/Doppler).
+# Open WebUI sees every tier through this one endpoint. The api key is this app's
+# own router key, from the environment.
 open_webui_openai_api_base_url: "https://llm.{{ lookup('env', 'PROXMOX_SUBDOMAIN') }}/v1"
 open_webui_openai_api_key: "{{ lookup('env', 'OPEN_WEBUI_OPENAI_API_KEY') }}"
 # OpenBao may still store the selected registry model id. The router now serves
 # its capability group, so resolve catalog ids and stable aliases through the
-# registry loaded by playbooks/site.yml before seeding Open WebUI.
+# registry the play loads before it calls this role.
 open_webui_model_name_map: >-
   {%- set ns = namespace(names=llm_router_model_group_aliases | default({})) -%}
   {%- for m in llm_router_capability_members | default([]) -%}
@@ -34,8 +33,8 @@ open_webui_model_name_map: >-
   {{ ns.names }}
 open_webui_default_model: "{{ open_webui_model_name_map.get(ai_default_model, ai_default_model) }}"
 
-# Public URL via Traefik — derived from the PROXMOX_SUBDOMAIN var (pve.<apex>),
-# never hardcoded. Matches the `llm` ingress entry in terraform-proxmox locals.tf.
+# Public URL via Traefik — derived from PROXMOX_SUBDOMAIN, never hardcoded.
+# The ingress entry `chat` must exist.
 open_webui_hostname: "chat.{{ lookup('env', 'PROXMOX_SUBDOMAIN') }}"
 open_webui_url: "https://{{ open_webui_hostname }}"
 
@@ -55,10 +54,8 @@ open_webui_docling_server_url: "https://docling-serve.{{ lookup('env', 'PROXMOX_
 # primary model, which reads images too, while no OCR entry is enabled. Never
 # typed here, so it can't name a model the router does not serve.
 #
-# llm_router is a different play (playbooks/llm-serving.yml), so its defaults
-# are not automatically in scope here — the "Configure Open WebUI" play in
-# playbooks/site.yml loads them via the same public include_role pattern
-# fabric_watchdog and the llm_vllm_group llama.cpp play use.
+# llm_router runs in another play, so its defaults are not in scope here: the
+# play loads them with include_role, tasks_from registry.yml, public true.
 open_webui_docling_vlm_model: "{{ llm_router_ocr_model | default(llm_router_primary_model, true) }}"
 # The page prompt of the OCR models' own model cards; the primary model answers
 # it with the page as Markdown.

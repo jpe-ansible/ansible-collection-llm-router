@@ -1,75 +1,51 @@
 # open_webui
 
-Deploys **Open WebUI** (the guest `hermes-chat`) as the chat front-end for the local
-LLM, talking to **Ollama** (the guest) and fronted by **Traefik** at
-`https://llm.<PROXMOX_SUBDOMAIN>`.
-
-## Installation
-
-Ships with this repo; no external install. The container is
-provisioned by `tofu-proxmox`. This role is wired into `playbooks/site.yml`
-against the `open_webui_group` (containers tagged `open-webui` in the tofu
-inventory) and runs over the `proxmox_pct_remote` connection. Tools come from the
-repo's Nix dev shell (`direnv allow`). Deploy after the `ollama` role (its backend).
-
-Requires `OPEN_WEBUI_SECRET_KEY` in Doppler/SOPS (generate once: `openssl rand -hex 32`).
+Installs [Open WebUI](https://openwebui.com), the chat page in front of the router. It runs from a Python virtual
+environment under systemd, without Docker, and expects a reverse proxy with HTTPS in front of it.
 
 ## What it does
 
-- Creates an `open-webui` system user, installs `curl`/`ca-certificates`/`sudo`
-  (a minimal LXC template lacks them — curl for the uv installer, sudo for the
-  `become_user` privilege drop), then **uv**.
-- Installs Open WebUI into a venv (`/opt/open-webui/venv`) and runs it via a
-  dedicated systemd unit (`open-webui serve`), data in `DATA_DIR=/var/lib/open-webui`.
-- Renders `/etc/open-webui.env` with the **reverse-proxy-correct** settings Open
-  WebUI requires behind HTTPS: `OPENAI_API_BASE_URL` (→ the LiteLLM router at
-  `llm.<subdomain>/v1`) + `OPENAI_API_KEY` + `DEFAULT_MODELS`,
-  `WEBUI_URL`/`CORS_ALLOW_ORIGIN` (= the Traefik URL, from `PROXMOX_SUBDOMAIN`),
-  secure cookies, `ENABLE_WEBSOCKET_SUPPORT`, stable `WEBUI_SECRET_KEY`.
-- Sets `ENABLE_PERSISTENT_CONFIG=false` so env is authoritative: `OPENAI_API_KEY`
-  and the other PersistentConfig values are re-read from `/etc/open-webui.env` on
-  every start rather than being pinned to their first-boot values in the DB.
-- Restart-on-failure via the shared `systemd_restart_policy` role (`group_vars`).
+- Creates the `open-webui` system user and installs `uv`, then Open WebUI into `/opt/open-webui/venv`.
+- Runs it as `open-webui.service`, with its data in `/var/lib/open-webui`.
+- Renders `/etc/open-webui.env`: the router's address and key, the public URL, secure cookies, websockets, document
+  extraction through docling-serve, and OpenTelemetry export.
+- Sets `ENABLE_PERSISTENT_CONFIG=false`, so the file wins on each start. Otherwise the first values stay in the
+  database and later changes have no effect.
+- Creates the admin account on the first start.
 
-## Key variables (`defaults/main.yml`)
+## Key variables
 
-| Var | Default | Purpose |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `open_webui_port` | `tofu_data.constants.service_ports.open_webui_web` | Listen port (no hardcode) |
-| `open_webui_openai_api_base_url` | `https://llm.{{ PROXMOX_SUBDOMAIN }}/v1` | Backend (the LiteLLM router) |
-| `open_webui_openai_api_key` | `OPEN_WEBUI_OPENAI_API_KEY` (Doppler/SOPS) | Router API key |
-| `open_webui_default_model` | `ai_default_model` (bao-first — see below) | Default chat model |
-| `open_webui_hostname` | `llm.{{ PROXMOX_SUBDOMAIN }}` | Public FQDN via Traefik |
-| `open_webui_data_dir` | `/var/lib/open-webui` | Persistent data |
-| `open_webui_secret_key` | `OPEN_WEBUI_SECRET_KEY` (Doppler/SOPS) | Stable JWT/encryption key |
+| `open_webui_port` | `tofu_data.constants.service_ports.open_webui_web` | Listen port |
+| `open_webui_openai_api_base_url` | `https://llm.<PROXMOX_SUBDOMAIN>/v1` | The router |
+| `open_webui_openai_api_key` | environment: `OPEN_WEBUI_OPENAI_API_KEY` | This app's router key |
+| `open_webui_secret_key` | environment: `OPEN_WEBUI_SECRET_KEY`, 32 characters or more | Signs sessions; a new value ends them all |
+| `open_webui_admin_email`, `open_webui_admin_password` | environment: `OPEN_WEBUI_ADMIN_EMAIL`, `OPEN_WEBUI_ADMIN_PASSWORD` | First admin account |
+| `open_webui_hostname` | `chat.<PROXMOX_SUBDOMAIN>` | Public name |
+| `open_webui_default_model` | `ai_default_model`, as the router names it | Default chat model |
+| `open_webui_otel_endpoint` | `ai_orchestration_otel_endpoint` | Trace and metric collector |
 
-## Brain runtime source (OpenBao — no rebuild to re-point)
+## The default model follows OpenBao
 
-`open_webui_default_model` seeds `DEFAULT_MODELS` at converge, but does not
-own it afterward. `open-webui-brain-sync.timer` (every
-`open_webui_brain_sync_interval`, default 5 min, root) independently polls
-the `ai-public` OpenBao domain's non-secret `secret/ai/public/brain` (field
-`active_model`) and, only when the value both changed and validates live
-against the router's own `GET /v1/model/info` (a tuned entry with a real
-`max_input_tokens` — never the `"*"` wildcard passthrough), rewrites
-`/etc/open-webui.env`'s `DEFAULT_MODELS` and restarts `open-webui`. Mirrors
-`roles/hermes_agent`'s identically-named mechanism exactly — see that role's
-README for the full design note and `the dryvist.homelab.openbao_secrets README` for
-the `ai-public` domain (and the companion `ansible-proxmox-apps` AppRole/
-policy it still needs before it resolves live). A poll failure always keeps
-the currently-configured default; it never blanks it.
+`open-webui-brain-sync.timer` reads `active_model` from `ai/public/brain` every `open_webui_brain_sync_interval`
+(5 minutes). When the value changed and the router serves that model with a known context size, it writes
+`DEFAULT_MODELS` and restarts Open WebUI. When a read fails, the current model stays.
 
 ## Usage
 
-```bash
-env -u DOPPLER_PROJECT -u DOPPLER_CONFIG -u DOPPLER_ENVIRONMENT \
-  sops exec-env secrets.enc.yaml 'doppler run -- \
-  ./scripts/run-ansible.sh playbooks/site.yml --limit hermes-chat --tags open_webui,ai'
-```
+Load the router's model registry first; the defaults read it.
 
-## Verify
-
-```bash
-pct exec 168 -- curl -fsS http://127.0.0.1:8080/health   # service up (LAN)
-# then browse https://llm.<subdomain> (after the Traefik ingress entry is live)
+```yaml
+- name: Configure Open WebUI
+  hosts: open_webui_group
+  become: true
+  pre_tasks:
+    - name: Load the model registry
+      ansible.builtin.include_role:
+        name: jacobpevans.llm_router.llm_router
+        tasks_from: registry.yml
+        public: true
+  roles:
+    - jacobpevans.llm_router.open_webui
 ```

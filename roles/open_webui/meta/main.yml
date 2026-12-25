@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  author: jpe-ansible
+  description: Installs Open WebUI, the chat page in front of the LLM router.
+  license: Apache-2.0
+  min_ansible_version: "2.19"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - ai
+    - llm
+    - chat
+dependencies: []
