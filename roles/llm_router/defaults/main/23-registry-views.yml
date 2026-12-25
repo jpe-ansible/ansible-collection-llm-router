@@ -16,6 +16,7 @@ llm_router_large_models: >-
   {{ llm_router_registry_enabled | selectattr('tier', 'equalto', 'local-large') | list }}
 llm_router_studio_shared_models: >-
   {{ llm_router_large_models
+     | rejectattr('upstream_model_id', 'in', llm_router_vllm_precheck_held_models | default([])) | list
      if llm_router_studio_profiles_enabled | bool
         and llm_router_studio_precheck_passed | bool else [] }}
 llm_router_studio_small_fallback_route: >-

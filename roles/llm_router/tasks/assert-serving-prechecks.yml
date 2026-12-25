@@ -17,29 +17,22 @@
       {{ ns.passed }}
   no_log: true
 
-# A tier is admitted when every planned model passed. The vllm tier is admitted
-# when any of its lanes passed; each vllm lane that did not pass is held by model.
-- name: Derive admitted tiers and held vllm lanes
+# A tier is admitted when any of its models passed. Each model that did not
+# pass is held on its own, so it never takes another model out of the router.
+- name: Derive admitted tiers and held models
   ansible.builtin.set_fact:
     _llm_router_serving_precheck_passed_tiers: >-
       {%- set ns = namespace(tiers=[]) -%}
       {%- for tier in llm_router_probe_prechecks | map(attribute='tier') | unique -%}
-      {%- set expected = llm_router_probe_prechecks | selectattr('tier', 'equalto', tier)
-           | map(attribute='model') | unique | list -%}
-      {%- set passed = _llm_router_serving_precheck_passed_items
-           | selectattr('tier', 'equalto', tier) | map(attribute='model') | list -%}
-      {%- if expected | length > 0
-            and (expected | difference(passed) | length == 0
-                 or (tier == 'vllm' and passed | length > 0)) -%}
+      {%- if _llm_router_serving_precheck_passed_items
+            | selectattr('tier', 'equalto', tier) | list | length > 0 -%}
       {%- set ns.tiers = ns.tiers + [tier] -%}
       {%- endif -%}
       {%- endfor -%}
       {{ ns.tiers }}
     llm_router_vllm_precheck_held_models: >-
-      {{ llm_router_probe_prechecks | selectattr('tier', 'equalto', 'vllm')
-         | map(attribute='model') | unique | list
-         | difference(_llm_router_serving_precheck_passed_items
-                      | selectattr('tier', 'equalto', 'vllm') | map(attribute='model') | list) }}
+      {{ llm_router_probe_prechecks | map(attribute='model') | unique | list
+         | difference(_llm_router_serving_precheck_passed_items | map(attribute='model') | list) }}
 
 - name: Apply local load-and-serve admission gates
   ansible.builtin.set_fact:

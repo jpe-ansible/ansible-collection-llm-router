@@ -91,7 +91,8 @@
                      else 'verified' if st == 200
                      else ('rejected' if st in [401, 403]
                            else ('not_found' if st == 404 else 'unreachable')),
-            'missing': r.item.models | difference(served)}] -%}
+            'missing': r.item.models | difference(served)
+                       | difference(llm_router_vllm_precheck_held_models | default([]))}] -%}
       {%- endfor -%}
       {{ ns.out }}
   vars:
@@ -219,7 +220,8 @@
     # The gate lists physical backend ids; aliases and key scopes still use
     # the client-facing llm_router_servable_models projection.
     _llm_router_unserved: >-
-      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids) }}
+      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids)
+         | difference(llm_router_vllm_precheck_held_models | default([])) }}
     # Against the FULL registry, deliberately. The serving host auto-registers
     # every downloaded model that fits in memory, so a registry entry that is
     # disabled but still on disk is EXPECTED in the gate's listing; comparing
