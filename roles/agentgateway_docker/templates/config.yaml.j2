@@ -67,6 +67,12 @@ config:
     otlpProtocol: http
     randomSampling: {{ agentgateway_docker_trace_sampling }}
 
+# Each request line in the log names the caller that the key belongs to.
+frontendPolicies:
+  accessLog:
+    add:
+      caller: apiKey.agent
+
 binds:
 - port: {{ agentgateway_docker_proxy_port }}
   listeners:

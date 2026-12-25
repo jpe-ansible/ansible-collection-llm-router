@@ -72,8 +72,12 @@ def binary(pytestconfig):
 
 
 @pytest.fixture(scope="module")
-def gateway(binary, tmp_path_factory):
-    folder = tmp_path_factory.mktemp("gateway")
+def folder(tmp_path_factory):
+    return tmp_path_factory.mktemp("gateway")
+
+
+@pytest.fixture(scope="module")
+def gateway(binary, folder):
     backend = ThreadingHTTPServer(("127.0.0.1", 0), Backend)
     threading.Thread(target=backend.serve_forever, daemon=True).start()
     rendered, data = folder / "rendered.yaml", folder / "data.json"
@@ -101,11 +105,13 @@ def gateway(binary, tmp_path_factory):
         ["ansible-playbook", "-c", "local", "-i", "localhost,", "-e", f"@{data}", str(HERE / "render_config.yml")],
         capture_output=True, text=True, timeout=120, check=False)
     assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-2000:]
-    listener = yaml.safe_load(rendered.read_text())["binds"][0]["listeners"][0]
+    role_config = yaml.safe_load(rendered.read_text())
+    listener = role_config["binds"][0]["listeners"][0]
     port = free_port()
     config = folder / "config.yaml"
     config.write_text(yaml.safe_dump({
         "config": {name: f"127.0.0.1:{free_port()}" for name in ("adminAddr", "statsAddr", "readinessAddr")},
+        "frontendPolicies": role_config.get("frontendPolicies", {}),
         "binds": [{"port": port, "listeners": [
             {"routes": [route for route in listener["routes"] if "a2a" in route.get("policies", {})]}]}],
     }))
@@ -168,8 +174,20 @@ def test_each_profile_answers_its_own_callers(gateway, caller, path, served):
     assert ask(gateway, caller, path) == served
 
 
+@pytest.mark.parametrize(("caller", "status"), [("codex", 200), ("other-agent", 403)])
+def test_the_log_names_the_caller(gateway, folder, caller, status):
+    ask(gateway, caller, f"/a2a/hermes/{OWN}/?{caller}-log")
+    for attempt in range(50):
+        lines = [line for line in (folder / "gateway.log").read_text().splitlines() if f"{caller}-log" in line]
+        if lines:
+            break
+        time.sleep(0.1)
+    assert f"http.status={status}" in lines[0]
+    assert f"caller={caller}" in lines[0].replace('"', "")
+
+
 @pytest.mark.parametrize("path", [
-    "/a2a/hermes/.well-known/agent-card.json", f"/a2a/hermes/{OWN}/.well-known/agent.json"])
+    "/a2a/hermes/.well-known/agent-card.json",f"/a2a/hermes/{OWN}/.well-known/agent.json"])
 def test_a_caller_reads_the_agent_card(gateway, path):
     assert ask(gateway, "codex", path, b"", "GET") == "card"
 
