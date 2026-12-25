@@ -12,3 +12,7 @@ collections:
   - name: https://github.com/jpe-ansible/ansible-collection-llm-serving.git
     type: git
     version: v0
+  # jacobpevans.platform: agentgateway_docker installs Docker with its docker_engine role.
+  - name: https://github.com/jpe-ansible/ansible-collection-platform.git
+    type: git
+    version: v0

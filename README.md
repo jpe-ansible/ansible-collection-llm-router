@@ -3,12 +3,13 @@
 [![CI Gate][ci-badge]][ci]
 [![Release][release-badge]][release]
 
-Ansible collection that deploys an OpenAI-compatible LLM router and its Redis spend store.
+Ansible collection that deploys an OpenAI-compatible LLM router, its Redis spend store and the agent gateway.
 
 ## Roles
 
 | Role | Purpose |
 | --- | --- |
+| jacobpevans.llm_router.agentgateway_docker | Runs agentgateway in Docker Compose: one governed proxy for MCP servers, models and agents. |
 | jacobpevans.llm_router.llm_router | Deploys the LiteLLM proxy with its model registry, keys and tiers. |
 | jacobpevans.llm_router.redis | Installs the Redis instance that holds the router pool's shared spend accounting. |
 
@@ -24,7 +25,7 @@ collections:
 ```
 
 The roles also need the collections in this repository's [requirements.yml](requirements.yml): `dryvist.homelab`,
-`jacobpevans.hermes` and `jpe_ansible.llm_serving`.
+`jacobpevans.hermes`, `jpe_ansible.llm_serving` and `jacobpevans.platform`.
 
 ## Usage
 
