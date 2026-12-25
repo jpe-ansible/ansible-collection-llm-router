@@ -32,7 +32,7 @@
 {% endif %}
 {% endfor %}
 {%- endset %}
-{% macro agent_policies(agent, bearer_ok=false) %}
+{% macro agent_policies(agent, bearer_ok=false, require='') %}
 {% set peers = agentgateway_docker_agent_roster | selectattr('agent', 'equalto', agent) | list %}
         apiKey:
           mode: strict
@@ -47,6 +47,9 @@
         authorization:
           rules:
             - allow: {{ ('apiKey.agent in ' ~ ((peers[0].allowed_callers if peers else []) | to_json)) | to_json }}
+{% if require %}
+            - require: {{ require | to_json }}
+{% endif %}
         requestHeaderModifier:
           remove: {{ agentgateway_docker_caller_credential_headers | to_json }}
 {% endmacro %}
@@ -290,7 +293,7 @@ binds:
       - path:
           pathPrefix: {{ target.path_prefix }}
       policies:
-{{ agent_policies(target.name, bearer_ok=true) }}
+{{ agent_policies(target.name, bearer_ok=true, require=target.get('require', '')) }}
         urlRewrite:
           path:
             prefix: {{ target.get('backend_path_prefix', '/') | to_json }}

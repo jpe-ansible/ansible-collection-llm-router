@@ -20,13 +20,30 @@ agentgateway_docker_hermes_a2a_token: >-
      | default((bao_apps_secrets | default({})).get('hermes_a2a_token', ''), true)
      or undef('HERMES_A2A_TOKEN or bao_apps_secrets.hermes_a2a_token is required') }}
 
+# Hermes serves its main agent and named profiles on one listener, and picks one by the path or by `params.tenant`.
+# So `hermes` requires the main agent's own path and no tenant. The gateway puts the prefix in front of the agent
+# card's URL again, so that path can hold it more than once.
+# A named profile is a target of its own, with its callers in 06-agent-routes.yml; without a target it has no route.
 agentgateway_docker_a2a_targets:
   - name: hermes
     path_prefix: /a2a/hermes/
-    host: >-
+    require: >-
+      request.path.matches("^(/a2a/hermes)+/?([.]well-known/agent(-card)?[.]json)?$")
+      && (request.method != "POST" || !has(json(request.body).params.tenant))
+    host: &agentgateway_docker_hermes_a2a_host >-
       {{ hostvars['localhost']['tofu_data']['containers']['hermes-agent']['ip'] }}:{{
       hostvars['localhost']['tofu_data']['constants']['service_ports']['hermes_a2a']
       | mandatory('tofu_data.constants.service_ports.hermes_a2a missing — regenerate tofu_inventory.json') }}
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: youtrack-clerk
+    path_prefix: /a2a/hermes/youtrack-clerk/
+    backend_path_prefix: /youtrack-clerk/
+    host: *agentgateway_docker_hermes_a2a_host
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: youtrack-clerk-eval-medium
+    path_prefix: /a2a/hermes/youtrack-clerk-eval-medium/
+    backend_path_prefix: /youtrack-clerk-eval-medium/
+    host: *agentgateway_docker_hermes_a2a_host
     bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
   - name: langgraph
     path_prefix: /a2a/langgraph/
