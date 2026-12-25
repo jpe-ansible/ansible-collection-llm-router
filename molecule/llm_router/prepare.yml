@@ -1,0 +1,74 @@
+---
+- name: Fetch the model registry and the inventory that the router is deployed with
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check out the deploying repository
+      ansible.builtin.git:
+        repo: https://github.com/jpe-ansible/ansible-llm.git
+        # renovate: datasource=github-tags depName=jpe-ansible/ansible-llm
+        version: v0.4.0
+        dest: "{{ deploying_repository }}"
+        depth: 1
+        update: false
+
+- name: Prepare the database and a model server
+  hosts: all
+  gather_facts: false
+  tasks:
+    # The boot empties /tmp, which would remove a module that is already copied there.
+    - name: Wait for the instance to finish booting
+      ansible.builtin.raw: systemctl is-system-running --wait
+      changed_when: false
+      failed_when: false
+
+    - name: Install PostgreSQL and Caddy
+      ansible.builtin.apt:
+        name: [caddy, postgresql]
+        update_cache: true
+
+    - name: Start PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql@17-main
+        state: started
+
+    - name: Create the database and its user
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - postgres
+          - --
+          - psql
+          - -c
+          - "{{ item }}"
+      loop:
+        - CREATE USER litellm PASSWORD 'molecule-database'
+        - CREATE DATABASE litellm OWNER litellm
+      changed_when: true
+
+    # The router offers a local model only after the model has answered, and the
+    # Zammad MCP server starts only after Zammad has told it who it is.
+    - name: Answer as the server of the large local models and as Zammad
+      ansible.builtin.copy:
+        dest: /etc/caddy/Caddyfile
+        content: |
+          http://localhost:11434 {
+            header Content-Type application/json
+            respond /v1/models `{{ {'data': models} | to_json }}`
+            respond /v1/chat/completions `{{ {'id': 'molecule', 'choices': [answer]} | to_json }}`
+            respond /users/me `{"id": 1, "email": "router@example.test"}`
+          }
+        mode: "0644"
+      vars:
+        file: "{{ deploying_repository }}/llm-models.d/10-large.yml"
+        registry: "{{ lookup('ansible.builtin.file', file) | from_yaml }}"
+        models: >-
+          {{ registry._llm_registry_large | items2dict(key_name='upstream_model_id', value_name='tier')
+             | dict2items(key_name='id') }}
+        answer: {index: 0, finish_reason: stop, message: {role: assistant, content: The model server answers.}}
+
+    - name: Start both
+      ansible.builtin.systemd_service:
+        name: caddy
+        state: restarted

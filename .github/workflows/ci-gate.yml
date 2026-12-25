@@ -23,7 +23,11 @@ jobs:
       pull-requests: read
     uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
     with:
-      molecule_enabled: false
+      molecule_enabled: true
+      # By name: without it, only a change below molecule/ selects a scenario.
+      molecule_scenarios: '["llm_router"]'
+      molecule_timeout_minutes: 15
+      molecule_pull_request_timeout_minutes: 15
       repository_test_command: |
         timeout 10m bash -euo pipefail -c '
         python3 -m venv "$RUNNER_TEMP/role-tests" &&
