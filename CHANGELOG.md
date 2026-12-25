@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* **llm_router:** add keys for the hermes-inventory and hermes-muse-desk profiles ([#42](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/42)) ([847549c](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/847549c171d148b6c3d5ed35db097930bd20a383))
+
 ## [0.6.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.5.1...v0.6.0) (2026-12-24)
 
 
