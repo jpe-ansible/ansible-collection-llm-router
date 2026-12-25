@@ -187,7 +187,7 @@ def test_the_log_names_the_caller(gateway, folder, caller, status):
 
 
 @pytest.mark.parametrize("path", [
-    "/a2a/hermes/.well-known/agent-card.json",f"/a2a/hermes/{OWN}/.well-known/agent.json"])
+    "/a2a/hermes/.well-known/agent-card.json", f"/a2a/hermes/{OWN}/.well-known/agent.json"])
 def test_a_caller_reads_the_agent_card(gateway, path):
     assert ask(gateway, "codex", path, b"", "GET") == "card"
 
