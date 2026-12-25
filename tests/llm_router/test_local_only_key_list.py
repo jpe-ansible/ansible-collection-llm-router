@@ -3,6 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROLE = Path(__file__).resolve().parents[2] / "roles" / "llm_router"
@@ -57,16 +58,17 @@ def test_listed_key_reaches_local_models_only(tmp_path):
     assert "&local" not in keys["other"]["tags"]
 
 
-def run_hermes_check(tmp_path, models):
-    """Run the role's own check of the Hermes keys on one tier-0 key that the list names."""
-    listed = {"alias": "hermes-listed", "priority_tier": 0, "allowed_classes": ["local"], "models": models}
+def run_hermes_check(tmp_path, models, **fields):
+    """Run the role's own check of the Hermes keys on one tier-0 key, by default one that the list names."""
+    checked = {"alias": "hermes-listed", "priority_tier": 0, "allowed_classes": ["local"], "models": models, **fields}
     play = [{
         "hosts": "localhost",
         "gather_facts": False,
         "vars": {
             "llm_router_local_only_key_aliases": ["hermes-listed"],
-            "_llm_router_virtual_keys_without_values": [listed],
-            "llm_router_d1_group_class_by_name": {"review-local": "local", "hosted-model": "paid-zdr"},
+            "_llm_router_virtual_keys_without_values": [checked],
+            "llm_router_d1_group_class_by_name": {
+                "review-local": "local", "medium": "local", "hosted-model": "paid-zdr"},
             "llm_router_review_aliases": {"local": "review-local"},
             "_llm_router_hermes_local_only_profiles": [],
             "_llm_router_directly_callable_ladder_names": ["review-local", "hosted-model"],
@@ -90,3 +92,13 @@ def test_listed_hermes_key_with_a_hosted_model_is_refused(tmp_path):
     run = run_hermes_check(tmp_path, ["review-local", "hosted-model"])
     assert run.returncode != 0
     assert "cloud=['hosted-model']" in run.stdout
+
+
+@pytest.mark.parametrize(("models", "tags", "passes"), [
+    (["medium"], ["&local"], True),
+    (["medium", "hosted-model"], ["&local"], False),
+    (["medium"], [], False),
+])
+def test_only_a_hermes_key_tagged_local_may_hold_a_few_local_models(tmp_path, models, tags, passes):
+    run = run_hermes_check(tmp_path, models, alias="hermes-narrow", tags=tags)
+    assert (run.returncode == 0) is passes, run.stdout + run.stderr
