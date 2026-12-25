@@ -67,7 +67,7 @@ config:
     otlpProtocol: http
     randomSampling: {{ agentgateway_docker_trace_sampling }}
 
-# Each request line in the log names the caller that the key belongs to.
+# A request line in the log names the caller when the request has a known key.
 frontendPolicies:
   accessLog:
     add:
