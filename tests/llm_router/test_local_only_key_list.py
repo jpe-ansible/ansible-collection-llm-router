@@ -81,6 +81,15 @@ def test_local_key_settings_drop_every_hosted_step(tmp_path):
         "fallbacks": [{"medium": []}, {"large": ["medium"]}], "context_window_fallbacks": []}
 
 
+@pytest.mark.parametrize("alias", ["local", "oss", "private"])
+def test_review_chain_holds_local_models_only(tmp_path, alias):
+    declared = yaml.safe_load((DEFAULTS / "58-review-key-fallbacks.yml").read_text())
+    assert render(
+        tmp_path, declared[f"llm_router_review_{alias}_chain"],
+        llm_router_review_local_fallback_groups=["large"], llm_router_ci_luna_groups=["hosted-model"],
+    ) == ["large"]
+
+
 @pytest.mark.parametrize(("named_set", "expected"), [
     ({"router_settings_ref": "local"}, {"fallbacks": [], "enable_tag_filtering": True}),
     ({}, {"enable_tag_filtering": True}),
