@@ -1,0 +1,25 @@
+---
+- name: The large role's own server is open to the coder and closed to health probes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Load the role's defaults
+      ansible.builtin.include_vars:
+        dir: "{{ playbook_dir }}/../../roles/llm_router/defaults/main"
+
+    - name: Give the large role a server of its own
+      ansible.builtin.set_fact:
+        _llm_router_m_primary_local_model: {route_group: primary}
+        _llm_router_declared_primary: {route_group: primary}
+        llm_router_large_model: primary
+        llm_router_large_role_params: {api_base: "https://own.example.invalid/v1"}
+
+    - name: Assert who may call the role and who may not probe it
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _openhands.models == ['primary', 'large', 'openhands-local-max']
+          - llm_router_unprobed_roles == ['large']
+      vars:
+        _openhands: "{{ _llm_router_static_virtual_keys_core | selectattr('alias', 'equalto', 'openhands') | first }}"

@@ -267,8 +267,7 @@ _llm_router_static_virtual_keys_core:
     allowed_classes: [local]
     models: >-
       {{ ([llm_router_primary_model, llm_router_large_model]
-          + ([] if 'openhands-local-max' in _llm_router_roles_off
-             else ['openhands-local-max'])) | unique | list }}
+          + (['large', 'openhands-local-max'] | reject('in', _llm_router_roles_off) | list)) | unique | list }}
     models_authoritative: true
     tags: ['&zdr', '!free', '!retains', '&local']
     metadata:

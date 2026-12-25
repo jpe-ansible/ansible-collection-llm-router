@@ -35,6 +35,9 @@ llm_router_optional_capability_models: >-
 # for example `model` and `api_base` of a server of its own. The role falls back
 # to the primary capability when that server does not answer.
 llm_router_large_role_params: {}
+# Roles the background health check leaves out. Each probe is a real request, so it would take a
+# place on a server that answers few requests at once.
+llm_router_unprobed_roles: "{{ ['large'] if llm_router_large_role_params else [] }}"
 _llm_router_role_deployments_source:
   - role: judge
     model: "{{ llm_router_small_model }}"
