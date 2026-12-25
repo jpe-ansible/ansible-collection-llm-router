@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* **agentgateway_docker:** give each Hermes agent a route to its own Vikunja clerk ([#62](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/62)) ([a87fbc1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a87fbc1f3325c8ee43150330557baf194c169480))
+* **agentgateway_docker:** name the caller in the access log ([#60](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/60)) ([f941741](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/f9417418daac450cdd8a1672ce952d24394bb649))
+* **agentgateway_docker:** send the evaluation caller to the evaluation clerk only ([#58](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/58)) ([3268e58](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3268e58468c03147f08818d2754ea10bb20d02a1))
+* **agentgateway_docker:** store each caller key as a hash ([#61](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/61)) ([cfec386](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cfec38661f2d3463c498dd22c9ee75a3dbb6724d))
+
 ## [0.8.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.3...v0.8.0) (2026-12-25)
 
 
