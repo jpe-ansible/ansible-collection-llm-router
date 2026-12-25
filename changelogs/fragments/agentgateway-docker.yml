@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - >-
+    agentgateway_docker - add the role. It runs agentgateway with Docker Compose in front of MCP servers and agents.
