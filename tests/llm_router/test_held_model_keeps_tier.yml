@@ -1,0 +1,29 @@
+---
+- name: A model that does not answer leaves the other models of its tier in the router
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../roles/llm_router/defaults/main/23-registry-views.yml
+  vars:
+    llm_router_studio_profiles_enabled: true
+    llm_router_registry_enabled:
+      - {tier: local-large, upstream_model_id: fixture-primary}
+      - {tier: local-large, upstream_model_id: fixture-ocr}
+    llm_router_probe_prechecks:
+      - {tier: local-large, model: fixture-primary, route_name: medium}
+      - {tier: local-large, model: fixture-ocr, route_name: ocr}
+    _llm_router_completion_precheck_responses:
+      results:
+        - {status: 200, json: {choices: [{index: 0}]}, item: "{{ llm_router_probe_prechecks[0] }}"}
+        - {status: 503, item: "{{ llm_router_probe_prechecks[1] }}"}
+  tasks:
+    - name: Apply the role's admission gate
+      ansible.builtin.include_tasks: ../../roles/llm_router/tasks/assert-serving-prechecks.yml
+
+    - name: Only the silent model is held
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - llm_router_studio_precheck_passed
+          - llm_router_vllm_precheck_held_models == ['fixture-ocr']
+          - llm_router_studio_shared_models | map(attribute='upstream_model_id') | list == ['fixture-primary']

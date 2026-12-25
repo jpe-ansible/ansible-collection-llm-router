@@ -219,7 +219,8 @@
     # The gate lists physical backend ids; aliases and key scopes still use
     # the client-facing llm_router_servable_models projection.
     _llm_router_unserved: >-
-      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids) }}
+      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids)
+         | difference(llm_router_vllm_precheck_held_models | default([])) }}
     # Against the FULL registry, deliberately. The serving host auto-registers
     # every downloaded model that fits in memory, so a registry entry that is
     # disabled but still on disk is EXPECTED in the gate's listing; comparing
@@ -255,7 +256,10 @@
       {{ _llm_router_remote_probe_results | selectattr('state', 'equalto', 'verified') | list }}
     _llm_router_remote_absent: >-
       {%- set ns = namespace(out=[]) -%}
-      {%- for r in _llm_router_remote_checked | selectattr('missing') -%}
-      {%- set ns.out = ns.out + [r.endpoint ~ ' does not offer ' ~ (r.missing | join(', '))] -%}
+      {%- for r in _llm_router_remote_checked -%}
+      {%- set absent = r.missing | difference(llm_router_vllm_precheck_held_models | default([])) -%}
+      {%- if absent -%}
+      {%- set ns.out = ns.out + [r.endpoint ~ ' does not offer ' ~ (absent | join(', '))] -%}
+      {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}
