@@ -16,7 +16,8 @@
   vars:
     _agent_names: >-
       {{ (agentgateway_docker_a2a_targets + agentgateway_docker_roster_a2a_targets
-          + agentgateway_docker_dify_mcp_targets) | map(attribute='name') | list }}
+          + agentgateway_docker_board_clerk_a2a_targets + agentgateway_docker_dify_mcp_targets)
+         | map(attribute='name') | list }}
     _roster_names: "{{ agentgateway_docker_agent_roster | map(attribute='agent') | list }}"
 
 - name: Validate MCP catalog names

@@ -23,7 +23,9 @@ HERE = Path(__file__).resolve().parent
 GATEWAY_DEFAULTS = HERE.parents[1] / "roles/agentgateway_docker/defaults/main/00-gateway.yml"
 RELEASES = "https://github.com/agentgateway/agentgateway/releases/download"
 OWN, EVAL, UNROUTED = "youtrack-clerk", "youtrack-clerk-eval-medium", "zammad-ops"
-CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "stranger": "untrusted"}
+BOARD, OTHER_BOARD = "vikunja-clerk-other-agent", "vikunja-clerk-other-agent-two"
+CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "other-agent-two": "trusted",
+           "stranger": "untrusted"}
 MESSAGE = {"message": {"role": "user", "messageId": "m", "parts": [{"kind": "text", "text": "hi"}]}}
 
 
@@ -34,7 +36,7 @@ class Backend(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         path = urlsplit(self.path).path
-        by_path = [name for name in (OWN, EVAL, UNROUTED) if path == f"/{name}" or path.startswith(f"/{name}/")]
+        by_path = [name for name in (OWN, EVAL, UNROUTED, BOARD, OTHER_BOARD) if path == f"/{name}" or path.startswith(f"/{name}/")]
         self.reply(by_path[0] if by_path else body.get("params", {}).get("tenant") or "main")
 
     def do_GET(self):
@@ -83,6 +85,8 @@ def gateway(binary, tmp_path_factory):
         "ai_subdomain": "example.test",
         "ai_agents": {"peer": {"trust_tier": "trusted", "a2a_url": f"http://127.0.0.1:{backend.server_port}/"}},
         "ai_agent_owner": {},
+        "agent_callers_app_logins": [
+            {"app": "vikunja", "agent": name, "consumer_class": "hermes"} for name in ("other-agent", "other-agent-two")],
         "agentgateway_docker_a2a_allowed_tier": "trusted",
         "bao_local_llm_secrets": {"QDRANT_API_KEY": "test"},
         "ai_orchestration_otel_endpoint": "http://127.0.0.1:9",
@@ -159,6 +163,11 @@ def rpc(**params):
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
     ("agent-evals", f"/a2a/hermes/{OWN}/", 403),
     ("other-agent", f"/a2a/hermes/{OWN}/", 403),
+    ("other-agent", f"/a2a/hermes/{BOARD}", BOARD),
+    ("other-agent", f"/a2a/hermes/{BOARD}/a2a/hermes/{BOARD}/", BOARD),
+    ("other-agent-two", f"/a2a/hermes/{OTHER_BOARD}/", OTHER_BOARD),
+    ("other-agent-two", f"/a2a/hermes/{BOARD}/", 403),
+    ("other-agent", f"/a2a/hermes/{OTHER_BOARD}/", 403),
     ("codex", f"/a2a/hermes/{EVAL}/", 403),
     ("agent-evals", f"/a2a/hermes/{UNROUTED}/", 403),
     ("stranger", "/a2a/hermes/", 403),
@@ -204,7 +213,7 @@ ATTEMPTS = {
 }
 
 
-@pytest.mark.parametrize("profile", [EVAL, UNROUTED])
+@pytest.mark.parametrize("profile", [EVAL, UNROUTED, BOARD])
 @pytest.mark.parametrize("attempt", ATTEMPTS)
 def test_no_request_form_reaches_a_profile_of_other_callers(gateway, attempt, profile):
     path, body = ATTEMPTS[attempt]

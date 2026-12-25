@@ -24,6 +24,10 @@ agentgateway_docker_agent_roster: >-
                     {'agent': 'youtrack-clerk-eval-medium', 'allowed_callers':
                      ['agent-evals'] | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'langgraph', 'allowed_callers': agentgateway_docker_roster_keys | list}] -%}
+  {%- for target in agentgateway_docker_board_clerk_a2a_targets -%}
+    {%- set _ = roster.append({'agent': target.name, 'allowed_callers':
+        [target.caller] | select('in', agentgateway_docker_roster_keys) | list}) -%}
+  {%- endfor -%}
   {#- A roster-derived A2A target allows the agent's declared a2a_callers that hold a gateway key, else the tier. -#}
   {%- for target in agentgateway_docker_roster_a2a_targets -%}
     {%- set declared = (ai_agents | default({})).get(target.name, {}).get('a2a_callers', []) -%}
