@@ -168,6 +168,10 @@ _llm_router_virtual_keys_source: >-
   {%- set _key = _key | dict2items
         | rejectattr('key', 'in', ['owner_filter', 'trust_caller'])
         | items2dict -%}
+  {# The router-wide chains hold hosted steps; a local-only key gets the local set instead. #}
+  {%- if _classes == ['local'] and _key.router_settings_ref is not defined -%}
+  {%- set _key = _key | combine({'router_settings_ref': 'local'}) -%}
+  {%- endif -%}
   {%- set _ = out.append(_key | combine({
         'models': ns.models | unique | list,
         'sensitivity_tag': _sensitivity_tag,
