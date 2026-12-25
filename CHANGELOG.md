@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.1...v0.7.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **llm-router:** hold only the model that does not answer ([#46](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/46)) ([8addb76](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8addb76b9f7ee01edb76453cc7cbee978ec1a2ae))
+
 ## [0.7.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.0...v0.7.1) (2026-12-25)
 
 
