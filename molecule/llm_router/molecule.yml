@@ -33,18 +33,3 @@ provisioner:
 
 verifier:
   name: ansible
-
-scenario:
-  test_sequence:
-    - dependency
-    - destroy
-    - syntax
-    - create
-    - prepare
-    # The first converge seeds every router setting into the empty database. The
-    # second finds them there, keeps only the fallbacks and restarts the router once.
-    - converge
-    - converge
-    - idempotence
-    - verify
-    - destroy
