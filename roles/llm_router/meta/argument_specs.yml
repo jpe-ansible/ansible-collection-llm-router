@@ -792,6 +792,16 @@ argument_specs:
       llm_router_mcp_crawl4ai_allowed_tools:
         description: Tools the Crawl4AI server may expose, defaulting to the one reader.
         type: list
+      llm_router_web_search_key_aliases:
+        description: Key aliases that may search the web; an empty list registers no search tool.
+        type: list
+        elements: str
+      llm_router_web_search_tool_name:
+        description: Name of the search tool, which is also the last part of its route.
+        type: str
+      llm_router_web_search_url:
+        description: URL of the SearXNG guest through its inventory group and published port.
+        type: str
       llm_router_slack_team_id:
         description: Workspace id resolved from the Slack auth test call at converge time.
         type: str
