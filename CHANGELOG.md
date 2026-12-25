@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.0...v0.7.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **llm_router:** accept a Hermes key that names a few local models ([#44](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/44)) ([458e1f2](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/458e1f2c974427472f0e124d8845f25523125d8a))
+
 ## [0.7.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.6.0...v0.7.0) (2026-12-25)
 
 
