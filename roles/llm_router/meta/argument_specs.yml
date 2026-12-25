@@ -209,7 +209,7 @@ argument_specs:
         no_log: true
       llm_router_openrouter_budget_limit:
         description: Period ceiling on OpenRouter egress in USD; zero renders no budget.
-        type: int
+        type: float
       llm_router_openrouter_budget_period:
         description: Period over which the OpenRouter egress ceiling is measured.
         type: str
