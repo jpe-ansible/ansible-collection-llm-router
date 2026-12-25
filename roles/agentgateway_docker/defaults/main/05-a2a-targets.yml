@@ -13,12 +13,10 @@
 # serves (no TLS), so no backendTLS policy. Hermes uses its published service
 # port and a gateway-held bearer token.
 # =============================================================================
-# Match hermes_agent_a2a_inbound_token's env-first, OpenBao-second lookup for
-# the primary Hermes identity; agentgateway is a separate play from hermes_agent.
+# The same token as hermes_agent_a2a_inbound_token of the primary Hermes identity.
 agentgateway_docker_hermes_a2a_token: >-
-  {{ lookup('env', 'HERMES_A2A_TOKEN')
-     | default((bao_apps_secrets | default({})).get('hermes_a2a_token', ''), true)
-     or undef('HERMES_A2A_TOKEN or bao_apps_secrets.hermes_a2a_token is required') }}
+  {{ (bao_apps_secrets | default({})).get('hermes_a2a_token', '')
+     or undef('bao_apps_secrets.hermes_a2a_token is required') }}
 
 # Hermes serves its main agent and named profiles on one listener, and picks one by the path or by `params.tenant`.
 # So `hermes` requires the main agent's own path and no tenant. The gateway puts the prefix in front of the agent
@@ -60,7 +58,7 @@ agentgateway_docker_a2a_targets:
 # nothing here names an address; its host:port is the backend and its path the
 # backend path prefix. Only plain HTTP is accepted, which is what the native
 # listeners serve; any other scheme fails the render. The backend bearer is the
-# agent's own A2A token: env <AGENT>_A2A_TOKEN, then
+# agent's own A2A token,
 # bao_apps_secrets.<agent>_a2a_token. An agent with no token gets a route with
 # no backend credential.
 agentgateway_docker_roster_a2a_targets: >-
@@ -72,8 +70,7 @@ agentgateway_docker_roster_a2a_targets: >-
       {{ undef('roster agent ' ~ name ~ ' a2a_url must be an http:// URL') }}
     {%- endif -%}
     {%- set key = name | replace('-', '_') -%}
-    {%- set token = lookup('env', (key | upper) ~ '_A2A_TOKEN')
-        | default((bao_apps_secrets | default({})).get(key ~ '_a2a_token', ''), true) -%}
+    {%- set token = (bao_apps_secrets | default({})).get(key ~ '_a2a_token', '') -%}
     {%- set target = {
         'name': name,
         'path_prefix': '/a2a/' ~ name ~ '/',

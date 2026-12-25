@@ -25,7 +25,7 @@ collections:
 ```
 
 The roles also need the collections in this repository's [requirements.yml](requirements.yml): `dryvist.homelab`,
-`jacobpevans.hermes`, `jpe_ansible.llm_serving` and `jacobpevans.platform`.
+`jacobpevans.hermes` and `jpe_ansible.llm_serving`.
 
 ## Usage
 

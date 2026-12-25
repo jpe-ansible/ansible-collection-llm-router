@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
-import os
 import platform
 import re
 import socket
@@ -24,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 GATEWAY_DEFAULTS = HERE.parents[1] / "roles/agentgateway_docker/defaults/main/00-gateway.yml"
 RELEASES = "https://github.com/agentgateway/agentgateway/releases/download"
 OWN, EVAL, UNROUTED = "youtrack-clerk", "youtrack-clerk-eval-medium", "zammad-ops"
-CALLERS = {"codex": "trusted", "agent-evals": "trusted", "donna": "trusted", "stranger": "untrusted"}
+CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "stranger": "untrusted"}
 MESSAGE = {"message": {"role": "user", "messageId": "m", "parts": [{"kind": "text", "text": "hi"}]}}
 
 
@@ -81,6 +80,7 @@ def gateway(binary, tmp_path_factory):
     data.write_text(json.dumps({
         "config_path": str(rendered),
         "ansible_managed": "test",
+        "ai_subdomain": "example.test",
         "ai_agents": {"peer": {"trust_tier": "trusted", "a2a_url": f"http://127.0.0.1:{backend.server_port}/"}},
         "ai_agent_owner": {},
         "agentgateway_docker_a2a_allowed_tier": "trusted",
@@ -99,8 +99,7 @@ def gateway(binary, tmp_path_factory):
     }))
     run = subprocess.run(
         ["ansible-playbook", "-c", "local", "-i", "localhost,", "-e", f"@{data}", str(HERE / "render_config.yml")],
-        capture_output=True, text=True, timeout=120, check=False,
-        env={**os.environ, "PROXMOX_SUBDOMAIN": "example.test"})
+        capture_output=True, text=True, timeout=120, check=False)
     assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-2000:]
     listener = yaml.safe_load(rendered.read_text())["binds"][0]["listeners"][0]
     port = free_port()
@@ -113,7 +112,7 @@ def gateway(binary, tmp_path_factory):
     log = (folder / "gateway.log").open("w+")
     process = subprocess.Popen([binary, "-f", config], stdout=log, stderr=subprocess.STDOUT)
     try:
-        for _ in range(100):
+        for attempt in range(100):
             with socket.socket() as sock:
                 if sock.connect_ex(("127.0.0.1", port)) == 0:
                     break
@@ -151,14 +150,14 @@ def rpc(**params):
 
 
 @pytest.mark.parametrize(("caller", "path", "served"), [
-    ("donna", "/a2a/hermes/", "main"),
-    ("donna", "/a2a/hermes", "main"),
-    ("donna", "/a2a/hermes/a2a/hermes", "main"),
+    ("other-agent", "/a2a/hermes/", "main"),
+    ("other-agent", "/a2a/hermes", "main"),
+    ("other-agent", "/a2a/hermes/a2a/hermes", "main"),
     ("codex", f"/a2a/hermes/{OWN}/", OWN),
     ("codex", f"/a2a/hermes/{OWN}/a2a/hermes/{OWN}/", OWN),
     ("agent-evals", f"/a2a/hermes/{OWN}", OWN),
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
-    ("donna", f"/a2a/hermes/{OWN}/", 403),
+    ("other-agent", f"/a2a/hermes/{OWN}/", 403),
     ("codex", f"/a2a/hermes/{EVAL}/", 403),
     ("agent-evals", f"/a2a/hermes/{UNROUTED}/", 403),
     ("stranger", "/a2a/hermes/", 403),

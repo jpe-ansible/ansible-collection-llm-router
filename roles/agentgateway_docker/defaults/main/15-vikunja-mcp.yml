@@ -25,14 +25,11 @@ agentgateway_docker_vikunja_mcp_port: 8002
 # per MCP session, reaped after this idle timeout. Stateless mode spawns a
 # new child for EVERY request, which exhausts the guest's memory.
 agentgateway_docker_vikunja_mcp_session_timeout_ms: 300000
-# Vikunja instance API base (ends in /api/v1). Override via VIKUNJA_MCP_URL if
-# Vikunja is not at this vhost; inert anyway until the read token is seeded.
-agentgateway_docker_vikunja_url: >-
-  {{ lookup('env', 'VIKUNJA_MCP_URL')
-     | default('https://vikunja.' ~ (lookup('env', 'PROXMOX_SUBDOMAIN')
-        or undef('PROXMOX_SUBDOMAIN required (Doppler)')) ~ '/api/v1', true) }}
-# Bao-first, controller-env fallback — READ-scoped token only. Empty => the
-# sidecar and /vikunja route are both omitted.
+# Vikunja instance API base (ends in /api/v1). Inert until the read token is
+# seeded.
+agentgateway_docker_vikunja_url: "https://vikunja.{{ ai_subdomain }}/api/v1"
+# READ-scoped token only. Empty => the sidecar and /vikunja route are both
+# omitted.
 #
 # Field is VIKUNJA_MCP_TOKEN_RO, not VIKUNJA_MCP_TOKEN — ansible-proxmox-apps'
 # vikunja role (mcp_token_one.yml) publishes separate RO/RW fields to
@@ -41,8 +38,7 @@ agentgateway_docker_vikunja_url: >-
 # read-scoped one. The bare _TOKEN name never matched either published field,
 # so this always resolved empty regardless of whether the secret existed.
 agentgateway_docker_vikunja_read_token: >-
-  {{ (bao_local_llm_secrets | default({}))['VIKUNJA_MCP_TOKEN_RO']
-     | default(lookup('env', 'VIKUNJA_MCP_TOKEN_RO'), true) }}
+  {{ (bao_local_llm_secrets | default({})).get('VIKUNJA_MCP_TOKEN_RO', '') }}
 
 # Vikunja MCP for the Dify clerk app. This is a separate capability from the
 # shared read-only /vikunja route: the service gets its own tasks-scoped API

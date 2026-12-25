@@ -69,10 +69,7 @@ agentgateway_docker_metrics_port: >-
 # tls_insecure for explicit overrides, but no default target uses it.
 # =============================================================================
 # The management proxy publishes this route at splunk-mgmt.<subdomain> on 443.
-agentgateway_docker_splunk_mcp_host: >-
-  https://splunk-mgmt.{{
-  lookup('env', 'PROXMOX_SUBDOMAIN') or
-  undef('PROXMOX_SUBDOMAIN required (Doppler)') }}/services/mcp
+agentgateway_docker_splunk_mcp_host: "https://splunk-mgmt.{{ ai_subdomain }}/services/mcp"
 
 agentgateway_docker_mcp_targets:
   - name: splunk
@@ -176,9 +173,7 @@ agentgateway_docker_mcp_sidecar_httpx_version: "0.29.0"
 agentgateway_docker_docs_mcp_port: 8001
 agentgateway_docker_docs_mcp_collection: homelab_docs
 # Router endpoint + model alias — identical contract to the llamaindex role.
-agentgateway_docker_docs_mcp_router_base_url: >-
-  https://llm.{{ lookup('env', 'PROXMOX_SUBDOMAIN')
-  or undef('PROXMOX_SUBDOMAIN required (Doppler)') }}/v1
+agentgateway_docker_docs_mcp_router_base_url: "https://llm.{{ ai_subdomain }}/v1"
 agentgateway_docker_docs_mcp_embed_model: "embed"
 # Own scoped router key (56-virtual-keys.yml alias: agentgateway) — every
 # consumer gets its own key, never the shared master key.
@@ -211,17 +206,13 @@ agentgateway_docker_nautobot_mcp_fastmcp_version: "4.2.10"
 # Compose-network-internal only, like the docs/qdrant sidecar ports.
 agentgateway_docker_nautobot_mcp_port: 8003
 # Nautobot's public UI FQDN also serves GraphQL at /graphql/ — same vhost the
-# GraphQL dynamic inventory dials (inventory/nautobot.yml). Override via
-# NAUTOBOT_MCP_URL if Nautobot moves; inert anyway until the read token exists.
-agentgateway_docker_nautobot_url: >-
-  {{ lookup('env', 'NAUTOBOT_MCP_URL')
-     | default('https://nautobot.' ~ (lookup('env', 'PROXMOX_SUBDOMAIN')
-        or undef('PROXMOX_SUBDOMAIN required (Doppler)')), true) }}
-# Bao-first, controller-env fallback — READ-scoped token only. Empty => the
-# sidecar and /nautobot route are both omitted.
+# GraphQL dynamic inventory dials (inventory/nautobot.yml).
+# Inert until the read token exists.
+agentgateway_docker_nautobot_url: "https://nautobot.{{ ai_subdomain }}"
+# READ-scoped token only. Empty => the sidecar and /nautobot route are both
+# omitted.
 agentgateway_docker_nautobot_read_token: >-
-  {{ (bao_local_llm_secrets | default({}))['NAUTOBOT_MCP_TOKEN']
-     | default(lookup('env', 'NAUTOBOT_MCP_TOKEN'), true) }}
+  {{ (bao_local_llm_secrets | default({})).get('NAUTOBOT_MCP_TOKEN', '') }}
 
 # =============================================================================
 # Homebox MCP sidecar — a ~110-line FastMCP GET passthrough
@@ -241,17 +232,12 @@ agentgateway_docker_homebox_mcp_enabled: true
 agentgateway_docker_homebox_mcp_fastmcp_version: "4.2.10"
 # Compose-network-internal only, like the nautobot/docs sidecar ports.
 agentgateway_docker_homebox_mcp_port: 8006
-# Homebox's public UI FQDN also serves the v1 API. Override via HOMEBOX_MCP_URL
-# if Homebox moves; inert anyway until the read token exists.
-agentgateway_docker_homebox_url: >-
-  {{ lookup('env', 'HOMEBOX_MCP_URL')
-     | default('https://homebox.' ~ (lookup('env', 'PROXMOX_SUBDOMAIN')
-        or undef('PROXMOX_SUBDOMAIN required (Doppler)')), true) }}
-# Bao-first, controller-env fallback. Empty => the sidecar and /homebox route
-# are both omitted.
+# Homebox's public UI FQDN also serves the v1 API. Inert until the read
+# token exists.
+agentgateway_docker_homebox_url: "https://homebox.{{ ai_subdomain }}"
+# Empty => the sidecar and /homebox route are both omitted.
 agentgateway_docker_homebox_read_token: >-
-  {{ (bao_local_llm_secrets | default({}))['HOMEBOX_MCP_TOKEN']
-     | default(lookup('env', 'HOMEBOX_MCP_TOKEN'), true) }}
+  {{ (bao_local_llm_secrets | default({})).get('HOMEBOX_MCP_TOKEN', '') }}
 agentgateway_docker_homebox_legacy_env_file: "{{ agentgateway_docker_data_dir }}/homebox.env"
 
 # =============================================================================

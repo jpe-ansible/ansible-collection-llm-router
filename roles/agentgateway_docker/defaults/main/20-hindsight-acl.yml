@@ -28,9 +28,7 @@ agentgateway_docker_hindsight_mcp_root: /mcp/
 
 # Backend: the same Hindsight ingress hermes_agent dials
 # (roles/hermes_agent/defaults/main/70-memory.yml), over TLS.
-agentgateway_docker_hindsight_host: >-
-  hindsight.{{ lookup('env', 'PROXMOX_SUBDOMAIN')
-  or undef('PROXMOX_SUBDOMAIN required (Doppler)') }}
+agentgateway_docker_hindsight_host: "hindsight.{{ ai_subdomain }}"
 agentgateway_docker_hindsight_port: 443
 
 # The Hindsight tenant key, read like roles/hindsight_docker/defaults/main.yml

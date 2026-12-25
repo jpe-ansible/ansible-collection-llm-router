@@ -10,8 +10,9 @@ the Hindsight memory service.
 
 ## Requirements
 
-- `jacobpevans.platform.docker_engine`, installed as a dependency.
+- Docker with the Compose plugin, from the play.
 - `tofu_data` on `localhost`: guest addresses and service ports.
+- `ai_subdomain`: the domain of the services behind the gateway.
 - The agent roster and its keys from the play: `ai_agents`, `ai_callers`, `ai_agent_owner` and
   `openbao_secrets_by_domain`.
 
@@ -25,4 +26,4 @@ the Hindsight memory service.
     - jacobpevans.llm_router.agentgateway_docker
 ```
 
-The options are in `defaults/main/`, one file per subject.
+The defaults are in `defaults/main/`, one file per subject. `meta/argument_specs.yml` describes the inputs.

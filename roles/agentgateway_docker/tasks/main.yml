@@ -1,9 +1,9 @@
 ---
 # agentgateway Docker deployment.
 #
-# Installs Docker + Compose on the target LXC (docker_engine meta dependency),
-# renders the gateway config from vars (config as code — regenerated every
-# converge), and deploys the single agentgateway container via Docker Compose.
+# Renders the gateway config from vars (config as code — regenerated every
+# converge) and deploys the single agentgateway container via Docker Compose.
+# The play installs Docker and Compose.
 # The gateway is stateless: recovery = re-apply the LXC + re-run this role.
 
 - name: Validate agent route names
