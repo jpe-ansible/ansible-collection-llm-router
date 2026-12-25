@@ -19,7 +19,7 @@ agentgateway_docker_agent_roster: >-
       | map(attribute='key') | select('in', agentgateway_docker_roster_keys) | list -%}
   {%- set roster = [{'agent': 'hermes', 'allowed_callers': tier_callers},
                     {'agent': 'youtrack-clerk', 'allowed_callers':
-                     ['claude-code', 'codex', 'antigravity-cli', 'agent-evals']
+                     ['claude-code', 'codex', 'antigravity-cli']
                      | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'youtrack-clerk-eval-medium', 'allowed_callers':
                      ['agent-evals'] | select('in', agentgateway_docker_roster_keys) | list},
