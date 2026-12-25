@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - >-
+    agentgateway_docker - each Hermes profile has its own A2A route and callers.
