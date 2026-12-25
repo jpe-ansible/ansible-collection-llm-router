@@ -294,7 +294,8 @@ binds:
           targets:
           - {{ agentgateway_docker_mcp_catalog_by_name['victoriametrics'].target | to_json }}
 {% endif %}
-{% for target in agentgateway_docker_a2a_targets | default([]) + agentgateway_docker_roster_a2a_targets %}
+{% for target in agentgateway_docker_a2a_targets | default([]) + agentgateway_docker_board_clerk_a2a_targets
+    + agentgateway_docker_roster_a2a_targets %}
     - matches:
       - path:
           pathPrefix: {{ target.path_prefix }}
