@@ -66,8 +66,12 @@ argument_specs:
         elements: dict
         no_log: true
       agentgateway_docker_hermes_a2a_token:
-        description: Token that the gateway sends to the Hermes agent.
+        description: Token that the gateway and the Hermes agent share.
         type: str
+        no_log: true
+      agentgateway_docker_hermes_a2a_caller_tokens:
+        description: Token that the gateway sends to the Hermes agent for each caller, made from the shared one.
+        type: dict
         no_log: true
       agentgateway_docker_facade_enabled:
         description: Serve the agents under one path.
