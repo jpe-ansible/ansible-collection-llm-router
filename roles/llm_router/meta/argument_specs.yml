@@ -399,6 +399,12 @@ argument_specs:
       llm_router_disable_error_logs:
         description: Whether failed requests are kept out of the request log.
         type: bool
+      llm_router_large_role_params:
+        description: LiteLLM parameters of the large role that differ from the primary model's.
+        type: dict
+      llm_router_unprobed_roles:
+        description: Roles the background health check leaves out.
+        type: list
       llm_router_spend_logs_retention_period:
         description: How long spend-log rows are kept before pruning.
         type: str
