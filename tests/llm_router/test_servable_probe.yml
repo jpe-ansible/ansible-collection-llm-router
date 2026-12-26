@@ -64,6 +64,8 @@
   gather_facts: false
   vars:
     _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    llm_router_studio_precheck_passed: false
+    llm_router_vllm_precheck_held_models: [fixture-upstream-model]
     llm_router_servable_models: [fixture-client-model]
     llm_router_registry_enabled:
       - client_model_id: fixture-client-model

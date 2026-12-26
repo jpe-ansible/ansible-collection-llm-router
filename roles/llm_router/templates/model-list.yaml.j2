@@ -130,7 +130,7 @@ model_list:
 {% endfor %}
 {% if llm_router_large_passthrough_enabled | bool
       and llm_router_studio_profiles_enabled | bool
-      and llm_router_studio_precheck_passed | bool %}
+      and _llm_router_servable_entries | length > 0 %}
 {% for priority_tier in llm_router_priority_tiers %}
   # --- large tier passthrough: every model the serving gate advertises ---
   - model_name: "*"
@@ -149,6 +149,7 @@ model_list:
     model_info:
       accelerator: {{ llm_router_llm_large_accelerator }}
       allow_fail_open: false
+      disable_background_health_check: true
 {% endfor %}
 {% endif %}
 {% include 'model-list-opencode.yaml.j2' %}

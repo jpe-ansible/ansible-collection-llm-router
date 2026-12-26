@@ -28,7 +28,7 @@ llm_router_serving_roles_dir: >-
 # llm_gpu_group, so both the router and secret-prefetch play see the switch.
 llm_router_gpu_profiles_enabled: false
 
-# Studio participation is enabled by default, subject to the load-and-serve gate.
+# The large tier stays configured while its serving gate is offline.
 llm_router_studio_profiles_enabled: true
 
 # The small lane remains opt-in and requires the pre-render serving probe.
