@@ -33,6 +33,8 @@
         that:
           - _key.models == ['small', 'medium', 'agent-one']
           - _key.sensitivity_tag == '&sensitivity:public'
+          # This class alone gives a key the local fallback chain (test_local_only_key_list.py).
+          - _key.allowed_classes == ['local']
           - "'agent-one' in _team.models"
           - "'agent-two' not in _team.models"
       vars:

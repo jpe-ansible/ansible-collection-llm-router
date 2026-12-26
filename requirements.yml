@@ -12,7 +12,10 @@ collections:
   - name: https://github.com/jpe-ansible/ansible-collection-llm-serving.git
     type: git
     version: v0
-  # Dependencies of the collections above, from their source repositories at the release commit.
+  # Dependencies of the collections above and of Molecule, from their source repositories at the release commit.
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
   - name: https://github.com/ansible-collections/community.docker.git
     type: git
     version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
