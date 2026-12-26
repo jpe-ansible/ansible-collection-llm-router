@@ -38,7 +38,23 @@ jobs:
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install . &&
         PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest --collect-only -q &&
-        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q --durations=25 tests'
+        (
+          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
+            --ignore=tests/llm_router/test_teamless_key_policy.py \
+            --ignore=tests/llm_router/test_playbooks.py tests &
+          pytest_suite_pid=$!
+          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
+            tests/llm_router/test_teamless_key_policy.py &
+          pytest_key_policy_pid=$!
+          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
+            tests/llm_router/test_playbooks.py &
+          pytest_playbooks_pid=$!
+          pytest_status=0
+          wait "$pytest_suite_pid" || pytest_status=1
+          wait "$pytest_key_policy_pid" || pytest_status=1
+          wait "$pytest_playbooks_pid" || pytest_status=1
+          exit "$pytest_status"
+        )'
 
   gate:
     needs: [collection-ci]
