@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.0...v0.14.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **llm_router:** add the hosted last rungs to Open WebUI's key ([16b38df](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/16b38df05abbbaa0574350d09d5f10705782c50c))
+* **llm_router:** add the hosted last rungs to the chat UI's key ([#82](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/82)) ([16b38df](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/16b38df05abbbaa0574350d09d5f10705782c50c))
+
 ## [0.14.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.13.0...v0.14.0) (2026-12-26)
 
 
