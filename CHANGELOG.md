@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.10.0...v0.11.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** describe the role's options in argument_specs ([#51](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/51)) ([e3df1d1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e3df1d1925038ab7e11fc4f2bdf5a0cd84ff15d1))
+* **open_webui:** add the Open WebUI role ([#54](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/54)) ([e0c1180](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e0c1180bc9c0574bb80ad3d7de274dbc75a53ad8))
+
+
+### Bug Fixes
+
+* **llm_router:** document role defaults ([65c44ff](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/65c44ff8b7b80c4bae0ddd7ffff392157edd79f3))
+* **open_webui:** make role publishable ([60c161a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/60c161a7f18c08d7e09adbf74778f85322ea1fc0))
+
 ## [0.10.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.9.0...v0.10.0) (2026-12-26)
 
 
