@@ -38,7 +38,8 @@ jobs:
           pytest-xdist==3.9.0 ansible-core==2.22.1 &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install . &&
-        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q -n auto --dist loadfile tests'
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
+          -n auto --dist loadfile tests'
 
   gate:
     needs: [collection-ci]
