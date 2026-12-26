@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.13.0...v0.14.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** support an API-only instance with expiring keys ([#79](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/79)) ([50c3f3b](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/50c3f3bbb1a5e2bc1cb935396fb5885b5e61b75c))
+
 ## [0.13.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.2...v0.13.0) (2026-12-26)
 
 
