@@ -11,12 +11,13 @@
     - name: Name every model of a small router
       ansible.builtin.set_fact:
         _llm_router_m_key_scope_all: [local-model, free-model, agent-one]
+        llm_router_external_terminal_rungs: [free-model, subscription-model]
 
     - name: Assert the full scope, the public tag and no tag that excludes a model
       ansible.builtin.assert:
         quiet: true
         that:
-          - _key.models == _llm_router_key_scope_all
+          - _key.models == ['local-model', 'free-model', 'agent-one', 'subscription-model']
           - _key.sensitivity_tag == '&sensitivity:public'
           - _key.tags is not defined
           - _key.allowed_classes is not defined
