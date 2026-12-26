@@ -132,6 +132,9 @@ _llm_router_static_virtual_keys_core:
     value: "{{ bao_apps_secrets.llamaindex_llm_router_key | default('', true) }}"
     models: "{{ [llm_router_embedding_model] }}"
     models_authoritative: true
+    tags: ['&local', '&zdr', '!free', '!retains']
+    router_settings:
+      enable_tag_filtering: true
   # Hindsight's background retain (fact extraction) scope: exactly one
   # capability (llm_router_hindsight_key_model); the ZDR/local tags and
   # per-hop key check remain in force.
