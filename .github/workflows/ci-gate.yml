@@ -34,27 +34,10 @@ jobs:
         timeout 10m bash -euo pipefail -c '
         python3 -m venv "$RUNNER_TEMP/role-tests" &&
         "$RUNNER_TEMP/role-tests/bin/python" -m pip install \
-          pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 ansible-core==2.22.1 &&
+          pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 pytest-xdist==3.9.0 ansible-core==2.22.1 &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install . &&
-        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest --collect-only -q &&
-        (
-          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
-            --ignore=tests/llm_router/test_teamless_key_policy.py \
-            --ignore=tests/llm_router/test_playbooks.py tests &
-          pytest_suite_pid=$!
-          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
-            tests/llm_router/test_teamless_key_policy.py &
-          pytest_key_policy_pid=$!
-          PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
-            tests/llm_router/test_playbooks.py &
-          pytest_playbooks_pid=$!
-          pytest_status=0
-          wait "$pytest_suite_pid" || pytest_status=1
-          wait "$pytest_key_policy_pid" || pytest_status=1
-          wait "$pytest_playbooks_pid" || pytest_status=1
-          exit "$pytest_status"
-        )'
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q -n auto --dist loadfile tests'
 
   gate:
     needs: [collection-ci]
