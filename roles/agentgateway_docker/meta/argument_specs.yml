@@ -269,3 +269,6 @@ argument_specs:
       agentgateway_docker_hindsight_route_prefix:
         description: Path of the route.
         type: str
+      agentgateway_docker_hindsight_bank_names:
+        description: Caller to bank name, for a caller whose bank is not named for its tier.
+        type: dict
