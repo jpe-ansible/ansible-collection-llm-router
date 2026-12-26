@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### Features
+
+* **agentgateway:** add clerk A2A profile routes ([#70](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/70)) ([060ffd0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/060ffd0f9740968cc69e31da827062f7b298463e))
+
 ## [0.11.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.10.0...v0.11.0) (2026-12-26)
 
 
