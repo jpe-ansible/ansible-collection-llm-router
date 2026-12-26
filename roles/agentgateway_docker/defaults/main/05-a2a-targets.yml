@@ -17,6 +17,14 @@
 agentgateway_docker_hermes_a2a_token: >-
   {{ (bao_apps_secrets | default({})).get('hermes_a2a_token', '')
      or undef('bao_apps_secrets.hermes_a2a_token is required') }}
+# Hermes names a caller by its token, so each caller has its own, made from the shared one.
+# The same rule as hermes_agent_a2a_inbound_callers in the hermes_agent role.
+agentgateway_docker_hermes_a2a_caller_tokens: >-
+  {%- set tokens = {} -%}
+  {%- for caller in agentgateway_docker_roster_keys -%}
+    {%- set _ = tokens.update({caller: (agentgateway_docker_hermes_a2a_token ~ ':' ~ caller) | hash('sha256')}) -%}
+  {%- endfor -%}
+  {{ tokens }}
 
 # Hermes serves its main agent and named profiles on one listener, and picks one by the path or by `params.tenant`.
 # So `hermes` requires the main agent's own path and no tenant. The gateway puts the prefix in front of the agent
@@ -33,17 +41,17 @@ agentgateway_docker_a2a_targets:
       {{ hostvars['localhost']['tofu_data']['containers']['hermes-agent']['ip'] }}:{{
       hostvars['localhost']['tofu_data']['constants']['service_ports']['hermes_a2a']
       | mandatory('tofu_data.constants.service_ports.hermes_a2a missing — regenerate tofu_inventory.json') }}
-    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+    caller_tokens: "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
   - name: youtrack-clerk
     path_prefix: /a2a/hermes/youtrack-clerk/
     backend_path_prefix: /youtrack-clerk/
     host: *agentgateway_docker_hermes_a2a_host
-    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+    caller_tokens: "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
   - name: youtrack-clerk-eval-medium
     path_prefix: /a2a/hermes/youtrack-clerk-eval-medium/
     backend_path_prefix: /youtrack-clerk-eval-medium/
     host: *agentgateway_docker_hermes_a2a_host
-    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+    caller_tokens: "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
   - name: langgraph
     path_prefix: /a2a/langgraph/
     backend_path_prefix: /a2a/
@@ -64,7 +72,7 @@ agentgateway_docker_board_clerk_a2a_targets: >-
         'path_prefix': '/a2a/hermes/' ~ name ~ '/',
         'backend_path_prefix': '/' ~ name ~ '/',
         'host': agentgateway_docker_a2a_targets[0].host,
-        'bearer_token': agentgateway_docker_hermes_a2a_token}) -%}
+        'caller_tokens': agentgateway_docker_hermes_a2a_caller_tokens}) -%}
   {%- endfor -%}
   {{ targets }}
 

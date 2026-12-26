@@ -30,6 +30,8 @@ MESSAGE = {"message": {"role": "user", "messageId": "m", "parts": [{"kind": "tex
 
 
 class Backend(BaseHTTPRequestHandler):
+    credentials = None
+
     def log_message(self, *args):
         pass
 
@@ -43,6 +45,7 @@ class Backend(BaseHTTPRequestHandler):
         self.reply("card")
 
     def reply(self, served):
+        Backend.credentials = self.headers.get_all("Authorization")
         answer = {"jsonrpc": "2.0", "id": "1", "url": "http://backend/", "result": {"served": served}}
         data = json.dumps(answer).encode()
         self.send_response(200)
@@ -181,6 +184,14 @@ def rpc(**params):
 ])
 def test_each_profile_answers_its_own_callers(gateway, caller, path, served):
     assert ask(gateway, caller, path) == served
+
+
+@pytest.mark.parametrize(("caller", "path"), [
+    ("codex", "/a2a/hermes/"), ("codex", f"/a2a/hermes/{OWN}/"), ("agent-evals", f"/a2a/hermes/{EVAL}/"),
+    ("other-agent", f"/a2a/hermes/{BOARD}/")])
+def test_the_agent_gets_the_token_of_the_caller(gateway, caller, path):
+    ask(gateway, caller, path)
+    assert Backend.credentials == [f"Bearer {hashlib.sha256(f'backend-token:{caller}'.encode()).hexdigest()}"]
 
 
 @pytest.mark.parametrize(("caller", "status"), [("codex", 200), ("other-agent", 403)])

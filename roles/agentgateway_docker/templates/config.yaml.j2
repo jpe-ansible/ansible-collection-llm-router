@@ -307,7 +307,13 @@ binds:
         a2a: {}
       backends:
       - host: {{ target.host }}
-{% if target.bearer_token is defined %}
+{% if target.caller_tokens is defined %}
+        policies:
+          transformations:
+            request:
+              set:
+                authorization: {{ ('"Bearer " + ' ~ (target.caller_tokens | to_json) ~ '[apiKey.agent]') | to_json }}
+{% elif target.bearer_token is defined %}
         policies:
           backendAuth:
             key:
