@@ -10,9 +10,9 @@ _llm_router_hindsight_disabled_model_sentinel: no-default-models
 _llm_router_static_virtual_keys_core:
   - alias: open-webui
     value: "{{ bao_apps_secrets.open_webui_llm_router_key | default('', true) }}"
-    # Open WebUI is meant to connect to every model of this router. Its scope is
-    # never narrowed, and the public tag admits agents and providers without ZDR.
-    models: "{{ _llm_router_key_scope_all }}"
+    # Open WebUI connects to every model: the shared scope, the hosted last
+    # rungs, and through the public tag agents and providers without ZDR.
+    models: "{{ (_llm_router_key_scope_all + llm_router_external_terminal_rungs) | unique | list }}"
     sensitivity_tag: '&sensitivity:public'
     # Full model scope, so it needs the same budget every other full-scope key
     # carries — see assert-budget-backing.yml's full-scope-key assert.
