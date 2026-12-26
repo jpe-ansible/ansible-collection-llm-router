@@ -644,6 +644,12 @@ argument_specs:
       llm_router_log_level:
         description: Level LiteLLM loggers run at; debug is refused as data exposure.
         type: str
+      llm_router_listen_host:
+        description: Address the proxy listens on.
+        type: str
+      llm_router_api_only:
+        description: Whether the proxy serves only the model API.
+        type: bool
       llm_router_llm_fast_enabled:
         description: Whether the optional llm-fast tier deployment is advertised.
         type: bool

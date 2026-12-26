@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    llm_router - support API-only instances with configurable listen
+    addresses, and seeded keys that expire and have a parallel-request limit.
