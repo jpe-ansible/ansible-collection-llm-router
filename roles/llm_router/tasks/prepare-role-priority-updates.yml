@@ -25,7 +25,7 @@
       {%- set source = slot.source if slot.source is not none else sources[0] -%}
       {%- set entry = source.entries | selectattr('provenance.tier', 'equalto', tier) | first -%}
       {%- set live = source.live -%}
-      {%- set info = live.model_info | combine({'priority_policy': entry.provenance}) -%}
+      {%- set info = live.model_info | combine({'priority_policy': entry.provenance}, entry.model_info) -%}
       {%- if slot.source is none -%}
       {%- set info = info | dict2items | rejectattr('key', 'in', ['id', 'db_model']) | items2dict -%}
       {%- set params = entry.params -%}
@@ -53,10 +53,11 @@
       {%- set live = source.live -%}
       {%- set tags = live.litellm_params.tags | default([])
             | reject('match', '^tier-[0-9]+$') | reject('equalto', 'default') | list -%}
-      {%- if tags != live.litellm_params.tags | default([]) -%}
+      {%- set info = live.model_info | combine(source.entries[0].model_info) -%}
+      {%- if tags != live.litellm_params.tags | default([]) or info != live.model_info -%}
       {%- set _ = ns.updates.append({'role': role.role, 'model_id': live.model_info.id,
             'tags': tags, 'params': live.litellm_params | combine({'tags': tags}),
-            'patch': {'tags': tags}, 'model_info': live.model_info}) -%}
+            'patch': {'tags': tags}, 'model_info': info}) -%}
       {%- endif -%}
       {%- endfor -%}
       {%- endif -%}

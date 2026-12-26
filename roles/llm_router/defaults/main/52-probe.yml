@@ -99,8 +99,7 @@ llm_router_probe_prechecks: >-
      | rejectattr('endpoint', 'equalto', '') | list }}
 
 llm_router_vllm_precheck_passed: false
-# Upstream ids of the vllm and local-large models whose own load-and-serve probe did
-# not pass; assert-serving-prechecks.yml sets it. Empty means no model is held.
+# Only the opt-in vllm tier requires a successful probe to render.
 llm_router_vllm_precheck_held_models: []
 llm_router_studio_precheck_passed: false
 

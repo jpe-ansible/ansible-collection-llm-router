@@ -1,10 +1,13 @@
 ---
-- name: A model that does not answer leaves the other models of its tier in the router
+- name: Large-tier deployments stay configured independently of probe results
   hosts: localhost
   gather_facts: false
   vars_files:
     - ../../roles/llm_router/defaults/main/23-registry-views.yml
   vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    _llm_router_m_safe_local_models: "{{ _llm_router_safe_local_models_source }}"
+    _llm_router_m_primary_local_model: "{{ _llm_router_primary_local_model_source }}"
     llm_router_studio_profiles_enabled: true
     llm_router_registry_enabled:
       - {tier: local-large, upstream_model_id: fixture-primary}
@@ -12,18 +15,100 @@
     llm_router_probe_prechecks:
       - {tier: local-large, model: fixture-primary, route_name: medium}
       - {tier: local-large, model: fixture-ocr, route_name: ocr}
+      - {tier: vllm, model: fixture-primary, route_name: small}
     _llm_router_completion_precheck_responses:
       results:
         - {status: 200, json: {choices: [{index: 0}]}, item: "{{ llm_router_probe_prechecks[0] }}"}
         - {status: 503, item: "{{ llm_router_probe_prechecks[1] }}"}
   tasks:
-    - name: Apply the role's admission gate
-      ansible.builtin.include_tasks: ../../roles/llm_router/tasks/assert-serving-prechecks.yml
+    - name: Classify the mixed probe results
+      ansible.builtin.include_tasks: "{{ _role_dir }}/tasks/assert-serving-prechecks.yml"
 
-    - name: Only the silent model is held
+    - name: Only the opt-in tier holds its unresponsive model
       ansible.builtin.assert:
         quiet: true
         that:
           - llm_router_studio_precheck_passed
-          - llm_router_vllm_precheck_held_models == ['fixture-ocr']
-          - llm_router_studio_shared_models | map(attribute='upstream_model_id') | list == ['fixture-primary']
+          - not llm_router_vllm_precheck_passed
+          - llm_router_vllm_precheck_held_models == ['fixture-primary']
+          - llm_router_studio_shared_models == llm_router_registry_enabled
+
+    - name: Load the projections used by the full config
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Supply a local registry and isolate the render from external integrations
+      ansible.builtin.set_fact:
+        llm_router_model_registry: &registry
+          - tier: local-large
+            provider: openai
+            enabled: true
+            servable: true
+            serving_role: primary
+            client_model_id: fixture-primary
+            upstream_model_id: fixture-primary
+            route_group: medium
+            direct_route_aliases: []
+            context_window: 4096
+            order: 2
+          - tier: local-large
+            provider: openai
+            enabled: true
+            servable: true
+            serving_role: ocr
+            client_model_id: fixture-ocr
+            upstream_model_id: fixture-ocr
+            route_group: ocr
+            order: 2
+          - tier: light
+            provider: openai
+            client_model_id: fixture-small
+            upstream_model_id: fixture-small
+            route_group: small
+            order: 1
+        llm_router_registry_enabled: *registry
+        llm_router_llm_large_base_url: fixture-large
+        llm_router_llm_light_base_url: fixture-light
+        llm_router_llm_fast_enabled: false
+        llm_router_priority_tiers: [{tier: 1, team_id: tier-1, priority: 10}]
+        hermes_brain_model: medium
+        llm_router_small_capability_name: small
+        llm_router_embedding_model: ''
+        llm_router_model_group_aliases: {}
+        llm_router_role_deployments:
+          - {role: large, model: fixture-primary, fallbacks: [medium]}
+        _llm_router_virtual_keys_without_values: []
+        llm_router_vllm_medium_route_enabled: false
+        llm_router_zdr_entry_point_names: []
+        llm_router_zdr_unasserted_terminal_rungs: []
+        llm_router_entry_point_fallback_overrides: {}
+        llm_router_context_window_fallbacks: []
+        llm_router_context_window_wider_groups: []
+        llm_router_rate_limit_retries_by_group: {}
+        llm_router_max_fallbacks: 2
+        llm_router_request_timeout_seconds: 90
+        llm_router_retry_after_seconds: 1
+        llm_router_db_host: ''
+        llm_router_redis_host: ''
+        llm_router_alert_webhook_url: ''
+        llm_router_agent_quota_reader_token: ''
+        llm_router_zcode_usage_api_key: ''
+        llm_router_classifier_url: ''
+        llm_router_oidc_enabled: false
+        llm_router_default_key_generate_params: {}
+        llm_router_mcp_crawl4ai_enabled: false
+        _llm_router_app_agent_matrix: []
+        llm_router_vikunja_clerk_key_policy: {}
+        llm_router_slack_clerk_key_policy: {}
+
+    - name: Compare the same render with a healthy, failed or unreachable gate
+      ansible.builtin.include_tasks: tasks/serving_gate_render.yml
+      loop:
+        - {status: 200, json: {data: [{id: fixture-primary}, {id: fixture-ocr}]}}
+        - {status: 502, json: ['Bad gateway']}
+        - {status: -1}
+      loop_control:
+        loop_var: _llm_router_gate_models
+        label: "{{ _llm_router_gate_models.status }}"
+      vars:
+        gate_status: "{{ _llm_router_gate_models.status }}"

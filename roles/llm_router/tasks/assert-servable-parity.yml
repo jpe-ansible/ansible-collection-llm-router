@@ -69,12 +69,14 @@
       # trade is not worth taking in this direction at any price.
       ids: >-
         {%- set ns = namespace(out=[]) -%}
+        {%- if _llm_router_gate_models.status | default(0) | int == 200 -%}
         {%- for r in (_llm_router_gate_models.json | default({}, true)).get('data', []) -%}
         {%- if r.get('meta', {}).get('llamaswap', {}).get('type', 'model')
                not in ['alias', 'peer'] -%}
         {%- set ns.out = ns.out + [r.id] -%}
         {%- endif -%}
         {%- endfor -%}
+        {%- endif -%}
         {{ ns.out }}
     _llm_router_remote_probe_results: >-
       {%- set ns = namespace(out=[]) -%}
@@ -95,11 +97,7 @@
       {%- endfor -%}
       {{ ns.out }}
   vars:
-    # Standalone parity fixtures omit admission inputs; the role defaults both
-    # switches before real probes run.
-    _llm_router_studio_probe_eligible: >-
-      {{ (llm_router_studio_profiles_enabled | default(true) | bool)
-         and (llm_router_studio_precheck_passed | default(true) | bool) }}
+    _llm_router_studio_probe_eligible: "{{ llm_router_studio_profiles_enabled | default(true) | bool }}"
 
 - name: Classify the Pro6000 model-listing probe
   ansible.builtin.import_tasks: assert-servable-gpu-probe.yml
@@ -219,8 +217,7 @@
     # The gate lists physical backend ids; aliases and key scopes still use
     # the client-facing llm_router_servable_models projection.
     _llm_router_unserved: >-
-      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids)
-         | difference(llm_router_vllm_precheck_held_models | default([])) }}
+      {{ _llm_router_servable_served_ids | difference(_llm_router_gate_probe.ids) }}
     # Against the FULL registry, deliberately. The serving host auto-registers
     # every downloaded model that fits in memory, so a registry entry that is
     # disabled but still on disk is EXPECTED in the gate's listing; comparing
@@ -257,9 +254,8 @@
     _llm_router_remote_absent: >-
       {%- set ns = namespace(out=[]) -%}
       {%- for r in _llm_router_remote_checked -%}
-      {%- set absent = r.missing | difference(llm_router_vllm_precheck_held_models | default([])) -%}
-      {%- if absent -%}
-      {%- set ns.out = ns.out + [r.endpoint ~ ' does not offer ' ~ (absent | join(', '))] -%}
+      {%- if r.missing -%}
+      {%- set ns.out = ns.out + [r.endpoint ~ ' does not offer ' ~ (r.missing | join(', '))] -%}
       {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}

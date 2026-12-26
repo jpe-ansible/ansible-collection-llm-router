@@ -41,7 +41,7 @@ llm_router_cross_modality_fail_fast_names: >-
 # Derived from the role rows, so a new empty-fallback role can't stay on
 # default_fallbacks, which LiteLLM consults for any name with no exact
 # `fallbacks` key. `light` and its registry synonyms use an exact local-only
-# entry, empty or holding the precheck-gated Studio model route. The credentialed
+# entry, empty or holding the declared primary's direct route. The credentialed
 # CI Luna terminal is keyed separately; it is remote, not a local-only role.
 llm_router_light_lane_local_only_names: >-
   {{ ((llm_router_model_group_aliases | dict2items

@@ -138,7 +138,7 @@ argument_specs:
         description: Fail-closed switch for the GPU profiles, turned on per inventory.
         type: bool
       llm_router_studio_profiles_enabled:
-        description: Switch for Studio participation in the large tier, subject to its gate.
+        description: Switch for shared large-tier deployments.
         type: bool
       llm_router_4080_profiles_enabled:
         description: Opt-in switch for the small lane, which requires the serving probe.

@@ -12,6 +12,9 @@
 {%- set tiers = callers.tiers | unique | sort
       if callers.tiers else [tier] -%}
 {%- set params = _priority_params.copy() -%}
+{# Stored roles are separate health-check targets, even when they share the gate. #}
+{%- set model_info = {'disable_background_health_check': true}
+      if params.get('api_base') == llm_router_llm_large_base_url else {} -%}
 {%- for field, injected in previous.get('settings', {}).items() -%}
 {%- if params.get(field) == injected -%}
 {%- set before = previous.settings_before[field] -%}
@@ -51,6 +54,7 @@
 {%- set _ = before.update({field: {'present': field in params, 'value': params.get(field)}}) -%}
 {%- endfor -%}
 {%- set _ = entries.append({'params': params | combine(settings, {'tags': tier_tags | unique | list}),
+    'model_info': model_info,
     'provenance': {'tier': caller_tier, 'tiers': [caller_tier],
                    'settings': settings, 'settings_before': before}}) -%}
 {%- endfor -%}
