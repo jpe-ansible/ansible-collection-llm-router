@@ -1,0 +1,153 @@
+---
+argument_specs:
+  main:
+    short_description: Install and configure Open WebUI
+    description:
+      - Installs Open WebUI in a Python virtual environment and manages its systemd service.
+      - Requires the application endpoints and credentials that are specific to each installation.
+    options:
+      open_webui_user:
+        description: System account that runs Open WebUI.
+        type: str
+        default: open-webui
+      open_webui_home:
+        description: Working directory for the Open WebUI service.
+        type: path
+        default: /opt/open-webui
+      open_webui_venv:
+        description: Python virtual environment path.
+        type: path
+        default: /opt/open-webui/venv
+      open_webui_data_dir:
+        description: Persistent Open WebUI data directory.
+        type: path
+        default: /var/lib/open-webui
+      open_webui_python:
+        description: Python version used to create the virtual environment.
+        type: str
+        default: "3.11"
+      open_webui_uv_install_url:
+        description: URL used to install uv.
+        type: str
+        default: https://astral.sh/uv/install.sh
+      open_webui_listen_host:
+        description: Address on which the service listens.
+        type: str
+        default: "0.0.0.0"
+      open_webui_port:
+        description: TCP port on which the service listens.
+        type: int
+        default: 8080
+      open_webui_openai_api_base_url:
+        description: Base URL of the OpenAI-compatible API used by Open WebUI.
+        type: str
+        required: true
+      open_webui_openai_api_key:
+        description: Credential used to authenticate to the OpenAI-compatible API.
+        type: str
+        required: true
+        no_log: true
+      open_webui_hostname:
+        description: Public host name used to build the HTTPS URL for Open WebUI.
+        type: str
+        required: true
+      open_webui_url:
+        description: HTTPS URL derived from open_webui_hostname.
+        type: str
+        default: "https://{{ open_webui_hostname }}"
+      open_webui_secret_key:
+        description: Stable secret used to sign sessions and encrypt data.
+        type: str
+        required: true
+        no_log: true
+      open_webui_model_name_map:
+        description: Mapping from registry model IDs to router aliases.
+        type: dict
+      open_webui_default_model:
+        description: Default model name selected for new Open WebUI sessions.
+        type: str
+        required: true
+      open_webui_content_extraction_engine:
+        description: Open WebUI document extraction engine.
+        type: str
+        default: docling
+      open_webui_docling_server_url:
+        description: URL of the document extraction service.
+        type: str
+        required: true
+      open_webui_docling_vlm_model:
+        description: Model name used by the document extraction service.
+        type: str
+      open_webui_docling_vlm_prompt:
+        description: Prompt sent to the document extraction model.
+        type: str
+        default: document parsing.
+      open_webui_docling_vlm_config:
+        description: Model and API configuration passed to the document extraction service.
+        type: dict
+      open_webui_docling_params:
+        description: Parameters passed to the document extraction service.
+        type: dict
+      open_webui_otel_endpoint:
+        description: OTLP HTTP endpoint for Open WebUI telemetry.
+        type: str
+        default: http://127.0.0.1:4318
+      open_webui_otel_service_name:
+        description: Service name attached to OpenTelemetry data.
+        type: str
+        default: open-webui
+      open_webui_admin_email:
+        description: Email address for the initial administrator account.
+        type: str
+        required: true
+      open_webui_admin_password:
+        description: Password for the initial administrator account.
+        type: str
+        required: true
+        no_log: true
+      open_webui_brain_sync_enabled:
+        description: Enable periodic updates of the default model from a secret store.
+        type: bool
+        default: false
+      open_webui_brain_sync_cli_role:
+        description: Role that installs the bao-approle command when brain sync is enabled.
+        type: str
+      open_webui_brain_sync_bao_addr:
+        description: Address of the secret store used by brain sync.
+        type: str
+      open_webui_brain_sync_bao_path:
+        description: Secret path read by brain sync.
+        type: str
+      open_webui_brain_sync_bao_field:
+        description: Field read from the brain sync secret.
+        type: str
+      open_webui_brain_sync_role_id:
+        description: AppRole ID used by brain sync.
+        type: str
+        no_log: true
+        default: ""
+      open_webui_brain_sync_secret_id:
+        description: AppRole secret ID used by brain sync.
+        type: str
+        no_log: true
+        default: ""
+      open_webui_brain_sync_script_path:
+        description: Installed path of the brain sync script.
+        type: path
+        default: /usr/local/bin/open-webui-brain-sync.sh
+      open_webui_brain_sync_env_path:
+        description: Installed path of the brain sync environment file.
+        type: path
+        default: /etc/open-webui-brain-sync.env
+      open_webui_brain_sync_state_dir:
+        description: Directory that stores the current brain sync model.
+        type: path
+        default: /etc/open-webui-brain-sync
+      open_webui_brain_sync_state_file:
+        description: File that stores the current brain sync model.
+        type: path
+        default: "{{ open_webui_brain_sync_state_dir }}/current-model"
+      open_webui_brain_sync_interval:
+        description: Timer interval for brain sync.
+        type: str
+        default: 5min

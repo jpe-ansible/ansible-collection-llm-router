@@ -1,29 +1,16 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
 #
-# Open WebUI brain runtime sync. Mirrors roles/hermes_agent's identically
-# named mechanism (see that role's README for the full design note). Fired
-# by open-webui-brain-sync.timer every {{ open_webui_brain_sync_interval }}.
-# Polls the ai-public OpenBao domain's non-secret
-# secret/{{ open_webui_brain_sync_bao_path }} (field
-# {{ open_webui_brain_sync_bao_field }}) and, ONLY when the value both
-# CHANGED from the currently-configured default AND validates live against
-# the router's own /v1/model/info (a tuned entry with a real
-# max_input_tokens — never the "*" wildcard passthrough; the live
-# counterpart to the converge-time compress-death-trap guard in
-# roles/llm_router/tasks/assert.yml), rewrites /etc/open-webui.env's
-# DEFAULT_MODELS and restarts open-webui.
-#
-# open_webui_default_model (bao-first via ai_default_model since 2026-07-18)
-# is only the COLD-START seed, and the value this script falls back to when
-# OpenBao or the router cannot be reached — never overwritten by a failed cycle.
+# Periodically reads a configured secret and updates the default model only
+# after the API confirms that it serves the candidate model. A failed cycle
+# leaves the currently configured default in place.
 set -uo pipefail
 
 BAO_ADDR="{{ open_webui_brain_sync_bao_addr }}"
 BAO_PATH="{{ open_webui_brain_sync_bao_path }}"
 BAO_FIELD="{{ open_webui_brain_sync_bao_field }}"
-ROLE_ID="${AI_PUBLIC_VAULT_ROLE_ID:-}"
-SECRET_ID="${AI_PUBLIC_VAULT_SECRET_ID:-}"
+ROLE_ID="${BAO_APPROLE_ROLE_ID:-}"
+SECRET_ID="${BAO_APPROLE_SECRET_ID:-}"
 ROUTER_BASE_URL="{{ open_webui_openai_api_base_url }}"
 ENV_FILE="/etc/open-webui.env"
 STATE_FILE="{{ open_webui_brain_sync_state_file }}"
@@ -41,7 +28,7 @@ ROUTER_KEY="$(grep -m1 '^OPENAI_API_KEY=' "${ENV_FILE}" 2>/dev/null | cut -d= -f
 # Any missing input skips the cycle silently (next timer tick retries) — a
 # brain-sync outage must never touch the currently-configured, already-valid default.
 if [[ -z "${BAO_ADDR}" || -z "${ROLE_ID}" || -z "${SECRET_ID}" ]]; then
-  logger -t open-webui-brain-sync "skip: OpenBao ai-public credentials not configured"
+  logger -t open-webui-brain-sync "skip: secret-store credentials not configured"
   exit 0
 fi
 
@@ -69,10 +56,8 @@ if [[ "${RESOLVED_CANDIDATE}" == "${CURRENT}" ]]; then
   exit 0 # no change
 fi
 
-# Validate: the candidate must be a TUNED router entry with a real context
-# window, never the "*" wildcard passthrough — checked LIVE against the
-# router's own /v1/model/info (see roles/llm_router/tasks/assert.yml for the
-# converge-time counterpart of this guard).
+# Validate the candidate against the API's model information before changing
+# the configured default.
 if [[ -z "${ROUTER_KEY}" ]]; then
   logger -t open-webui-brain-sync "skip: router key unavailable, cannot validate ${CANDIDATE}"
   exit 0

@@ -1,40 +1,52 @@
 # open_webui
 
-Installs [Open WebUI](https://openwebui.com), the chat page in front of the router. It runs from a Python virtual
-environment under systemd, without Docker, and expects a reverse proxy with HTTPS in front of it.
+Installs Open WebUI in a Python virtual environment and manages it with systemd.
+The role configures an OpenAI-compatible API, the public HTTPS URL, document
+extraction, telemetry, and the initial administrator account.
 
-## What it does
+## Requirements
 
-- Creates the `open-webui` system user and installs `uv`, then Open WebUI into `/opt/open-webui/venv`.
-- Runs it as `open-webui.service`, with its data in `/var/lib/open-webui`.
-- Renders `/etc/open-webui.env`: the router's address and key, the public URL, secure cookies, websockets, document
-  extraction through docling-serve, and OpenTelemetry export.
-- Sets `ENABLE_PERSISTENT_CONFIG=false`, so the file wins on each start. Otherwise the first values stay in the
-  database and later changes have no effect.
-- Creates the admin account on the first start.
+- Debian with systemd.
+- An OpenAI-compatible API endpoint and a credential for it.
+- The public host name used to reach Open WebUI through an HTTPS reverse proxy.
+- A stable Open WebUI secret key and initial administrator credentials.
+- A document extraction service URL.
+
+The API URL, public host name, document extraction URL, and credentials have no
+role defaults. Supply values from the inventory or a secret manager. Secrets
+should be stored with the protections provided by your Ansible environment.
 
 ## Key variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `open_webui_port` | `tofu_data.constants.service_ports.open_webui_web` | Listen port |
-| `open_webui_openai_api_base_url` | `https://llm.<PROXMOX_SUBDOMAIN>/v1` | The router |
-| `open_webui_openai_api_key` | environment: `OPEN_WEBUI_OPENAI_API_KEY` | This app's router key |
-| `open_webui_secret_key` | environment: `OPEN_WEBUI_SECRET_KEY`, 32 characters or more | Signs sessions; a new value ends them all |
-| `open_webui_admin_email`, `open_webui_admin_password` | environment: `OPEN_WEBUI_ADMIN_EMAIL`, `OPEN_WEBUI_ADMIN_PASSWORD` | First admin account |
-| `open_webui_hostname` | `chat.<PROXMOX_SUBDOMAIN>` | Public name |
-| `open_webui_default_model` | `ai_default_model`, as the router names it | Default chat model |
-| `open_webui_otel_endpoint` | `ai_orchestration_otel_endpoint` | Trace and metric collector |
+| `open_webui_openai_api_base_url` | Required | Base URL of the OpenAI-compatible API |
+| `open_webui_openai_api_key` | Required | Credential for that API |
+| `open_webui_hostname` | Required | Public host name for the HTTPS URL |
+| `open_webui_default_model` | Required | Model name selected for new sessions |
+| `open_webui_secret_key` | Required | Stable key used to sign sessions and encrypt data |
+| `open_webui_docling_server_url` | Required | Document extraction service URL |
+| `open_webui_admin_email` | Required | Initial administrator email |
+| `open_webui_admin_password` | Required | Initial administrator password |
+| `open_webui_port` | `8080` | Local service port |
+| `open_webui_otel_endpoint` | `http://127.0.0.1:4318` | OTLP HTTP endpoint |
+| `open_webui_brain_sync_enabled` | `false` | Opt in to periodic default model updates |
 
-## The default model follows OpenBao
+The role can use the router model registry to map model IDs to router aliases.
+Load the registry before the role when the model map or document model
+defaults need the registry values.
 
-`open-webui-brain-sync.timer` reads `active_model` from `ai/public/brain` every `open_webui_brain_sync_interval`
-(5 minutes). When the value changed and the router serves that model with a known context size, it writes
-`DEFAULT_MODELS` and restarts Open WebUI. When a read fails, the current model stays.
+## Brain sync
+
+Brain sync is disabled by default. To enable it, provide
+`open_webui_brain_sync_cli_role`, `open_webui_brain_sync_bao_addr`,
+`open_webui_brain_sync_bao_path`, `open_webui_brain_sync_bao_field`,
+`open_webui_brain_sync_role_id`, and `open_webui_brain_sync_secret_id`. The CLI
+role must install the `bao-approle` command. The role keeps credentials in a
+root-owned environment file and updates the configured default only after the
+model is confirmed by the API.
 
 ## Usage
-
-Load the router's model registry first; the defaults read it.
 
 ```yaml
 - name: Configure Open WebUI
@@ -48,4 +60,13 @@ Load the router's model registry first; the defaults read it.
         public: true
   roles:
     - jacobpevans.llm_router.open_webui
+  vars:
+    open_webui_openai_api_base_url: https://router.example.invalid/v1
+    open_webui_openai_api_key: "{{ open_webui_api_key }}"
+    open_webui_hostname: chat.example.invalid
+    open_webui_default_model: example-model
+    open_webui_secret_key: "{{ open_webui_secret_key_value }}"
+    open_webui_docling_server_url: https://documents.example.invalid
+    open_webui_admin_email: admin@example.invalid
+    open_webui_admin_password: "{{ open_webui_admin_password_value }}"
 ```

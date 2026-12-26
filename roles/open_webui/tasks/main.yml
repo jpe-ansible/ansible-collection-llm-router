@@ -19,23 +19,38 @@
     shell: /usr/sbin/nologin
     create_home: true
 
-# A minimal LXC template ships without curl or sudo: the uv installer is fetched
-# via `curl | sh`, and the venv/pip tasks below drop to the open-webui user with
-# become_user, which uses sudo (the default become_method). Install both first.
+# Install the tools used by the uv installer and the unprivileged package tasks.
 - name: Install role prerequisites (uv installer + privilege drop)
   ansible.builtin.apt:
     name:
       - curl
       - ca-certificates
       - sudo
-      - jq # open-webui-brain-sync.sh JSON parsing (OpenBao KV, router /v1/model/info)
+      - jq # JSON parsing in the optional brain sync script
     state: present
     update_cache: true
     cache_valid_time: 3600
 
-- name: Install the shared OpenBao AppRole CLI
+- name: Validate brain sync configuration
+  ansible.builtin.assert:
+    that:
+      - open_webui_brain_sync_cli_role | default('') | length > 0
+      - open_webui_brain_sync_bao_addr | default('') | length > 0
+      - open_webui_brain_sync_bao_path | default('') | length > 0
+      - open_webui_brain_sync_bao_field | default('') | length > 0
+      - open_webui_brain_sync_role_id | length > 0
+      - open_webui_brain_sync_secret_id | length > 0
+    fail_msg: >-
+      Brain sync requires its CLI role, secret store address and path, field,
+      and AppRole credentials.
+    quiet: true
+  no_log: true
+  when: open_webui_brain_sync_enabled | bool
+
+- name: Install the OpenBao AppRole CLI
   ansible.builtin.include_role:
-    name: dryvist.homelab.bao_approle_cli
+    name: "{{ open_webui_brain_sync_cli_role }}"
+  when: open_webui_brain_sync_enabled | bool
 
 - name: Install uv (Python venv/package manager)
   ansible.builtin.shell:
