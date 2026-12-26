@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* meet the Ansible collection requirements ([#66](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/66)) ([5dc119e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/5dc119eb04ce07762f3f39a994755b5163b87875))
+
+
+### Bug Fixes
+
+* **llm_router:** keep every review chain on local models ([#68](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/68)) ([e6766b7](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e6766b7ecad8d7330401153531740cc51ad20ce3))
+
 ## [0.9.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.8.0...v0.9.0) (2026-12-25)
 
 
