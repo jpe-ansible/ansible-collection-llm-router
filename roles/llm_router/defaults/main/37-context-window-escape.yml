@@ -76,7 +76,7 @@ llm_router_context_window_wider_groups: >-
      | unique | list }}
 
 # Explicit entry-point overrides can intentionally stop at narrower rungs.
-# CI Luna is wider but only belongs to the private review chain, so include it
+# CI Luna is wider but belongs to no shared ladder, so include it
 # in the override projection without adding it to shared entry-point escapes.
 llm_router_context_window_override_wider_groups: >-
   {{ (llm_router_context_window_wider_groups + llm_router_ci_luna_groups)

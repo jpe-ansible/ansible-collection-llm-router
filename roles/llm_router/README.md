@@ -238,9 +238,9 @@ boundary are documented in
 ## Subscription rung (chatgpt/ provider)
 
 `codex-subscription` (`chatgpt/<llm_router_chatgpt_model>`, the ChatGPT
-subscription over OAuth, `reasoning_effort: xhigh`) sits after the local rungs
-in `review-private` and after the free external rungs in the other chat
-ladders, always before any metered rung. `codex-api` (the same model on the
+subscription over OAuth, `reasoning_effort: xhigh`) sits after the free external
+rungs in the chat ladders, always before any metered rung. Every review alias
+falls back to local models only. `codex-api` (the same model on the
 provider API key) is disabled in the registry, so it renders no rung; the paid
 cloud rungs end on `hermes-cloud-openrouter`.
 
