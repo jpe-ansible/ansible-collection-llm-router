@@ -5,8 +5,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  push:
-    branches: [main]
+  # The nightly run is the full suite and saves the caches that pull requests read.
+  schedule:
+    - cron: '25 6 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -23,15 +24,22 @@ jobs:
       pull-requests: read
     uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
     with:
-      molecule_enabled: false
+      ansible_core_versions: '["stable-2.21", "stable-2.22"]'
+      molecule_enabled: true
+      # By name: without it, only a change below molecule/ selects a scenario.
+      molecule_scenarios: '["llm_router"]'
+      molecule_timeout_minutes: 15
+      molecule_pull_request_timeout_minutes: 15
       repository_test_command: |
         timeout 10m bash -euo pipefail -c '
         python3 -m venv "$RUNNER_TEMP/role-tests" &&
         "$RUNNER_TEMP/role-tests/bin/python" -m pip install \
-          pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 ansible-core==2.22.1 &&
+          pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 \
+          pytest-xdist==3.9.0 ansible-core==2.22.1 &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install . &&
-        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q tests'
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q \
+          -n auto --dist loadfile tests'
 
   gate:
     needs: [collection-ci]

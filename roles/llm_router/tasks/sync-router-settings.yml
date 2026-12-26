@@ -17,9 +17,13 @@
     src: "{{ llm_router_config_file }}"
   register: llm_router_rendered_config
 
+# In `initial` mode the marker holds only the fallbacks, also on the first seed,
+# so the next converge finds it unchanged and does not restart the router.
 - name: Record the router_settings the database should hold
   ansible.builtin.copy:
-    content: "{{ _llm_router_settings_payload | to_nice_json }}\n"
+    content: >
+      {{ (_llm_router_settings_payload if llm_router_seed_mode == 'rebuild'
+          else {'fallbacks': _llm_router_settings_payload.fallbacks | default([])}) | to_nice_json }}
     dest: "{{ llm_router_config_dir }}/.router-settings-synced.json"
     owner: root
     group: root

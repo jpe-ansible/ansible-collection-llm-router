@@ -1,0 +1,52 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    # The play that seeds the keys creates this team, after the role.
+    - name: Create the team that every new key belongs to
+      ansible.builtin.uri:
+        url: http://127.0.0.1:4000/team/new
+        method: POST
+        headers:
+          Authorization: Bearer sk-molecule-master
+        body_format: json
+        body:
+          team_id: default-settings
+
+    - name: Create a key for one model, which the router stores in the database
+      ansible.builtin.uri:
+        url: http://127.0.0.1:4000/key/generate
+        method: POST
+        headers:
+          Authorization: Bearer sk-molecule-master
+        body_format: json
+        body:
+          models: [medium]
+      register: verify_key
+
+    - name: Ask that model with the new key
+      ansible.builtin.uri:
+        url: http://127.0.0.1:4000/v1/chat/completions
+        method: POST
+        headers:
+          Authorization: "Bearer {{ verify_key.json.key }}"
+        body_format: json
+        body:
+          model: medium
+          messages: [{role: user, content: "Who answers?"}]
+      register: verify_answer
+      failed_when: verify_answer.json.choices[0].message.content | default('') != 'The model server answers.'
+
+    - name: Check that the key opens no other model
+      ansible.builtin.uri:
+        url: http://127.0.0.1:4000/v1/chat/completions
+        method: POST
+        headers:
+          Authorization: "Bearer {{ verify_key.json.key }}"
+        body_format: json
+        body:
+          model: large
+          messages: [{role: user, content: "Who answers?"}]
+        status_code: [401, 403]

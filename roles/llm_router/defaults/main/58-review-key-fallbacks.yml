@@ -4,9 +4,7 @@
 # defaults directory is loaded as a whole, and these expressions use the same
 # role, registry, and fallback inputs as their callers.
 
-# REVIEW ROLES — `review-oss` and `review-local` walk only the local rungs.
-# `review-private` may leave the estate only for the CI Luna subscription
-# group. It is credential-gated and excluded from shared fallback ladders.
+# REVIEW ROLES — every review alias walks only the local rungs.
 # Stable aliases have independent fallback keys because LiteLLM resolves the
 # typed name before its model-group alias. Keep each review chain explicit.
 llm_router_review_aliases: >-
@@ -24,7 +22,7 @@ llm_router_review_local_fallback_groups: >-
 llm_router_review_oss_chain: >-
   {{ llm_router_review_local_fallback_groups }}
 llm_router_review_private_chain: >-
-  {{ llm_router_review_local_fallback_groups + llm_router_ci_luna_groups }}
+  {{ llm_router_review_local_fallback_groups }}
 llm_router_review_local_chain: >-
   {{ llm_router_review_local_fallback_groups }}
 

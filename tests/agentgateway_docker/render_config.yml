@@ -1,0 +1,15 @@
+---
+# Renders the gateway's configuration from the role's defaults, with the data of test_a2a_profile_routes.py.
+- name: Render the gateway configuration
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Load the role's defaults
+      ansible.builtin.include_vars:
+        dir: ../../roles/agentgateway_docker/defaults/main
+
+    - name: Render the configuration
+      ansible.builtin.template:
+        src: ../../roles/agentgateway_docker/templates/config.yaml.j2
+        dest: "{{ config_path }}"
+        mode: "0600"

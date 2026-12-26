@@ -12,28 +12,6 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Create the litellm service group
-  ansible.builtin.group:
-    name: "{{ llm_router_group }}"
-    system: true
-
-- name: Create the litellm service user
-  ansible.builtin.user:
-    name: "{{ llm_router_user }}"
-    group: "{{ llm_router_group }}"
-    home: "{{ llm_router_home }}"
-    system: true
-    shell: /usr/sbin/nologin
-    create_home: true
-
-- name: Ensure the litellm config directory exists
-  ansible.builtin.file:
-    path: "{{ llm_router_config_dir }}"
-    state: directory
-    owner: root
-    group: "{{ llm_router_group }}"
-    mode: "0750"
-
 # Keep the lock on the guest beside the service files so pip can install it
 # inside the venv. It contains package versions and hashes only.
 - name: Copy the LiteLLM Python requirements lock

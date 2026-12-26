@@ -1,0 +1,40 @@
+---
+- name: Converge
+  hosts: all
+  # Docker mounts /etc/hosts, so the role cannot replace that file.
+  environment:
+    ANSIBLE_UNSAFE_WRITES: "1"
+  vars:
+    test_inventory: "{{ deploying_repository }}/tests/fixtures/inventory.json"
+    llm_router_registry_dir: "{{ deploying_repository }}/llm-models.d"
+    llm_gpu_serving_registry_dir: "{{ llm_router_registry_dir }}"
+  pre_tasks:
+    - name: Load the variables that the router is deployed with
+      ansible.builtin.include_vars:
+        file: "{{ deploying_repository }}/inventory/group_vars/{{ item }}"
+      loop:
+        - all/00-core.yml
+        - all/02-gpu-accelerator.yml
+        - all/03-mcp-tools.yml
+        - llm_router_group.yml
+
+    - name: Give the router test values in place of its secrets and its neighbours
+      ansible.builtin.set_fact:
+        tofu_data: "{{ lookup('ansible.builtin.file', test_inventory) | from_json }}"
+        llm_router_chatgpt_holder: "{{ inventory_hostname }}"
+        llm_router_db_host: 127.0.0.1
+        llm_router_llm_fast_base_url: http://localhost:10434/v1
+        llm_router_llm_light_base_url: http://localhost:10434/v1
+        llm_router_llm_large_base_url: http://localhost:11434/v1
+        llm_router_llm_vllm_base_url: http://localhost:10434/v1
+        bao_apps_secrets:
+          llm_router_db_password: molecule-database
+        bao_local_llm_secrets:
+          LLM_ROUTER_REDIS_PASSWORD: molecule-redis
+        llm_router_mcp_zammad_url: http://localhost:11434
+        llm_router_mcp_zammad_http_token: molecule-zammad
+        llm_router_master_key: sk-molecule-master
+        llm_router_llm_large_bearer: molecule-bearer
+  roles:
+    - role: jacobpevans.llm_router.redis
+    - role: jacobpevans.llm_router.llm_router

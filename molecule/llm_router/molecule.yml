@@ -1,0 +1,35 @@
+---
+# Runs the redis and llm_router roles with a real PostgreSQL and the model registry of the deploying repository.
+driver:
+  name: docker
+
+platforms:
+  - name: llm-router-debian13
+    image: mirror.gcr.io/geerlingguy/docker-debian13-ansible:latest
+    privileged: true
+    command: ""
+    pre_build_image: true
+    cgroupns_mode: host
+    tmpfs:
+      - /run
+      - /tmp
+      - /run/lock
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - llm_router_group
+      - llm_redis_group
+
+provisioner:
+  name: ansible
+  env:
+    PROXMOX_SUBDOMAIN: pve.example.test
+    DEFAULT_USERNAME: molecule
+  inventory:
+    group_vars:
+      all:
+        container_ip: 127.0.0.1
+        deploying_repository: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/ansible-llm"
+
+verifier:
+  name: ansible

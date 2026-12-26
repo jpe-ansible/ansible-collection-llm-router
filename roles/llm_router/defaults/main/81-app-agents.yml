@@ -1,9 +1,12 @@
 ---
-# Each app owns its process shape once; tier rows select the token field and
-# tools. The Vikunja entity tools multiplex read and write subcommands, so the
-# read tier relies on its app-scoped token to deny writes.
-llm_router_vikunja_clerk_bot_roles:
-  [workstation, hermes, pepper, openhands, untrusted, jobs, inbox, triage, nightly, windows, acceptance]
+# Each app owns its process shape once; tier rows select the token field and tools. The Vikunja tools mix read and
+# write, so the read tier relies on its token. Each Hermes agent with a Vikunja login has a tier of its own.
+llm_router_vikunja_clerk_bot_roles: >-
+  {{ ['workstation', 'hermes', 'pepper', 'openhands', 'untrusted', 'jobs', 'inbox', 'triage', 'nightly', 'windows',
+      'acceptance']
+     | union(agent_callers_app_logins | default([]) | selectattr('app', 'equalto', 'vikunja')
+             | selectattr('consumer_class', 'defined') | selectattr('consumer_class', 'equalto', 'hermes')
+             | map(attribute='agent')) }}
 llm_router_vikunja_agent_tool_names:
   - tasks_list
   - tasks_read
@@ -29,8 +32,8 @@ llm_router_vikunja_agent_tools_by_role:
   untrusted: [tasks_create]
   inbox: [tasks_create]
   openhands: [tasks_read, task_comments_create]
-# Every field the tracker lets a task update set, except `description`: a model that adds text to one has to retype
-# all of it. The router refuses an update that sets an unlisted field; added text goes into a comment.
+# Every field a task update may set, except `description`: a model would have to retype all of it. The router refuses
+# an unlisted field; added text goes into a comment.
 llm_router_vikunja_agent_allowed_params:
   tasks_update:
     [task, format, title, project_id, bucket_id, done, priority, percent_done, due_date, start_date, end_date,
@@ -92,8 +95,7 @@ llm_router_app_agent_apps:
 # renovate: datasource=pypi depName=semaphore-mcp
 llm_router_app_agent_semaphore_mcp_version: "1.0.6"
 
-# Comma-separated Slack channel IDs for the upstream add-message tool. The
-# caller supplies this at converge from the secret store; keep the default empty.
+# Comma-separated Slack channel IDs for the add-message tool, set from the secret store; empty by default.
 llm_router_slack_clerk_post_channels: >-
   {{ (bao_local_llm_secrets | default({}, true)).get('SLACK_MCP_ADD_MESSAGE_TOOL', '')
      | default('', true) | string | trim }}
@@ -242,15 +244,14 @@ llm_router_vikunja_clerk_app_tiers: >-
         'id': 'vikunja-' ~ role,
         'app': 'vikunja-native',
         'tier': 'write',
-        'token_field': 'VIKUNJA_AGENT_' ~ (role | upper) ~ '_TOKEN',
+        'token_field': 'VIKUNJA_AGENT_' ~ (role | upper | replace('-', '_')) ~ '_TOKEN',
         'allowed_tools': tools,
         'allowed_params': llm_router_vikunja_agent_allowed_params if 'tasks_update' in tools else {},
       }] -%}
   {%- endfor -%}
   {{ ns.rows }}
 
-# The locked Slack profiles share one read and one write token. Their server IDs
-# are the tier IDs with hyphens replaced by underscores.
+# The locked Slack profiles share one read and one write token. A server ID is the tier ID with underscores.
 llm_router_slack_clerk_app_tiers:
   - id: slack-clerk-read
     app: slack-native
@@ -345,8 +346,7 @@ _llm_router_app_agent_profile_holder_keys: >-
   {%- endfor -%}
   {{ out }}
 
-# The committed Markdown table is a projection of the same tier rows used by
-# the templates and keys. It deliberately contains no resolved credentials.
+# The committed Markdown table is a projection of the same tier rows. It contains no credentials.
 llm_router_app_agent_matrix_markdown: |-
   # App-agent matrix
 
