@@ -25,6 +25,15 @@ llm_router_priority_team_mcp_servers: >-
   {%- endfor -%}
   {{ ns.servers }}
 
+# Search tools each priority team allows, built the same way: LiteLLM asks the key and its team.
+llm_router_priority_team_search_tools: >-
+  {%- set ns = namespace(tools={}) -%}
+  {%- for key in _llm_router_virtual_keys_without_values -%}
+  {%- set _requested = (key.object_permission | default({}, true)).get('search_tools', []) | default([], true) -%}
+  {%- set _ = ns.tools.update({key.team_id: (ns.tools.get(key.team_id, []) + _requested) | unique | sort | list}) -%}
+  {%- endfor -%}
+  {{ ns.tools }}
+
 llm_router_tier_2_timeout_seconds: >-
   {{ ai_tier_2_router_request_timeout_seconds | default(
        (ai_tier_2_wait_timeout_seconds | default(43200) | int)

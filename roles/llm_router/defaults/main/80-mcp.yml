@@ -50,6 +50,15 @@ llm_router_mcp_crawl4ai_api_token: >-
      | default(lookup('env', 'CRAWL4AI_API_TOKEN'), true) }}
 # An empty list would allow every tool, so the fallback names the one reader tool.
 llm_router_mcp_crawl4ai_allowed_tools: "{{ crawl4ai_mcp_allowed_tools | default(['md'], true) }}"
+# Web search: the router's own search tool in front of the SearXNG guest. Only the listed
+# key aliases may use it; an empty list registers no tool. Hermes reaches it through its
+# Perplexity backend, which adds /search to its base address, so with the base
+# <router>/search the tool's name completes the route /search/search.
+llm_router_web_search_key_aliases: []
+llm_router_web_search_tool_name: search
+llm_router_web_search_url: >-
+  http://{{ hostvars[groups['searxng_group'][0]].container_ip }}:{{
+  hostvars[groups['searxng_group'][0]].searxng_docker_port | default(8080) }}
 # Resolved from Slack auth.test at converge time; an empty default lets
 # template-only contract checks render without pretending to authenticate.
 llm_router_slack_team_id: ""
