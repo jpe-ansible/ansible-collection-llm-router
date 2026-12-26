@@ -37,7 +37,8 @@ jobs:
           pyyaml==6.0.3 jinja2==3.1.6 pytest==9.2.0 ansible-core==2.22.1 &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install -r requirements.yml &&
         "$RUNNER_TEMP/role-tests/bin/ansible-galaxy" collection install . &&
-        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q tests'
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest --collect-only -q &&
+        PATH="$RUNNER_TEMP/role-tests/bin:$PATH" "$RUNNER_TEMP/role-tests/bin/python" -m pytest -q --durations=25 tests'
 
   gate:
     needs: [collection-ci]
