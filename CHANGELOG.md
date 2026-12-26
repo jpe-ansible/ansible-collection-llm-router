@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.1...v0.12.2) (2026-12-26)
+
+
+### Performance
+
+* **ci:** run the router tests in parallel ([#71](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/71)) ([7b894b0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7b894b0c8eafc0a0b75964de825ff5456135d81d))
+
 ## [0.12.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.0...v0.12.1) (2026-12-26)
 
 
