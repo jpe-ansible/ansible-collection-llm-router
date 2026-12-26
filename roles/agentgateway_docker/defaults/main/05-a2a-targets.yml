@@ -39,6 +39,16 @@ agentgateway_docker_a2a_targets:
     backend_path_prefix: /youtrack-clerk/
     host: *agentgateway_docker_hermes_a2a_host
     bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: vikunja-clerk
+    path_prefix: /a2a/hermes/vikunja-clerk/
+    backend_path_prefix: /vikunja-clerk/
+    host: *agentgateway_docker_hermes_a2a_host
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: zammad-clerk
+    path_prefix: /a2a/hermes/zammad-clerk/
+    backend_path_prefix: /zammad-clerk/
+    host: *agentgateway_docker_hermes_a2a_host
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
   - name: youtrack-clerk-eval-medium
     path_prefix: /a2a/hermes/youtrack-clerk-eval-medium/
     backend_path_prefix: /youtrack-clerk-eval-medium/

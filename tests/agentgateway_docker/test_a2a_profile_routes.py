@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 GATEWAY_DEFAULTS = HERE.parents[1] / "roles/agentgateway_docker/defaults/main/00-gateway.yml"
 RELEASES = "https://github.com/agentgateway/agentgateway/releases/download"
 OWN, EVAL, UNROUTED = "youtrack-clerk", "youtrack-clerk-eval-medium", "zammad-ops"
+VIKUNJA, ZAMMAD = "vikunja-clerk", "zammad-clerk"
 BOARD, OTHER_BOARD = "vikunja-clerk-other-agent", "vikunja-clerk-other-agent-two"
 CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "other-agent-two": "trusted",
            "stranger": "untrusted"}
@@ -36,7 +37,8 @@ class Backend(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         path = urlsplit(self.path).path
-        by_path = [name for name in (OWN, EVAL, UNROUTED, BOARD, OTHER_BOARD) if path == f"/{name}" or path.startswith(f"/{name}/")]
+        by_path = [name for name in (OWN, EVAL, UNROUTED, VIKUNJA, ZAMMAD, BOARD, OTHER_BOARD)
+                   if path == f"/{name}" or path.startswith(f"/{name}/")]
         self.reply(by_path[0] if by_path else body.get("params", {}).get("tenant") or "main")
 
     def do_GET(self):
@@ -166,6 +168,14 @@ def rpc(**params):
     ("codex", f"/a2a/hermes/{OWN}/", OWN),
     ("codex", f"/a2a/hermes/{OWN}/a2a/hermes/{OWN}/", OWN),
     ("codex", f"/a2a/hermes/{OWN}", OWN),
+    *((caller, f"/a2a/hermes/{profile}/", profile)
+      for profile in (VIKUNJA, ZAMMAD)
+      for caller, tier in CALLERS.items()
+      if tier == "trusted"),
+    ("stranger", f"/a2a/hermes/{VIKUNJA}/", 403),
+    ("stranger", f"/a2a/hermes/{ZAMMAD}/", 403),
+    (None, f"/a2a/hermes/{VIKUNJA}/", 401),
+    (None, f"/a2a/hermes/{ZAMMAD}/", 401),
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
     ("agent-evals", f"/a2a/hermes/{OWN}/", 403),
     ("other-agent", f"/a2a/hermes/{OWN}/", 403),
