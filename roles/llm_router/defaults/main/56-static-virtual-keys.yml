@@ -88,8 +88,14 @@ _llm_router_static_virtual_keys_core:
            | dryvist.homelab.secret_path(form='field'), '') }}
     priority_tier: 0
     allowed_classes: [local]
-    models: "{{ [llm_router_small_model, llm_router_primary_model] }}"
+    # Home Assistant offers Jarvis as a second assistant beside the local model.
+    models: >-
+      {{ [llm_router_small_model, llm_router_primary_model]
+         + (llm_router_hermes_agent_identities | dict2items
+            | selectattr('value', 'equalto', 'jarvis') | map(attribute='key') | list) }}
     models_authoritative: true
+    # Agent deployments carry only this tag; every model above is served locally.
+    sensitivity_tag: '&sensitivity:public'
   # agentgateway's docs-search MCP tool (agentgateway_docker_docs_mcp_*):
   # embedding calls only, no chat/completion access.
   - alias: agentgateway
