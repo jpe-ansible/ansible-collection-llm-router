@@ -71,12 +71,13 @@ _llm_router_db_model_deletes: >-
   {{ _llm_router_db_model_reverts if llm_router_db_model_revert_untracked | bool
      else _llm_router_db_model_reverts | rejectattr('reason', 'equalto', 'is not tracked in Git') | list }}
 
-# Estate hosts the enabled capability members render, the set the unrendered-
-# backend rule compares against.
+# Estate hosts the enabled capability members and the declared roles' own
+# parameters name, the set the unrendered-backend rule compares against.
 _llm_router_rendered_estate_hosts: >-
   {%- set ns = namespace(hosts=[]) -%}
-  {%- for m in _llm_router_capability_member_params -%}
-  {%- set host = (m.params.api_base | default('', true)) | urlsplit('hostname') -%}
+  {%- for params in _llm_router_capability_member_params | map(attribute='params') | list
+        + llm_router_role_deployments | map(attribute='litellm_params', default={}) | list -%}
+  {%- set host = (params.api_base | default('', true)) | urlsplit('hostname') -%}
   {%- if host and host.endswith('.' ~ llm_router_apex_domain) and host not in ns.hosts -%}
   {%- set ns.hosts = ns.hosts + [host] -%}
   {%- endif -%}
@@ -134,7 +135,8 @@ _llm_router_drift_role_report: >-
   {%- set row = rows | selectattr('model_name', 'equalto', role.role)
         | selectattr('model_info.db_model', 'equalto', true) | first -%}
   {%- set live_model = row.litellm_params.model | default('') -%}
-  {%- set seed_model = (_llm_router_role_params.get(role.model) or {}).get('model', '') -%}
+  {%- set seed_model = (role.litellm_params | default({})).model
+        | default((_llm_router_role_params.get(role.model) or {}).get('model', '')) -%}
   {%- set live_window = row.model_info.max_input_tokens | default(-1) | int -%}
   {%- set seed_window = (_llm_router_role_model_info.get(role.model) or {}).get('max_input_tokens', -1) | int -%}
   {%- if role.model not in _llm_router_role_params -%}

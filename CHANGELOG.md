@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.10.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* meet the Ansible collection requirements ([#66](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/66)) ([5dc119e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/5dc119eb04ce07762f3f39a994755b5163b87875))
+
+
+### Bug Fixes
+
+* **llm_router:** keep every review chain on local models ([#68](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/68)) ([e6766b7](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e6766b7ecad8d7330401153531740cc51ad20ce3))
+
+## [0.9.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* **agentgateway_docker:** give each Hermes agent a route to its own Vikunja clerk ([#62](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/62)) ([a87fbc1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a87fbc1f3325c8ee43150330557baf194c169480))
+* **agentgateway_docker:** name the caller in the access log ([#60](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/60)) ([f941741](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/f9417418daac450cdd8a1672ce952d24394bb649))
+* **agentgateway_docker:** send the evaluation caller to the evaluation clerk only ([#58](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/58)) ([3268e58](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3268e58468c03147f08818d2754ea10bb20d02a1))
+* **agentgateway_docker:** store each caller key as a hash ([#61](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/61)) ([cfec386](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cfec38661f2d3463c498dd22c9ee75a3dbb6724d))
+
+## [0.8.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.3...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* **agentgateway_docker:** add the agentgateway role with its history ([#56](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/56)) ([05de6ad](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/05de6ade995a0d39b6c15b34e15f8fb6f78f9f79))
+* **agentgateway_docker:** describe the options and take the values from the inventory ([a94ad6b](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a94ad6b3da9863de43a2a6756aba1ecfb3a2407f))
+* **agentgateway_docker:** describe the role and use the shared Docker role ([10be590](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/10be5907bcda6f8199f6da43f76b82d2bc84d969))
+* **agentgateway_docker:** give each Hermes profile its own route and callers ([db9b60f](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/db9b60f9ecf8a75656c0e53515a6bc0202362bc0))
+* **agentgateway_docker:** take only messages on routes without a profile ([fd0d9df](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/fd0d9df14ba53e3086de97a48b0b6b5e71d2afda))
+* **llm_router:** let the large role name a model server of its own ([#57](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/57)) ([88130cb](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/88130cb7efa180464e316db44ea2b6bf50e00d13))
+
+
+### Bug Fixes
+
+* **llm_router:** create the service user before its login directory ([#52](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/52)) ([22455bc](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/22455bc30b18af5724a5358e7837f90fe44396ed))
+
 ## [0.7.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.2...v0.7.3) (2026-12-25)
 
 

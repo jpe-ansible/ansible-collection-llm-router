@@ -1,0 +1,900 @@
+---
+# Argument specifications for the llm_router role, so ansible-doc shows the
+# arguments and Ansible checks their types when the role starts. Ansible fills in
+# every option listed here before the first task, so a public option whose default
+# uses a name that a task of this role sets or loads has no entry.
+
+argument_specs:
+  main:
+    short_description: Deploy the LiteLLM proxy router with its model registry, keys and tiers
+    description:
+      - Installs and configures a LiteLLM proxy as the fabric's single
+        OpenAI-compatible front door. Renders its model registry, fallback
+        ladders, guardrails and virtual keys, and seeds the database roles
+        those callers reach through.
+    options:
+      llm_router_user:
+        description: System account that owns the proxy installation and runs the service.
+        type: str
+      llm_router_group:
+        description: Group that owns the proxy installation files.
+        type: str
+      llm_router_home:
+        description: Directory that holds the service account home and state.
+        type: path
+      llm_router_venv:
+        description: Directory of the Python virtual environment the proxy installs into.
+        type: path
+      llm_router_service:
+        description: Name of the systemd unit the role installs, enables and restarts.
+        type: str
+      llm_router_config_dir:
+        description: Directory that holds the rendered proxy configuration and its environment file.
+        type: path
+      llm_router_config_file:
+        description: Path of the rendered LiteLLM configuration file the role manages.
+        type: path
+      llm_router_env_file:
+        description: Path of the environment file the role renders for the proxy service.
+        type: path
+      llm_router_pip_packages:
+        description: Pip requirement lines read from the Renovate-managed requirements file beside the compiled lock.
+        type: list
+      llm_router_uv_package:
+        description: Pinned uv packages installed for the standalone stdio runner used by MCP configuration.
+        type: list
+      llm_router_subdomain:
+        description: Internal subdomain the derived model endpoint names are built from.
+        type: str
+      llm_router_api_port:
+        description: TCP port the proxy API listens on, derived from the shared port registry.
+        type: int
+      llm_router_local_api_url:
+        description: Loopback base URL the on-host checks use to reach the router API.
+        type: str
+      llm_router_light_port:
+        description: Serving port shared by the light and fast tiers, derived from the shared port registry.
+        type: int
+      llm_router_large_port:
+        description: Ollama-compatible serving port of the large tier, derived from the shared port registry.
+        type: int
+      llm_router_llm_fast_base_url:
+        description: Base URL of the optional GPU llm-fast deployment of the light tier.
+        type: str
+      llm_router_llm_fast_accelerator:
+        description: Accelerator label the llm-fast deployment carries on its dashboards.
+        type: str
+      llm_router_llm_light_base_url:
+        description: Base URL of the always-rendered CPU llm-light deployment.
+        type: str
+      llm_router_llm_light_accelerator:
+        description: Accelerator label the llm-light deployment carries.
+        type: str
+      llm_router_cloud_accelerator:
+        description: Accelerator label cloud-hosted deployments carry.
+        type: str
+      llm_router_cpu_pool_backend_urls_by_tier:
+        description: Backend URLs of the CPU pool keyed by registry tier from the tofu inventory.
+        type: dict
+      llm_router_cpu_9b_backend_urls:
+        description: Backend URLs of the cpu-9b tier drawn from the CPU pool map.
+        type: list
+      llm_router_llm_vllm_enabled:
+        description: Switch that keeps the whole vllm tier in or out of this router.
+        type: bool
+      llm_router_vllm_medium_enabled:
+        description: Switch for the medium deployment primary-route rung, independent of the Hermes tier.
+        type: bool
+      llm_router_llm_vllm_base_url:
+        description: Lower-case base URL of the leased vLLM guest resolved at the apex domain.
+        type: str
+      llm_router_llm_vllm_accelerator:
+        description: Accelerator label of the vLLM guest taken from its inventory.
+        type: str
+      llm_router_agent_quota_path:
+        description: Router path the agent-quota pass-through route forwards.
+        type: str
+      llm_router_agent_quota_upstream_base_url:
+        description: Base URL of the upstream quota API the pass-through forwards to.
+        type: str
+      llm_router_agent_quota_upstream_path:
+        description: Path of the upstream quota endpoint the pass-through forwards to.
+        type: str
+      llm_router_apex_domain:
+        description: Apex domain the large-tier and leased-guest names resolve under.
+        type: str
+      llm_router_llm_large_host:
+        description: Permanent serving host name of the large tier.
+        type: str
+      llm_router_llm_large_fqdn:
+        description: Fully qualified name of the large-tier serving host.
+        type: str
+      llm_router_llm_large_base_url:
+        description: Base URL of the large-tier serving gate behind its TLS front.
+        type: str
+      llm_router_llm_large_accelerator:
+        description: Accelerator label the large tier carries.
+        type: str
+      llm_router_llm_large_standby_base_url:
+        description: Base URL of the optional same-model standby sibling for the large tier; empty disables it.
+        type: str
+      llm_router_llm_large_standby_accelerator:
+        description: Accelerator label the large-tier standby sibling carries.
+        type: str
+      llm_router_llm_large_standby_bearer:
+        description: Bearer token the standby sibling accepts, shared with the large-tier gate.
+        type: str
+        no_log: true
+      llm_router_registry_dir:
+        description: Directory of the model registry that is the single source of model names.
+        type: path
+      llm_router_hermes_agent_defaults_dir:
+        description: Defaults directory of the installed hermes_agent collection role.
+        type: path
+      llm_router_serving_roles_dir:
+        description: Role directory of the installed llm_serving serving-profile catalog.
+        type: path
+      llm_router_gpu_profiles_enabled:
+        description: Fail-closed switch for the GPU profiles, turned on per inventory.
+        type: bool
+      llm_router_studio_profiles_enabled:
+        description: Switch for Studio participation in the large tier, subject to its gate.
+        type: bool
+      llm_router_4080_profiles_enabled:
+        description: Opt-in switch for the small lane, which requires the serving probe.
+        type: bool
+      llm_router_gpu_members:
+        description: One record per GPU group member with its profile, endpoint host and serving port.
+        type: list
+      llm_router_gpu_active_profiles:
+        description: Profiles each GPU member serves as its active one.
+        type: list
+      llm_router_gpu_co_resident_profiles:
+        description: Co-resident profiles each GPU member adds beside its active one.
+        type: list
+      llm_router_gpu_audio_members:
+        description: GPU members explicitly opted in to serve the speech profile.
+        type: list
+      llm_router_gpu_profile_accelerators:
+        description: Accelerator label of each GPU profile read from its member inventory.
+        type: dict
+      llm_router_credential_placeholder_values:
+        description: Values a credential may resolve to that are never a real credential.
+        type: list
+      llm_router_hermes_local_models:
+        description: Hermes-fallback rungs over a tier backend reachable directly.
+        type: list
+      llm_router_prefill_window_floor_tokens:
+        description: Minimum context window every prefill-derived cap must clear.
+        type: int
+      llm_router_freellmapi_api_base:
+        description: Base URL of the FreeLLMAPI container from its inventory group, or empty.
+        type: str
+      llm_router_freellmapi_rpm:
+        description: Requests per minute ceiling for the FreeLLMAPI tier.
+        type: int
+      llm_router_freellmapi_tpm:
+        description: Tokens per minute ceiling for the FreeLLMAPI tier.
+        type: int
+      llm_router_freellmapi_max_parallel_requests:
+        description: Concurrency ceiling for the FreeLLMAPI tier.
+        type: int
+      llm_router_openrouter_rpm:
+        description: Per-instance requests per minute ceiling on OpenRouter egress.
+        type: int
+      llm_router_openrouter_tpm:
+        description: Per-instance tokens per minute ceiling on OpenRouter egress.
+        type: int
+      llm_router_openrouter_max_parallel_requests:
+        description: Per-instance concurrency ceiling on OpenRouter egress.
+        type: int
+      llm_router_openrouter_default_order:
+        description: Order band of the metered OpenRouter tier on the shared scale.
+        type: int
+      llm_router_redis_host:
+        description: Host of the shared Redis spend store; empty renders no budget.
+        type: str
+      llm_router_redis_port:
+        description: Port of the shared Redis spend store, derived from the port registry.
+        type: int
+      llm_router_redis_db:
+        description: Redis database number for router budget and cooldown state.
+        type: int
+      llm_router_cache_redis_db:
+        description: Redis database number for the cache and spend client.
+        type: int
+      llm_router_redis_password:
+        description: Password of the shared Redis spend store from the secret store, mandatory.
+        type: str
+        no_log: true
+      llm_router_openrouter_budget_limit:
+        description: Period ceiling on OpenRouter egress in USD; zero renders no budget.
+        type: float
+      llm_router_openrouter_budget_period:
+        description: Period over which the OpenRouter egress ceiling is measured.
+        type: str
+      llm_router_response_cache_ttl:
+        description: Lifetime in seconds of an opt-in response-cache entry in the shared store.
+        type: int
+      llm_router_opencode_base_url:
+        description: Base URL of the OpenCode Go subscription API.
+        type: str
+      llm_router_opencode_default_order:
+        description: Order band of the subscription tier on the shared scale.
+        type: int
+      llm_router_opencode_max_parallel_requests:
+        description: Concurrency ceiling for the OpenCode Go tier.
+        type: int
+      llm_router_opencode_session_prefix:
+        description: Prefix the tier uses for its provider session names.
+        type: str
+      llm_router_opencode_deepseek_zdr_expiry:
+        description: Date the OpenCode DeepSeek zero-data-retention claim expires.
+        type: str
+      llm_router_chatgpt_model:
+        description: Model id of the shared ChatGPT subscription rung and its API-key sibling.
+        type: str
+      llm_router_ci_luna_model:
+        description: Model id of the CI review-only ChatGPT deployment.
+        type: str
+      llm_router_chatgpt_token_dir:
+        description: Directory under the config dir that holds the per-node ChatGPT login.
+        type: path
+      llm_router_chatgpt_holder:
+        description: First router-pool member by inventory name holding the ChatGPT login.
+        type: str
+      llm_router_chatgpt_auth_file_present:
+        description: Whether the holder node has a ChatGPT login file at converge.
+        type: bool
+      llm_router_chatgpt_relay_ready:
+        description: Whether non-holder nodes may relay the subscription rung to the holder.
+        type: bool
+      llm_router_chatgpt_relay_key_env:
+        description: Environment variable name carrying the relay virtual key.
+        type: str
+      llm_router_chatgpt_relay_key:
+        description: Relay virtual key read from the apps secret store for non-holder nodes.
+        type: str
+        no_log: true
+      llm_router_chatgpt_relay_api_base:
+        description: Base URL non-holder nodes relay the subscription rung through, or empty.
+        type: str
+      llm_router_hermes_cloud_rpm:
+        description: Requests per minute ceiling for the hermes-cloud tier.
+        type: int
+      llm_router_hermes_cloud_tpm:
+        description: Tokens per minute ceiling for the hermes-cloud tier.
+        type: int
+      llm_router_hermes_cloud_max_parallel_requests:
+        description: Concurrency ceiling for the hermes-cloud tier.
+        type: int
+      llm_router_hermes_cloud_monthly_budget_period:
+        description: Period over which hermes-cloud monthly budgets are measured.
+        type: str
+      llm_router_hermes_agents:
+        description: Published inventory of guests carrying the hermes-agent tag.
+        type: dict
+      llm_router_hermes_agent_identities:
+        description: Identity each agent guest carries, projected from its host vars.
+        type: dict
+      llm_router_hermes_identity_bearers:
+        description: Bearer token resolved per agent identity from the secret store.
+        type: dict
+        no_log: true
+      llm_router_hermes_agent_timeout:
+        description: Request ceiling in seconds for an agent agentic loop, longer than the shared timeout.
+        type: int
+      llm_router_hermes_agent_context_window:
+        description: Advertised context window of an agent deployment, modest on purpose.
+        type: int
+      llm_router_fallback_excluded_model_pattern:
+        description: Pattern matching model names that are never a fallback target.
+        type: str
+      llm_router_enforce_fallback_model_access:
+        description: Re-check every fallback hop against the calling key model allowlist.
+        type: bool
+      llm_router_rate_limit_retry_names:
+        description: Hermes agent entry points allowed a rate-limit retry above zero.
+        type: list
+      llm_router_guardrails:
+        description: Guardrail definitions the proxy declares in its own config.
+        type: list
+      llm_router_routing_strategy:
+        description: Strategy the router uses to pick among same-name deployments.
+        type: str
+      llm_router_allowed_fails:
+        description: Failures a deployment absorbs before it cools down.
+        type: int
+      llm_router_cooldown_time:
+        description: Seconds a failed deployment stays cooled down.
+        type: int
+      llm_router_enable_tag_filtering:
+        description: Whether the router filters deployments by the key tag constraints.
+        type: bool
+      llm_router_num_retries:
+        description: Retries before a failed primary hands over to its fallback chain.
+        type: int
+      llm_router_request_timeout_seconds:
+        description: Per-attempt request timeout, the middle link of the timeout chain.
+        type: int
+      llm_router_vllm_first_byte_timeout_seconds:
+        description: First-byte budget for the vllm endpoint, overridable by inventory.
+        type: int
+      llm_router_admission_budget_seconds:
+        description: Seconds a rung may spend on admission before handing over.
+        type: int
+      llm_router_local_stream_timeout_seconds:
+        description: First-byte bound on every local rung for admitted requests.
+        type: int
+      llm_router_local_request_timeout_seconds:
+        description: Non-streaming attempt bound on one local rung.
+        type: int
+      llm_router_local_num_retries:
+        description: Attempts per local rung before handing over; none.
+        type: int
+      llm_router_cloud_group_retries:
+        description: Retries a multi-member cloud group spends reaching its next member.
+        type: int
+      llm_router_timeout_retries:
+        description: Router-wide timeout retries; a stalled rung is handed over.
+        type: int
+      llm_router_rate_limit_retries:
+        description: Router-wide rate-limit retries; a 429 is the hand-off signal.
+        type: int
+      llm_router_hermes_rate_limit_retries:
+        description: Rate-limit retries the named Hermes agent entry points spend waiting.
+        type: int
+      llm_router_hermes_local_only_rpm_limit:
+        description: Requests per minute for each local-only Hermes key.
+        type: int
+      llm_router_retry_after_header_ceiling_seconds:
+        description: Longest Retry-After value LiteLLM honours.
+        type: int
+      llm_router_retry_after_seconds:
+        description: Minimum sleep between rate-limit retries, from the shared constant.
+        type: int
+      llm_router_retry_max_delay_seconds:
+        description: Backoff ceiling that keeps retry_after from being clamped.
+        type: int
+      llm_router_rate_limit_allowed_fails:
+        description: Rate-limit failures absorbed before a deployment cools down.
+        type: int
+      llm_router_timeout_allowed_fails:
+        description: Failures of any type a deployment may have before a timeout parks it.
+        type: int
+      llm_router_db_host:
+        description: Host of the Postgres store for learned routing state; empty disables it.
+        type: str
+      llm_router_db_port:
+        description: Port of the Postgres store, derived from the port registry.
+        type: int
+      llm_router_db_name:
+        description: Database name the router uses in the Postgres cluster.
+        type: str
+      llm_router_db_user:
+        description: Login user the router dials in the Postgres cluster.
+        type: str
+      llm_router_db_password:
+        description: Password of the router database login from the apps secret store.
+        type: str
+        no_log: true
+      llm_router_db_max_idle_connection_lifetime:
+        description: Seconds an idle pooled connection may live before the client recycles it.
+        type: int
+      llm_router_pg_connection_budget:
+        description: The router fleet share of the shared cluster max_connections.
+        type: int
+      llm_router_num_workers:
+        description: Uvicorn worker processes per router instance.
+        type: int
+      llm_router_db_connection_pool_limit:
+        description: Per-instance connection pool limit derived from the fleet budget.
+        type: int
+      llm_router_store_model_in_db:
+        description: Whether role deployments live in the database beside rendered entries.
+        type: bool
+      llm_router_disable_spend_logs:
+        description: Whether per-request spend logging is off.
+        type: bool
+      llm_router_disable_error_logs:
+        description: Whether failed requests are kept out of the request log.
+        type: bool
+      llm_router_spend_logs_retention_period:
+        description: How long spend-log rows are kept before pruning.
+        type: str
+      llm_router_spend_logs_retention_interval:
+        description: Cadence of the spend-log retention job.
+        type: str
+      llm_router_store_prompts_in_spend_logs:
+        description: Whether prompts and responses are stored in the spend-log rows.
+        type: bool
+      llm_router_seed_mode:
+        description: Whether router settings seed once in initial mode or every converge in rebuild.
+        type: str
+      llm_router_jwt_mapping_table:
+        description: Name of the JWT mapping table that the pre-created index belongs to.
+        type: str
+      llm_router_jwt_unique_columns:
+        description: Columns of the pre-created unique JWT index.
+        type: list
+      llm_router_jwt_unique_index:
+        description: Name of the pre-created unique JWT index.
+        type: str
+      llm_router_pinned_litellm_version:
+        description: LiteLLM version pinned by the role requirement lines.
+        type: str
+      llm_router_background_health_checks:
+        description: Whether active background health probes run for eligible tiers.
+        type: bool
+      llm_router_health_check_interval:
+        description: Seconds between background health-check probes.
+        type: int
+      llm_router_subagent_public_enabled:
+        description: Opt-in switch for the public subagent alias and its grants.
+        type: bool
+      llm_router_subagent_public_name:
+        description: Name of the opt-in public subagent alias.
+        type: str
+      llm_router_liveness_path:
+        description: Liveness probe path projected from the published inventory.
+        type: str
+      llm_router_readiness_path:
+        description: Readiness probe path projected from the published inventory.
+        type: str
+      llm_router_probe_timeout:
+        description: Seconds an unreachable probe endpoint may cost a converge.
+        type: int
+      llm_router_probe_completion_tokens:
+        description: Completion tokens a probe request asks for.
+        type: int
+      llm_router_member_completion_tokens:
+        description: Completion tokens a member probe needs to cover thinking before text.
+        type: int
+      llm_router_probe_model_list_urls:
+        description: Model-listing endpoint URLs keyed by provider then tier.
+        type: dict
+      llm_router_vllm_precheck_passed:
+        description: Whether the vllm load-and-serve probe passed at converge.
+        type: bool
+      llm_router_vllm_precheck_held_models:
+        description: Upstream ids the vllm probe holds back from rendering.
+        type: list
+      llm_router_studio_precheck_passed:
+        description: Whether the Studio load-and-serve probe passed at converge.
+        type: bool
+      llm_router_seed_request_timeout:
+        description: Seconds one request of the role to the router may take.
+        type: int
+      llm_router_rebuild_roles:
+        description: Live role names to delete and recreate from Git in one converge.
+        type: list
+      llm_router_rotate_key_aliases:
+        description: Key aliases whose live key is deleted and re-minted this converge.
+        type: list
+      llm_router_hermes_clerk_caller_key_aliases:
+        description: Caller keys allowed the locked clerk models without clerk MCP grants.
+        type: list
+      llm_router_app_mcp_server_ids:
+        description: App MCP server ids trusted hub and app-agent tiers own.
+        type: list
+      llm_router_app_mcp_pending_clerk_route:
+        description: Non-app keys that hold app MCP servers.
+        type: list
+      llm_router_serve_roster_keys:
+        description: Whether this host serves roster keys, true only on router hosts.
+        type: bool
+      llm_router_priority_tiers:
+        description: Priority tier rows with their team ids and scheduling priorities.
+        type: list
+      llm_router_tier_2_timeout_seconds:
+        description: Request timeout tier-2 keys run under, from the shared budget.
+        type: int
+      llm_router_tier_2_keepalive_seconds:
+        description: Keepalive interval tier-2 connections use.
+        type: int
+      llm_router_priority_key_tiers:
+        description: Priority tier each consumer alias joins when its key declares none.
+        type: dict
+      llm_router_priority_default_tier:
+        description: Tier a key joins when neither it nor the map names one.
+        type: int
+      llm_router_priority_policy_by_tier:
+        description: Per-tier policy of tags and router settings for keys and role deployments.
+        type: dict
+      llm_router_untrusted_classify_enabled:
+        description: Whether untrusted-tier request text is classified before routing.
+        type: bool
+      llm_router_untrusted_classify_model:
+        description: Local-only role that classifies untrusted request text.
+        type: str
+      llm_router_untrusted_classify_url:
+        description: Loopback chat-completions URL the classify call uses with the master key.
+        type: str
+      llm_router_untrusted_classify_max_chars:
+        description: Maximum characters per classify chunk.
+        type: int
+      llm_router_untrusted_classify_overlap_chars:
+        description: Characters consecutive chunks overlap so boundary spans are seen whole.
+        type: int
+      llm_router_untrusted_classify_max_chunks:
+        description: Most chunks a request may need before it is refused.
+        type: int
+      llm_router_untrusted_classify_timeout_seconds:
+        description: Seconds one classify call may take before a retry, then refusal.
+        type: int
+      llm_router_hermes_vikunja_clerk_variants_enabled:
+        description: Opt-in keeping all per-role clerk routing and grants behind one switch.
+        type: bool
+      llm_router_vikunja_clerk_key_policy:
+        description: Clerk policy of aliases, roles and grants projected from its static data.
+        type: dict
+      llm_router_acceptance_candidates_enabled:
+        description: Opt-in publishing candidate routes for acceptance runs.
+        type: bool
+      llm_router_acceptance_weak_model:
+        description: Consumer-selected weak alias adding a weak candidate; empty adds none.
+        type: str
+      llm_router_acceptance_candidate_aliases:
+        description: Aliases acceptance candidate routes are published for.
+        type: list
+      llm_router_acceptance_candidate_agents:
+        description: Agent profiles receiving candidate aliases in acceptance runs.
+        type: dict
+      llm_router_tracker_agent_caller_check_enabled:
+        description: Opt-in live check that each caller reaches its named clerk agent.
+        type: bool
+      llm_router_tracker_agent_inbox_project_id:
+        description: Project the caller-check task is created in when the check runs.
+        type: str
+      llm_router_tracker_agent_caller_rows:
+        description: Caller, model and expected outcome rows of the tracker agent check.
+        type: list
+      llm_router_hermes_slack_clerk_key_enabled:
+        description: Opt-in keeping every Slack clerk caller variant and grant behind one switch.
+        type: bool
+      llm_router_hermes_slack_clerk_variants_enabled:
+        description: Opt-in publishing the per-role Slack clerk alias variants.
+        type: bool
+      llm_router_slack_clerk_key_policy:
+        description: Slack clerk policy of default aliases, roles and grants.
+        type: dict
+      llm_router_d1_class_order:
+        description: Class order the ladder walks, local first and retaining last.
+        type: list
+      llm_router_d1_auto_router_classifier_type:
+        description: How the complexity router picks a tier.
+        type: str
+      llm_router_d1_auto_router_classifier_max_output_tokens:
+        description: Output ceiling leaving room for the classifier reasoning.
+        type: int
+      llm_router_d1_auto_router_classifier_timeout_ms:
+        description: Milliseconds the tier-selection call may take.
+        type: int
+      llm_router_local_registry_tiers:
+        description: Registry tier names counted as local by the projections.
+        type: list
+      llm_router_privacy_grants_template:
+        description: Template that lists the keys and teams whose grants break their privacy class.
+        type: path
+      llm_router_default_team_id:
+        description: Team id default keys and teams are seeded under.
+        type: str
+      llm_router_liveness_retries:
+        description: Liveness attempts before the play fails on a slow startup.
+        type: int
+      llm_router_liveness_delay:
+        description: Seconds between liveness attempts.
+        type: int
+      llm_router_price_map_reload_hours:
+        description: Hours between LiteLLM model cost map reloads.
+        type: int
+      llm_router_price_map_url:
+        description: Optional URL override for the model cost map.
+        type: str
+      llm_router_master_key:
+        description: Master key of the proxy from the environment, mandatory.
+        type: str
+        no_log: true
+      llm_router_llm_large_bearer:
+        description: Bearer token the large-tier gate accepts, from the environment.
+        type: str
+        no_log: true
+      llm_router_zcode_usage_api_key:
+        description: Upstream key for the plan-usage pass-through, sent raw; empty renders nothing.
+        type: str
+        no_log: true
+      llm_router_zcode_usage_path:
+        description: Router path prefix of the vendor plan-usage pass-through routes.
+        type: str
+      llm_router_zcode_usage_endpoints:
+        description: Usage pass-through routes with their upstream targets.
+        type: list
+      llm_router_agent_quota_reader_token_env:
+        description: Environment variable name carrying the quota reader token.
+        type: str
+      llm_router_agent_quota_reader_token:
+        description: Reader token for the agent-quota pass-through from store then environment.
+        type: str
+        no_log: true
+      llm_router_light_api_key:
+        description: Placeholder API key the no-auth light backends accept.
+        type: str
+        no_log: true
+      llm_router_prometheus_enabled:
+        description: Whether the authenticated Prometheus metrics endpoint is on.
+        type: bool
+      llm_router_alert_webhook_topic:
+        description: Notification hub topic alerts post to; empty renders no alerting.
+        type: str
+      llm_router_alert_webhook_url:
+        description: Full ntfy URL alerts post to, derived from the topic.
+        type: str
+      llm_router_alert_types:
+        description: Alert types the router emits to the webhook sink.
+        type: list
+      llm_router_alert_type_config:
+        description: Per-type alert behavior such as digest mode and its interval.
+        type: dict
+      llm_router_log_level:
+        description: Level LiteLLM loggers run at; debug is refused as data exposure.
+        type: str
+      llm_router_llm_fast_enabled:
+        description: Whether the optional llm-fast tier deployment is advertised.
+        type: bool
+      llm_router_large_passthrough_enabled:
+        description: Whether every model the serving gate advertises is exposed untuned.
+        type: bool
+      llm_router_local_max_parallel_requests:
+        description: In-flight requests a local deployment admits per instance unless the model sets its own.
+        type: int
+      llm_router_passthrough_max_parallel_requests:
+        description: In-flight requests the passthrough tier admits; zero removes the cap.
+        type: int
+      llm_router_local_only_key_aliases:
+        description: Aliases of keys reaching local models only, errored while local is busy.
+        type: list
+      llm_router_trace_environment:
+        description: Deployment environment label on every router span.
+        type: str
+      llm_router_otel_resource_attributes:
+        description: Resource attributes every span of the router starts with.
+        type: dict
+      llm_router_benchmark_trace_fields:
+        description: Benchmark variables the pre-call hook validates on spans.
+        type: list
+      llm_router_trace_fields:
+        description: Attribution fields callers may set in request metadata.
+        type: list
+      llm_router_trace_span_metadata_keys:
+        description: Metadata keys forwarded onto spans with the requester prefix.
+        type: list
+      llm_router_oidc_client_id:
+        description: Client id the proxy registers with the OIDC provider.
+        type: str
+      llm_router_oidc_issuer_base:
+        description: Base URL of the Authelia OIDC provider on the shared auth host.
+        type: str
+      llm_router_oidc_authorization_endpoint:
+        description: Authorization endpoint derived from the issuer base.
+        type: str
+      llm_router_oidc_token_endpoint:
+        description: Token endpoint derived from the issuer base.
+        type: str
+      llm_router_oidc_userinfo_endpoint:
+        description: Userinfo endpoint derived from the issuer base.
+        type: str
+      llm_router_oidc_client_secret:
+        description: OIDC client credential from the secret store, not mandatory.
+        type: str
+        no_log: true
+      llm_router_oidc_enabled:
+        description: Whether SSO is on, following the client secret rather than a switch.
+        type: bool
+      llm_router_oidc_proxy_base_url:
+        description: Public base URL of the proxy the callback redirects to.
+        type: str
+      llm_router_oidc_user_id_attribute:
+        description: Claim mapping the signed-in user identity.
+        type: str
+      llm_router_oidc_scope:
+        description: OIDC scopes the proxy requests at login.
+        type: str
+      llm_router_price_map_rates_url:
+        description: URL of the cost map matching the pinned LiteLLM version.
+        type: str
+      llm_router_price_map_rates_file:
+        description: Local snapshot path overriding the fetched cost map; empty fetches.
+        type: path
+      llm_router_price_map_rates_document_valid_when:
+        description: Condition the fetched or local cost map document must satisfy.
+        type: str
+      llm_router_price_rates:
+        description: Rates per model that the role reads from the cost map.
+        type: dict
+      llm_router_ui_settings_baseline:
+        description: Git baseline of database-backed UI settings, comparison only.
+        type: dict
+      llm_router_drift_key_git_file:
+        description: Defaults file owning the Git baseline of virtual keys.
+        type: path
+      llm_router_drift_workstation_key_git_file:
+        description: Defaults file owning the Git baseline of workstation keys.
+        type: path
+      llm_router_drift_router_settings_git_file:
+        description: Template owning the Git baseline of router settings.
+        type: path
+      llm_router_drift_ui_settings_git_file:
+        description: Defaults file owning the Git baseline of UI settings.
+        type: path
+      llm_router_drift_key_page_size:
+        description: Keys fetched per page when the drift check lists live keys.
+        type: int
+      llm_router_drift_state_file:
+        description: State file the drift check compares live state against.
+        type: path
+      llm_router_drift_env_marker_values:
+        description: Resolved values posted for environment markers in config; never a credential.
+        type: dict
+      llm_router_db_model_revert_untracked:
+        description: >-
+          Whether a converge deletes database rows added outside Git; rows that
+          shadow an alias or a config deployment are always deleted.
+        type: bool
+      llm_router_db_model_estate_delete_cap:
+        description: Largest estate delete batch a converge may perform before failing closed.
+        type: int
+      llm_router_mcp_zammad_url:
+        description: HTTP URL of the Zammad MCP server from the local secret store.
+        type: str
+      llm_router_mcp_zammad_http_token:
+        description: Service token the Zammad MCP server authenticates with.
+        type: str
+        no_log: true
+      llm_router_mcp_slack_bot_token:
+        description: Bot token the Slack MCP server runs with from the secret store.
+        type: str
+        no_log: true
+      llm_router_next_ai_drawio_router_key:
+        description: Router key the drawio app agent authenticates with.
+        type: str
+        no_log: true
+      llm_router_mcp_slack_enabled:
+        description: Whether the Slack MCP server exists, following its bot token.
+        type: bool
+      llm_router_mcp_next_ai_drawio_activation_enabled:
+        description: Whether drawio MCP registration is requested independently of the app key.
+        type: bool
+      llm_router_mcp_next_ai_drawio_port_ready:
+        description: Whether the drawio probe found its listener ready.
+        type: bool
+      llm_router_mcp_next_ai_drawio_server_id:
+        description: Stable server id of the drawio MCP server grants use.
+        type: str
+      llm_router_mcp_next_ai_drawio_url:
+        description: URL of the published drawio MCP listener from its inventory group.
+        type: str
+      llm_router_mcp_next_ai_drawio_allowed_tools:
+        description: Tools the drawio MCP server may expose.
+        type: list
+      llm_router_mcp_crawl4ai_enabled:
+        description: Whether the Crawl4AI web-fetch server registers.
+        type: bool
+      llm_router_mcp_crawl4ai_server_id:
+        description: Stable server id of the Crawl4AI MCP server grants use.
+        type: str
+      llm_router_mcp_crawl4ai_url:
+        description: URL of the Crawl4AI guest through its inventory group and published port.
+        type: str
+      llm_router_mcp_crawl4ai_api_token:
+        description: Bearer token the Crawl4AI API requires, from the apps secret.
+        type: str
+        no_log: true
+      llm_router_mcp_crawl4ai_allowed_tools:
+        description: Tools the Crawl4AI server may expose, defaulting to the one reader.
+        type: list
+      llm_router_slack_team_id:
+        description: Workspace id resolved from the Slack auth test call at converge time.
+        type: str
+      llm_router_mcp_zammad_server_id:
+        description: Stable server id of the Zammad MCP server grants use.
+        type: str
+      llm_router_mcp_slack_server_id:
+        description: Stable server id of the Slack MCP server grants use.
+        type: str
+      llm_router_mcp_zammad_allowed_tools:
+        description: Tools the Zammad MCP server may expose.
+        type: list
+      llm_router_mcp_slack_allowed_tools:
+        description: Tools the Slack MCP server may expose.
+        type: list
+      llm_router_mcp_default_object_permission:
+        description: Explicit deny every router-managed key starts with.
+        type: dict
+      llm_router_mcp_hermes_object_permission:
+        description: MCP service grants the Hermes profile keys receive.
+        type: dict
+      llm_router_mcp_zammad_command:
+        description: Executable LiteLLM launches the Zammad MCP server with.
+        type: path
+      llm_router_mcp_zammad_args:
+        description: Arguments launching the pinned Zammad MCP server package.
+        type: list
+      llm_router_mcp_slack_command:
+        description: Executable LiteLLM launches the Slack MCP server with.
+        type: path
+      llm_router_mcp_slack_args:
+        description: Arguments launching the pinned Slack MCP server package.
+        type: list
+      llm_router_vikunja_clerk_bot_roles:
+        description: Clerk bot roles each app tier row may select.
+        type: list
+      llm_router_vikunja_agent_tool_names:
+        description: Every tool name the Vikunja agent multiplex exposes.
+        type: list
+      llm_router_vikunja_agent_narrow_roles:
+        description: Roles whose bot offers only a narrow tool subset.
+        type: list
+      llm_router_vikunja_agent_narrow_dropped_tools:
+        description: Tools the narrow Vikunja bot roles drop.
+        type: list
+      llm_router_vikunja_agent_tools_by_role:
+        description: Tool list overrides per Vikunja role; a role absent from it keeps the default tools.
+        type: dict
+      llm_router_vikunja_agent_allowed_params:
+        description: Task update fields the router lets a clerk set, description excluded.
+        type: dict
+      llm_router_app_agent_semaphore_mcp_version:
+        description: Pinned version of the semaphore MCP package the app agents launch.
+        type: str
+      llm_router_slack_clerk_post_channels:
+        description: Comma-separated channel ids the Slack clerk add-message tool posts to.
+        type: str
+      llm_router_app_agent_tiers:
+        description: Rows of app MCP server tiers with their token fields and tools.
+        type: list
+      llm_router_vikunja_clerk_app_tiers:
+        description: Tracker bot tiers, each with its own bearer and tool set.
+        type: list
+      llm_router_slack_clerk_app_tiers:
+        description: Slack clerk tiers sharing one read and one write token.
+        type: list
+      llm_router_app_agent_trusted_tiers:
+        description: Tier names whose keys may only go to trusted roster entries.
+        type: list
+      llm_router_app_agent_probe_vikunja_forbidden_project_id:
+        description: Project outside the read allowlist the forbidden-project probe uses.
+        type: str
+      llm_router_app_agent_vikunja_read_allowlist:
+        description: Project ids the read token allows, published by the apps converge.
+        type: list
+      llm_router_app_agent_vikunja_mcp_version_default:
+        description: Default npm version of the Vikunja MCP the app agent launches.
+        type: str
+
+  10-llm-router-syslog:
+    short_description: Forward the router's journal to the log collector
+    description:
+      - Installs the rsyslog ruleset for the router's journal. It runs as a play of
+        its own, so a missing collector port stops this play and not the router.
+    options:
+      llm_router_syslog_route_enabled:
+        description: Whether the rsyslog ruleset forwards the journal to the LLM index.
+        type: bool
+      llm_router_syslog_rsyslog_config_path:
+        description: Path of the numbered rsyslog drop-in for the router journal.
+        type: path
+      llm_router_syslog_host:
+        description: Hostname of the syslog collector the route forwards to.
+        type: str
+      llm_router_syslog_port:
+        description: Port of the dedicated LLM syslog route from tofu constants.
+        type: int
+      llm_router_syslog_queue_max_disk_space:
+        description: Disk space the spooling queue may use while the collector is unreachable.
+        type: str
+      llm_router_syslog_index:
+        description: Intended index of the router syslog lines, documentation only.
+        type: str
+      llm_router_syslog_sourcetype:
+        description: Intended sourcetype of the router syslog lines, documentation only.
+        type: str

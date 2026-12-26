@@ -1,0 +1,271 @@
+---
+argument_specs:
+  main:
+    short_description: Run agentgateway with Docker Compose
+    description: >-
+      One proxy in front of MCP servers, agents and a memory service. The defaults
+      are in C(defaults/main/). Values that the role computes have no entry.
+    options:
+      # Gateway
+      agentgateway_docker_image:
+        description: Image of the gateway, pinned to a tag and a digest.
+        type: str
+      agentgateway_docker_container_name:
+        description: Name of the gateway's container.
+        type: str
+      agentgateway_docker_restart_policy:
+        description: Restart policy of every container in the Compose project.
+        type: str
+      agentgateway_docker_data_dir:
+        description: Directory of the Compose project and its configuration on the host.
+        type: path
+      agentgateway_docker_container_gid:
+        description: Group that may read the mounted secret files.
+        type: str
+      agentgateway_docker_proxy_port:
+        description: Port of the proxy.
+        type: int
+      agentgateway_docker_admin_port:
+        description: Port of the admin interface.
+        type: int
+      agentgateway_docker_metrics_port:
+        description: Port of the metrics endpoint.
+        type: int
+      agentgateway_docker_otlp_endpoint:
+        description: OTLP endpoint that receives the traces.
+        type: str
+      agentgateway_docker_trace_sampling:
+        description: Sampling expression for the traces.
+        type: str
+      # Callers and routes
+      agentgateway_docker_mcp_route_auth_mode:
+        description: How a capability route checks the caller's key.
+        type: str
+      agentgateway_docker_mcp_targets:
+        description: Remote MCP servers with the name, the address and the credential of each one.
+        type: list
+        elements: dict
+        no_log: true
+      agentgateway_docker_proxied_mcp_targets:
+        description: Remote MCP servers that check a key of their own before the gateway's credential is added.
+        type: list
+        elements: dict
+        no_log: true
+      agentgateway_docker_dify_mcp_targets:
+        description: MCP servers of Dify apps, each with C(name) and C(url).
+        type: list
+        elements: dict
+        no_log: true
+      agentgateway_docker_signed_webhook_routes:
+        description: Webhook relays with C(name), C(host), C(backend_path) and C(signature_header).
+        type: list
+        elements: dict
+      agentgateway_docker_a2a_targets:
+        description: Agents behind the gateway with the route, the address and the callers of each one.
+        type: list
+        elements: dict
+        no_log: true
+      agentgateway_docker_hermes_a2a_token:
+        description: Token that the gateway sends to the Hermes agent.
+        type: str
+        no_log: true
+      agentgateway_docker_facade_enabled:
+        description: Serve the agents under one path.
+        type: bool
+      agentgateway_docker_facade_path:
+        description: Path of that route.
+        type: str
+      agentgateway_docker_facade_callers:
+        description: Callers of that route.
+        type: list
+        elements: str
+      agentgateway_docker_owner_exceptions:
+        description: MCP servers that may have no owner, each with C(name), C(reason) and C(cutover_task).
+        type: list
+        elements: dict
+      agentgateway_docker_caller_credential_headers:
+        description: Request headers that the gateway removes before it calls a backend.
+        type: list
+        elements: str
+      # Qdrant
+      agentgateway_docker_qdrant_mcp_enabled:
+        description: Run the MCP server for the vector store.
+        type: bool
+      agentgateway_docker_qdrant_mcp_image:
+        description: Image of the Python sidecars, pinned to a tag and a digest.
+        type: str
+      agentgateway_docker_qdrant_mcp_version:
+        description: Version of the MCP server package.
+        type: str
+      agentgateway_docker_qdrant_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_qdrant_mcp_collection:
+        description: Collection that holds the memories.
+        type: str
+      agentgateway_docker_qdrant_url:
+        description: Address of the vector store.
+        type: str
+      # Documentation search
+      agentgateway_docker_docs_mcp_enabled:
+        description: Run the MCP server for the documentation.
+        type: bool
+      agentgateway_docker_docs_mcp_fastmcp_version:
+        description: Version of FastMCP in this sidecar.
+        type: str
+      agentgateway_docker_mcp_sidecar_httpx_version:
+        description: Version of httpx in the Python sidecars.
+        type: str
+      agentgateway_docker_docs_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_docs_mcp_collection:
+        description: Collection that holds the documentation.
+        type: str
+      agentgateway_docker_docs_mcp_router_base_url:
+        description: Address of the model router that computes the embeddings.
+        type: str
+      agentgateway_docker_docs_mcp_embed_model:
+        description: Name of the embedding model on that router.
+        type: str
+      # Nautobot
+      agentgateway_docker_nautobot_mcp_enabled:
+        description: Run the MCP server for Nautobot.
+        type: bool
+      agentgateway_docker_nautobot_mcp_fastmcp_version:
+        description: Version of FastMCP in this sidecar.
+        type: str
+      agentgateway_docker_nautobot_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_nautobot_url:
+        description: Address of Nautobot.
+        type: str
+      agentgateway_docker_nautobot_read_token:
+        description: Token with read access. Empty leaves the server out.
+        type: str
+        no_log: true
+      agentgateway_docker_nautobot_openapi_enabled:
+        description: Offer the operations of Nautobot's own API as tools.
+        type: bool
+      agentgateway_docker_nautobot_openapi_operations:
+        description: Operations that become tools.
+        type: list
+        elements: str
+      # Homebox
+      agentgateway_docker_homebox_mcp_enabled:
+        description: Run the MCP server for Homebox.
+        type: bool
+      agentgateway_docker_homebox_mcp_fastmcp_version:
+        description: Version of FastMCP in this sidecar.
+        type: str
+      agentgateway_docker_homebox_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_homebox_url:
+        description: Address of Homebox.
+        type: str
+      agentgateway_docker_homebox_read_token:
+        description: API key. Empty leaves the server out.
+        type: str
+        no_log: true
+      # Vikunja
+      agentgateway_docker_vikunja_mcp_enabled:
+        description: Run the MCP server with read access.
+        type: bool
+      agentgateway_docker_vikunja_mcp_image:
+        description: Image of the bridge from stdio to HTTP.
+        type: str
+      agentgateway_docker_vikunja_mcp_version:
+        description: Version of the MCP server package.
+        type: str
+      agentgateway_docker_vikunja_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_vikunja_mcp_session_timeout_ms:
+        description: Idle time in milliseconds before a session ends.
+        type: int
+      agentgateway_docker_vikunja_url:
+        description: Address of the API, with C(/api/v1) at its end.
+        type: str
+      agentgateway_docker_vikunja_read_token:
+        description: Token with read access. Empty leaves the server out.
+        type: str
+        no_log: true
+      agentgateway_docker_vikunja_clerk_enabled:
+        description: Run the MCP server of the task clerk.
+        type: bool
+      agentgateway_docker_vikunja_clerk_image:
+        description: Image of the clerk's server, pinned to a tag and a digest.
+        type: str
+      agentgateway_docker_vikunja_clerk_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_vikunja_clerk_api_token:
+        description: API token of the clerk.
+        type: str
+        no_log: true
+      agentgateway_docker_vikunja_clerk_http_token:
+        description: Token that a client sends to the clerk's server.
+        type: str
+        no_log: true
+      # Metrics, tickets and mail
+      agentgateway_docker_victoriametrics_mcp_image:
+        description: Image of the MCP server for metrics, pinned to a tag and a digest.
+        type: str
+      agentgateway_docker_victoriametrics_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_victoriametrics_url:
+        description: Address of the metrics store.
+        type: str
+      agentgateway_docker_zammad_mcp_image:
+        description: Image of the MCP server for Zammad, pinned to a tag and a digest.
+        type: str
+      agentgateway_docker_zammad_mcp_port:
+        description: Port inside the Compose network.
+        type: int
+      agentgateway_docker_zammad_url:
+        description: Address of Zammad. Empty leaves the server out.
+        type: str
+      agentgateway_docker_agentmail_mcp_url:
+        description: Address of the AgentMail server.
+        type: str
+      agentgateway_docker_agentmail_key:
+        description: API key for AgentMail. Empty leaves the server out.
+        type: str
+        no_log: true
+      agentgateway_docker_agentmail_denied_tools:
+        description: Tools of AgentMail that no caller gets.
+        type: list
+        elements: str
+      # Duet
+      agentgateway_docker_duet_enabled:
+        description: Serve the MCP servers to Duet.
+        type: bool
+      agentgateway_docker_duet_access_team_domain:
+        description: Team domain of the access provider. Empty leaves the route out.
+        type: str
+      agentgateway_docker_duet_access_audience:
+        description: Audience tag of the access application. Empty leaves the route out.
+        type: str
+      agentgateway_docker_mcp_catalog_duet_flags:
+        description: MCP servers that Duet doesn't get, each with the value C(false).
+        type: dict
+      # Hindsight
+      agentgateway_docker_hindsight_enabled:
+        description: Serve the memory service.
+        type: bool
+      agentgateway_docker_hindsight_host:
+        description: Host name of the memory service.
+        type: str
+      agentgateway_docker_hindsight_port:
+        description: Port of the memory service.
+        type: int
+      agentgateway_docker_hindsight_api_key:
+        description: Tenant key of the memory service. Empty leaves the route out.
+        type: str
+        no_log: true
+      agentgateway_docker_hindsight_route_prefix:
+        description: Path of the route.
+        type: str

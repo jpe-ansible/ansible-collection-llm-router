@@ -26,8 +26,8 @@ llm_router_mcp_next_ai_drawio_enabled: >-
      and (llm_router_next_ai_drawio_router_key | default('') | trim | length > 0) }}
 llm_router_mcp_next_ai_drawio_server_id: drawio
 llm_router_mcp_next_ai_drawio_url: >-
-  http://{{ hostvars[groups['next_ai_drawio_group'][0]].container_ip }}:{{
-  hostvars['localhost'].tofu_data.constants.service_ports.next_ai_drawio_mcp }}/mcp
+  http://{{ hostvars[groups['next_ai_drawio_group'][0] | default('')].container_ip | default('') }}:{{
+  hostvars['localhost'].tofu_data.constants.service_ports.next_ai_drawio_mcp | default('') }}/mcp
 llm_router_mcp_next_ai_drawio_allowed_tools:
   - start_session
   - create_new_diagram

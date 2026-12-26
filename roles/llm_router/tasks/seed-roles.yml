@@ -88,7 +88,8 @@
       # Git seed target on the row, so a /v2/model/info reader can tell an
       # Admin UI retarget from the seed.
       model_info: "{{ _llm_router_role_model_info[item.model] | combine({'seed_model': item.model,
-        'priority_policy': item.provenance}) }}"
+        'priority_policy': item.provenance,
+        'disable_background_health_check': item.role in llm_router_unprobed_roles}) }}"
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   # Absent roles whose TARGET the proxy actually serves. A credential-gated
@@ -143,7 +144,8 @@
       model_name: "{{ item.role }}"
       litellm_params: "{{ item.params }}"
       model_info: "{{ _llm_router_role_model_info[item.model] | combine({'seed_model': item.model,
-        'priority_policy': item.provenance}) }}"
+        'priority_policy': item.provenance,
+        'disable_background_health_check': item.role in llm_router_unprobed_roles}) }}"
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   loop: "{{ _llm_router_role_entries_to_rebuild }}"
