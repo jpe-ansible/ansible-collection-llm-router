@@ -126,6 +126,10 @@ llm_router_alert_type_config:
 # Debug is refused: --detailed_debug and set_verbose raise EVERY logger to
 # DEBUG, which on a proxy that carries prompts is a data-exposure change.
 llm_router_log_level: INFO
+# Address the proxy listens on.
+llm_router_listen_host: "0.0.0.0"
+# Serve only the model API: no admin UI, API reference or OpenAPI schema.
+llm_router_api_only: false
 
 # Whether the router advertises the optional llm-fast tier deployment. The
 # inventory can disable it while the CPU llm-light deployment remains active.
