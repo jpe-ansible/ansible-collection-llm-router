@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.0...v0.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **agentgateway:** keep a Hermes agent's memory bank name in the memory route ([#73](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/73)) ([3d098eb](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3d098ebd72ba9972961cc8f7030b1b635ae4e255))
+
 ## [0.12.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.11.0...v0.12.0) (2026-12-26)
 
 
