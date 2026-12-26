@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.2...v0.13.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** let Home Assistant's key call its agent ([#76](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/76)) ([1d55acd](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1d55acd1689bedf0f43a9d8320928a9bf551571a))
+* **llm_router:** open every model to Open WebUI's key ([#78](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/78)) ([448bc24](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/448bc24557abcfedd60f7ffe7ddd3241f5759861))
+
 ## [0.12.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.1...v0.12.2) (2026-12-26)
 
 
