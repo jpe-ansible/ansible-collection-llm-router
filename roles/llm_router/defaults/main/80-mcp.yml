@@ -37,7 +37,7 @@ llm_router_mcp_next_ai_drawio_allowed_tools:
   - get_shape_library
 # The Crawl4AI web-fetch server registers only while its flag is on. The URL
 # addresses the crawl4ai guest through its inventory group and the crawl4ai
-# role's published API port. Only the locked web-reader profile key holds it.
+# role's published API port. The locked web-reader, Donna, and Pepper keys hold it.
 llm_router_mcp_crawl4ai_enabled: true
 llm_router_mcp_crawl4ai_server_id: crawl4ai
 llm_router_mcp_crawl4ai_url: >-
