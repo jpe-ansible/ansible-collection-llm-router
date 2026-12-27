@@ -2,7 +2,15 @@
 - name: Materialize the router assertion roots
   ansible.builtin.import_tasks: assertion-roots.yml
 
+# Scope resolution, priority tiers and caller trust all walk the same declarations.
+- name: Materialize virtual-key declarations
+  ansible.builtin.set_fact:
+    _llm_router_m_declared_virtual_keys: "{{ _llm_router_declared_virtual_keys }}"
+  no_log: true
+
 - name: Materialize resolved virtual-key scopes
   ansible.builtin.set_fact:
     _llm_router_m_virtual_keys: "{{ _llm_router_virtual_keys_source }}"
+  vars:
+    _llm_router_declared_virtual_keys: "{{ _llm_router_m_declared_virtual_keys }}"
   no_log: true
