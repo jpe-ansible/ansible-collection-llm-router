@@ -1,12 +1,19 @@
 ---
-- name: Require the rolling probe result before seeding live keys
+- name: Require this run's rolling probe before seeding live keys
   ansible.builtin.assert:
     quiet: true
-    that: llm_router_vllm_precheck_passed is defined
+    that:
+      - _llm_router_serving_precheck_completed | default(false) | bool
+      - llm_router_vllm_precheck_passed is defined
     fail_msg: >-
-      Cannot seed live keys without the vLLM probe result.
+      Cannot seed live keys without this run's completed serving probe.
       Run again without --skip-tags llm_router_rolling.
+  tags: [llm_router_seed_probe_gate]
 
+# The caller runs this file in its own run_once play after the rolling converge;
+# --skip-tags llm_router_rolling can omit that converge while retaining this
+# play. Its inputs are loaded here, but key writes require this invocation's
+# serving-probe completion marker.
 # The consumer play reloads the registry to project key scopes and roles.
 - name: Load the shared Vikunja MCP package pin for key and probe projections
   ansible.builtin.import_tasks: load-app-agent-package-pin.yml

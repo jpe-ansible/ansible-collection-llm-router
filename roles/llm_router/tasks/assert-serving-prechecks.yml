@@ -22,6 +22,7 @@
     llm_router_studio_precheck_passed: >-
       {{ 'local-large' in _llm_router_serving_precheck_passed_items | map(attribute='tier') }}
     llm_router_vllm_precheck_passed: "{{ _passed_vllm | length > 0 }}"
+    _llm_router_serving_precheck_completed: true
     llm_router_vllm_precheck_held_models: >-
       {{ llm_router_probe_prechecks | selectattr('tier', 'equalto', 'vllm')
          | map(attribute='model') | list | difference(_passed_vllm) }}
