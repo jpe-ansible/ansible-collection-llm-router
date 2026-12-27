@@ -1,0 +1,26 @@
+---
+- name: The callbacks value is a list of strings in both renders
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _rendered[item].litellm_settings.callbacks is not string
+      - _rendered[item].litellm_settings.callbacks is sequence
+      - _rendered[item].litellm_settings.callbacks | length > 0
+      - _rendered[item].litellm_settings.callbacks | reject('string') | list | length == 0
+      - >-
+        _rendered[item].litellm_settings.custom_prometheus_metadata_labels
+        == ['metadata.router_key_class', 'accelerator', 'metadata.hermes_job_tag']
+      - llm_router_hermes_job_tag_map | length > 0
+      - >-
+        _rendered[item].litellm_settings.custom_prometheus_tags
+        | select('match', '^telemetry_job_') | list | length == 0
+      - >-
+        _rendered[item].litellm_settings.custom_prometheus_tags
+        | select('match', '^telemetry_(tier|billing_class)_') | list | length > 0
+      - "'system_merge.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'request_metrics.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'hermes_job_tags.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'ci_effort_pin.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'untrusted_classify.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'fast_subagent_lock.proxy_handler_instance' not in _rendered[item].litellm_settings.callbacks"
+  loop: [without, with]

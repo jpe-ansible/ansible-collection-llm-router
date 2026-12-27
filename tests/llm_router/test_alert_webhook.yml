@@ -1,0 +1,51 @@
+---
+- name: No webhook URL means no alerting keys at all
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - "'alerting' not in _general"
+      - "'alert_to_webhook_url' not in _general"
+      - "'alert_types' not in _general"
+      - "'alert_type_config' not in _general"
+
+  vars:
+    _general: "{{ _rendered.without.general_settings }}"
+
+- name: Force the fixture webhook URL past the empty default
+  ansible.builtin.set_fact:
+    llm_router_alert_webhook_url: "https://host.example.com/ai"
+
+- name: Render the real proxy config with an alert webhook configured
+  ansible.builtin.set_fact:
+    _config: >-
+      {{ lookup('template', _role_dir ~ '/templates/general-settings.yaml.j2') | from_yaml }}
+
+- name: The alerting block is wired to the configured URL via "slack"
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _general.alerting == ["slack"]
+      - _general.alert_to_webhook_url is mapping
+      - _general.alert_to_webhook_url.keys() | sort == (_general.alert_types | sort)
+      - _general.alert_to_webhook_url.values() | unique | length == 1
+      - _expected_url in _general.alert_to_webhook_url.values()
+      - _general.alert_types | sort == (['budget_alerts', 'cooldown_deployment',
+        'db_exceptions', 'fallback_reports'] | sort)
+      - _general.alert_type_config.keys() | difference(_general.alert_types) | length == 0
+      - _general.alert_type_config.db_exceptions.digest is true
+      - _general.alert_type_config.db_exceptions.digest_interval | int > 0
+
+  vars:
+    _general: "{{ _config.general_settings }}"
+    _expected_url: "https://host.example.com/ai?template=yes&message=%7B%7B.text%7D%7D"
+
+- name: The template source carries no hardcoded host — only the variable
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - not (_template_source is search('https?://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}'))
+
+  vars:
+    _template_source: >-
+      {{ lookup('file', _role_dir ~ '/templates/config.yaml.j2')
+         ~ lookup('file', _role_dir ~ '/templates/general-settings.yaml.j2') }}
