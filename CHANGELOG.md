@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.2...v0.15.0) (2026-12-27)
+
+
+### Features
+
+* **llm_router:** let a listed key search the web ([#50](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/50)) ([20b893a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/20b893ad99b30e078ea8c0a9b3f146792c856488))
+* **llm_router:** let Donna's and Pepper's keys read web pages ([#86](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/86)) ([031ee64](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/031ee648f1aadf9f1eb1a3626b7a7add8f312d4b))
+
 ## [0.14.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.1...v0.14.2) (2026-12-26)
 
 
