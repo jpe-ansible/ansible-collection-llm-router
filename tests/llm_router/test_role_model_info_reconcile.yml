@@ -1,0 +1,75 @@
+---
+- name: Seed only absent roles; leave every existing role alone outside rebuild
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+  tasks:
+    - name: Load the role defaults as they ship
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Model a live role on a non-Git target, a live role with a stale window, and an absent role
+      ansible.builtin.set_fact:
+        llm_router_capability_members: []
+        llm_router_seed_mode: initial
+        llm_router_role_deployments:
+          - {role: retargeted-in-ui, model: fixture-model, fallbacks: []}
+          - {role: stale-window, model: fixture-model, fallbacks: []}
+          - {role: absent-role, model: fixture-model, fallbacks: []}
+        _llm_router_live_models:
+          - retargeted-in-ui
+          - stale-window
+          - fixture-model
+
+    - name: Assert initial mode creates only the absent role and rebuilds nothing
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _llm_router_roles_to_create | map(attribute='role') | list == ['absent-role']
+          - _llm_router_roles_to_rebuild == []
+
+    - name: Name one live role and one absent role for rebuild in initial mode
+      ansible.builtin.set_fact:
+        llm_router_rebuild_roles: [stale-window, absent-role]
+
+    - name: Assert initial mode rebuilds only the named live role
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _llm_router_roles_to_create | map(attribute='role') | list == ['absent-role']
+          - _llm_router_roles_to_rebuild | map(attribute='role') | list == ['stale-window']
+
+    - name: Switch to rebuild mode with no names
+      ansible.builtin.set_fact:
+        llm_router_seed_mode: rebuild
+        llm_router_rebuild_roles: []
+
+    - name: Assert rebuild mode re-seeds every live role
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _llm_router_roles_to_rebuild | map(attribute='role') | sort == ['retargeted-in-ui', 'stale-window']
+
+- name: The seed tasks loop only over the shipped projections
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+  tasks:
+    - name: Read tasks/seed-roles.yml
+      ansible.builtin.slurp:
+        src: "{{ _role_dir }}/tasks/seed-roles.yml"
+      register: _seed_roles_source
+
+    - name: Assert every create and delete loop uses a projection
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - (_text | regex_findall('loop:.*_llm_router_role_entries_to_create')) | length == 1
+          - (_text | regex_findall('loop:.*_llm_router_role_entries_to_rebuild')) | length == 1
+          - (_text | regex_findall('_llm_router_roles_to_rebuild [|] map')) | length == 1
+          - "(_text | regex_findall('url. .*/model/(new|delete)')) | length == 4"
+          - "(_text | regex_findall('seed_model.: item[.]model')) | length == 2"
+      vars:
+        _text: "{{ _seed_roles_source.content | b64decode }}"

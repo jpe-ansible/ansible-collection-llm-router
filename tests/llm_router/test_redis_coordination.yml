@@ -1,0 +1,147 @@
+---
+- name: Render router settings with and without shared stores
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    ai_router_request_timeout_seconds: 2400
+    ai_router_retry_after_seconds: 40
+    ai_orchestration_otel_endpoint: http://host.example.com:4318
+    bao_apps_secrets: {llm_router_db_password: fixture}
+    bao_local_llm_secrets: {LLM_ROUTER_REDIS_PASSWORD: fixture}
+    tofu_data:
+      constants:
+        service_ports: {llm_router_api: 4000, redis_default: 6379, postgres_default: 5432}
+  tasks:
+    - name: Load the router defaults
+      ansible.builtin.include_vars:
+        dir: "{{ _role_dir }}/defaults/main"
+
+    - name: Load the job tag map from the declared collection dependency
+      ansible.builtin.include_role:
+        name: jacobpevans.llm_router.llm_router
+        tasks_from: load-hermes-cron-tags.yml
+
+    - name: Supply empty model projections and synthetic deployment tags
+      ansible.builtin.set_fact:
+        llm_router_master_key: fixture
+        llm_router_subdomain: example.com
+        llm_router_max_fallbacks: 0
+        llm_router_benchmark_only_model_names: []
+        llm_router_classifier_url: ""
+        llm_router_llm_large_bearer: fixture
+        llm_router_deployment_tags_by_entry:
+          fixture: [telemetry_job_example, telemetry_tier_example]
+        llm_router_vikunja_clerk_key_policy: {}
+        llm_router_slack_clerk_key_policy: {}
+        llm_router_registry_enabled: []
+        llm_router_deployment_tags_by_model: {}
+        _llm_router_vllm_max_input_tokens_by_model: {}
+        llm_router_fallback_map: {}
+        _llm_router_m_hermes_default_fallback_chain: []
+        llm_router_context_window_fallbacks: []
+        llm_router_rate_limit_retries_by_group: {}
+        _llm_router_m_default_fallbacks: []
+        llm_router_entry_point_fallback_overrides: {}
+        llm_router_model_group_aliases: {}
+        llm_router_hermes_agents: {}
+        llm_router_hermes_identity_bearers: {}
+        hermes_agent_profiles: []
+        llm_router_llm_large_standby_base_url: ""
+        llm_router_default_key_generate_params: {}
+        llm_router_mcp_next_ai_drawio_enabled: false
+        llm_router_mcp_crawl4ai_enabled: false
+        llm_router_mcp_slack_enabled: false
+        llm_router_oidc_enabled: false
+        llm_router_large_passthrough_enabled: false
+        llm_router_web_search_key_aliases: []
+        _llm_router_app_agent_matrix: []
+        _llm_router_m_hermes_cloud_models_credentialed: []
+        llm_router_auto_router_models: []
+        llm_router_studio_shared_models: []
+        llm_router_opencode_models: []
+        llm_router_openrouter_models: []
+        llm_router_freellmapi_models: []
+        llm_router_light_models: []
+        llm_router_cpu_moe_models: []
+        llm_router_cpu_9b_models: []
+        llm_router_vllm_models: []
+        llm_router_hermes_local_models: []
+        llm_router_gpu_models: []
+        llm_router_gpu_audio_models: []
+        llm_router_direct_gpu_models: []
+        llm_router_direct_local_gpu_models: []
+        llm_router_direct_studio_models: []
+
+    - name: Require empty database and webhook defaults
+      ansible.builtin.assert:
+        that:
+          - llm_router_db_host | trim == ''
+          - llm_router_alert_webhook_url | trim == ''
+          - llm_router_redis_host | trim == ''
+
+    - name: Render the proxy without shared stores
+      ansible.builtin.set_fact:
+        _without: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+
+    - name: Populate the router group for connection budgeting
+      ansible.builtin.add_host:
+        name: "192.0.2.{{ item }}"
+        groups: llm_router_group
+        ansible_connection: local
+      loop: [1, 2, 3]
+
+    - name: Configure both stores
+      ansible.builtin.set_fact:
+        llm_router_db_host: host.example.com
+        llm_router_redis_host: host.example.com
+
+    - name: Render the proxy and environment with stores
+      ansible.builtin.set_fact:
+        _rendered:
+          without: "{{ _without }}"
+          with: "{{ lookup('template', _role_dir ~ '/templates/config.yaml.j2') | from_yaml }}"
+        _env: "{{ lookup('template', _role_dir ~ '/templates/litellm.env.j2') }}"
+
+    - name: With a store, every Redis-capable feature is on and the cache is opt-in
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _rendered.with.litellm_settings.cache is true
+          - _rendered.with.litellm_settings.cache_params.type == 'redis'
+          - _rendered.with.litellm_settings.cache_params.mode == 'default_off'
+          - _rendered.with.litellm_settings.cache_params.ttl | int > 0
+          - _rendered.with.litellm_settings.cache_params.db | int == llm_router_cache_redis_db | int
+          - _rendered.with.litellm_settings.enable_redis_auth_cache is true
+          - _rendered.with.general_settings.use_redis_transaction_buffer is true
+          - _rendered.with.general_settings.use_shared_health_check is true
+          - _rendered.with.router_settings.redis_host is defined
+          - _rendered.with.router_settings.redis_db | int == llm_router_redis_db | int
+          - llm_router_cache_redis_db | int != llm_router_redis_db | int
+
+    - name: Without a store, none of it renders
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _rendered.without.litellm_settings.cache is not defined
+          - _rendered.without.litellm_settings.enable_redis_auth_cache is not defined
+          - _rendered.without.general_settings.use_redis_transaction_buffer is not defined
+          - _rendered.without.general_settings.use_shared_health_check is not defined
+
+    - name: Check callbacks render as list
+      ansible.builtin.import_tasks: test_callbacks_render_as_list.yml
+
+    - name: Check fallback model access enforced
+      ansible.builtin.import_tasks: test_fallback_model_access_enforced.yml
+
+    - name: Check otel export
+      ansible.builtin.import_tasks: test_otel_export.yml
+
+    - name: Check alert webhook
+      ansible.builtin.import_tasks: test_alert_webhook.yml
+
+    - name: Check db connection pool limit
+      ansible.builtin.import_tasks: test_db_connection_pool_limit.yml
+
+    - name: Check spend log retention
+      ansible.builtin.import_tasks: test_spend_log_retention.yml

@@ -1,0 +1,26 @@
+---
+- name: The pool limit is the PG budget divided across every process that opens one
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _rendered.with.general_settings.database_connection_pool_limit
+        == ((llm_router_pg_connection_budget / (3 * llm_router_num_workers)) | int)
+
+- name: A router-group size of zero still renders a real number, not a crash
+  block:
+    - name: Drop the synthetic router group
+      ansible.builtin.set_fact:
+        _empty_groups: "{{ groups | combine({'llm_router_group': []}) }}"
+
+    - name: Re-render with no router group loaded
+      ansible.builtin.set_fact:
+        _config_no_group: >-
+          {{ lookup('template', _role_dir ~ '/templates/general-settings.yaml.j2',
+                     template_vars={'groups': _empty_groups}) | from_yaml }}
+
+    - name: The guarded instance count falls back to 1, not a divide-by-zero error
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _config_no_group.general_settings.database_connection_pool_limit
+            == ((llm_router_pg_connection_budget / llm_router_num_workers) | int)

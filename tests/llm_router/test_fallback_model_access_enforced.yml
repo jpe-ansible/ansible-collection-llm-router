@@ -1,0 +1,7 @@
+---
+- name: Fallback model access enforcement is on, unconditionally
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _rendered[item].general_settings.enforce_fallback_model_access == true
+  loop: [without, with]

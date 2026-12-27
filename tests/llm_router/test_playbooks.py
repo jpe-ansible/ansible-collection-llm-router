@@ -1,4 +1,4 @@
-"""Every test_*.yml beside this file is a playbook with its own asserts; pytest runs each of them."""
+"""Run the role test plays locally."""
 
 from __future__ import annotations
 
@@ -7,11 +7,17 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 HERE = Path(__file__).resolve().parent
 
+# The settings checks share two proxy renders in a single play.
+SETTINGS = yaml.safe_load((HERE / "test_redis_coordination.yml").read_text())[0]
+INCLUDED = {HERE / task["ansible.builtin.import_tasks"] for task in SETTINGS["tasks"] if "ansible.builtin.import_tasks" in task}
+PLAYBOOKS = sorted(set(HERE.parent.glob("*/test_*.yml")) - INCLUDED)
 
-@pytest.mark.parametrize("playbook", sorted(HERE.glob("test_*.yml")), ids=lambda path: path.stem)
+
+@pytest.mark.parametrize("playbook", PLAYBOOKS, ids=lambda path: path.stem)
 def test_playbook(playbook):
     run = subprocess.run(
         ["ansible-playbook", "-c", "local", "-i", "localhost,", str(playbook)],
