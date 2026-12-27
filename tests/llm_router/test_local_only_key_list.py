@@ -30,6 +30,8 @@ INPUTS = {
     "llm_router_small_capability_name": "small",
     "llm_router_studio_small_fallback_route": "",
     "llm_router_trace_environment": "test",
+    "llm_router_web_search_key_aliases": [],
+    "llm_router_web_search_tool_name": "search",
     **dict.fromkeys(["llm_router_model_group_aliases", "_llm_router_trust_scoped_key_caller_ids",
                      "llm_router_mcp_default_object_permission"], {}),
     **dict.fromkeys(["llm_router_registry_enabled", "llm_router_role_deployments",
@@ -51,6 +53,14 @@ def render(tmp_path, template, **inputs):
     )
     assert run.returncode == 0, run.stdout + run.stderr
     return json.loads(run.stdout.split("=>", 1)[1])["result"]
+
+
+def test_only_a_listed_key_may_search(tmp_path):
+    template = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())["_llm_router_virtual_keys_source"]
+    keys = {item["alias"]: item for item in render(
+        tmp_path, template, **{**INPUTS, "llm_router_web_search_key_aliases": ["listed"]})}
+    assert keys["listed"]["object_permission"]["search_tools"] == ["search"]
+    assert keys["other"]["object_permission"]["search_tools"] == []
 
 
 def test_listed_key_reaches_local_models_only(tmp_path):

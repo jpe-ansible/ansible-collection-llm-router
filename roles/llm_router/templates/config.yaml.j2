@@ -275,3 +275,11 @@ router_settings:
 {% include 'guardrails.yaml.j2' %}
 
 {% include 'mcp-servers.yaml.j2' %}
+{% if llm_router_web_search_key_aliases | length > 0 %}
+
+search_tools:
+  - search_tool_name: {{ llm_router_web_search_tool_name | to_json }}
+    litellm_params:
+      search_provider: searxng
+      api_base: {{ llm_router_web_search_url | to_json }}
+{% endif %}
