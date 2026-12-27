@@ -9,6 +9,9 @@ ROLE = Path(__file__).resolve().parents[2] / "roles" / "llm_router"
 KEYS = yaml.safe_load(
     (ROLE / "defaults" / "main" / "56a-target-keys.yml").read_text()
 )["_llm_router_target_virtual_keys"]
+CRAWL4AI_SERVER_ID = yaml.safe_load(
+    (ROLE / "defaults" / "main" / "80-mcp.yml").read_text()
+)["llm_router_mcp_crawl4ai_server_id"]
 
 
 def _row(alias: str) -> dict:
@@ -28,7 +31,7 @@ def _vars(secrets: dict, ocr_model: str = "qwen3-vl-ocr") -> dict:
     }
 
 
-def test_both_keys_copy_the_pepper_row_shape():
+def test_crawl4ai_grants_stay_scoped_to_donna_and_pepper():
     pepper = _row("pepper")
     for alias in ("hermes-inventory", "hermes-muse-desk"):
         row = _row(alias)
@@ -36,8 +39,14 @@ def test_both_keys_copy_the_pepper_row_shape():
         assert row["models_authoritative"] is True
         assert row["tags"] == pepper["tags"]
         assert row["router_settings"] == pepper["router_settings"]
-        assert row["object_permission"] == pepper["object_permission"]
+        assert row["object_permission"] == {
+            "mcp_servers": [], "mcp_access_groups": [], "agents": []
+        }
         assert row["daily_budget"] == pepper["daily_budget"]
+
+    assert pepper["object_permission"]["mcp_servers"] == [CRAWL4AI_SERVER_ID]
+    assert _row("donna")["object_permission"]["mcp_servers"] == [
+        "context7", "grep", "docs", "splunk", "vikunja_ro", CRAWL4AI_SERVER_ID]
 
 
 def test_inventory_key_reaches_primary_and_ocr_when_ocr_is_served():
@@ -78,7 +87,7 @@ def test_both_keys_stay_disabled_without_their_secret_field():
 
 
 if __name__ == "__main__":
-    test_both_keys_copy_the_pepper_row_shape()
+    test_crawl4ai_grants_stay_scoped_to_donna_and_pepper()
     test_inventory_key_reaches_primary_and_ocr_when_ocr_is_served()
     test_absent_ocr_never_enters_the_model_list()
     test_muse_desk_key_reaches_primary_only()

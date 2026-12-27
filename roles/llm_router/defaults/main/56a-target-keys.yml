@@ -106,10 +106,7 @@ _llm_router_target_virtual_keys:
     tags: ['&zdr', '!free', '!retains', '&local']
     router_settings:
       enable_tag_filtering: true
-    object_permission:
-      mcp_servers: []
-      mcp_access_groups: []
-      agents: []
+    object_permission: {mcp_servers: [crawl4ai], mcp_access_groups: [], agents: []}
     daily_budget: "{{ _llm_router_hermes_profile_daily_budget }}"
   - <<: *local_profile_key
     alias: hermes-inventory
@@ -118,11 +115,13 @@ _llm_router_target_virtual_keys:
     models: >-
       {{ ([llm_router_primary_model, llm_router_ocr_model]
           | select('string') | reject('equalto', '') | unique | list) }}
+    object_permission: &off {mcp_servers: [], mcp_access_groups: [], agents: []}
   - <<: *local_profile_key
     alias: hermes-muse-desk
     value: "{{ (bao_apps_secrets | default({})).get('hermes_muse_desk_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('hermes_muse_desk_llm_router_key', '') | string | length > 0 }}"
     models: "{{ [llm_router_primary_model] }}"
+    object_permission: *off
   - alias: donna
     value: "{{ (bao_apps_secrets | default({})).get('donna_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('donna_llm_router_key', '') | string | length > 0 }}"
@@ -134,7 +133,7 @@ _llm_router_target_virtual_keys:
     models_authoritative: true
     tags: ['&local', '&zdr', '!free', '!retains']
     object_permission:
-      mcp_servers: [context7, grep, docs, splunk, vikunja_ro]
+      mcp_servers: [context7, grep, docs, splunk, vikunja_ro, crawl4ai]
     daily_budget: "{{ _llm_router_hermes_profile_daily_budget }}"
     router_settings:
       enable_tag_filtering: true
@@ -265,7 +264,7 @@ _llm_router_target_virtual_keys:
   # Lane-walk probe (playbooks/verify/lane-walk.yml): one caller key that walks
   # the standard and light lanes with the local class excluded by tag, so
   # standard must be answered by the next ZDR rung and light must be refused.
-  # The shared daily cap bounds a runaway probe's spend.
+  # A daily cap bounds runaway spend.
   - alias: lane-walk-probe
     value: "{{ (bao_apps_secrets | default({})).get('lane_walk_probe_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('lane_walk_probe_llm_router_key', '') | string | length > 0 }}"
