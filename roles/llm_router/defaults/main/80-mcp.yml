@@ -57,8 +57,8 @@ llm_router_mcp_crawl4ai_allowed_tools: "{{ crawl4ai_mcp_allowed_tools | default(
 llm_router_web_search_key_aliases: []
 llm_router_web_search_tool_name: search
 llm_router_web_search_url: >-
-  http://{{ hostvars[groups['searxng_group'][0]].container_ip }}:{{
-  hostvars[groups['searxng_group'][0]].searxng_docker_port | default(8080) }}
+  http://{{ hostvars[groups['searxng_group'][0] | default('')].container_ip | default('') }}:{{
+  hostvars[groups['searxng_group'][0] | default('')].searxng_docker_port | default(8080) }}
 # Resolved from Slack auth.test at converge time; an empty default lets
 # template-only contract checks render without pretending to authenticate.
 llm_router_slack_team_id: ""
