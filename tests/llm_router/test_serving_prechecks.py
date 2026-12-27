@@ -2,10 +2,24 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
+
+from test_privacy_grants import run_tasks
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("passed", [None, False, True])
+def test_key_seeding_requires_a_probe_result(tmp_path, passed):
+    probe = {} if passed is None else {"llm_router_vllm_precheck_passed": passed}
+    # Stop at registry loading when the probe ran, before any live requests.
+    result = run_tasks(tmp_path, [], "seed-consumers.yml",
+                       llm_router_registry_dir=str(tmp_path / "missing-registry"), **probe)
+    assert result.returncode != 0, result.stdout
+    expected = "without --skip-tags llm_router_rolling" if passed is None else "missing-registry"
+    assert expected in result.stdout, result.stdout + result.stderr
 
 
 def test_load_and_serve_request_is_bounded_and_uses_the_listing_target():

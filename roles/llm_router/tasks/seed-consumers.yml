@@ -1,15 +1,13 @@
 ---
-# The three consumer-seeding steps that talk to the live proxy this play just
-# started: virtual keys, their budgets, and caller-facing roles. Split out of
-# main.yml (a real seam, not three unrelated tasks bundled to fit a budget) —
-# all three are "first-seed against a running database" work with the same
-# gate, imported as one block right after the liveness check that proves the
-# proxy is up to receive them.
+- name: Require the rolling probe result before seeding live keys
+  ansible.builtin.assert:
+    quiet: true
+    that: llm_router_vllm_precheck_passed is defined
+    fail_msg: >-
+      Cannot seed live keys without the vLLM probe result.
+      Run again without --skip-tags llm_router_rolling.
 
-# Load the registry here too, the way registry.yml says every consumer must:
-# the key scopes and roles below are projections of it, and this file runs in
-# its own play, so it cannot rely on facts the rolling converge left behind
-# (that play may be skipped with --skip-tags llm_router_rolling).
+# The consumer play reloads the registry to project key scopes and roles.
 - name: Load the shared Vikunja MCP package pin for key and probe projections
   ansible.builtin.import_tasks: load-app-agent-package-pin.yml
 
