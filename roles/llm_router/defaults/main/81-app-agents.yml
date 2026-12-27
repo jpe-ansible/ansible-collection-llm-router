@@ -1,12 +1,12 @@
 ---
-# Each app owns its process shape once; tier rows select the token field and tools. The Vikunja tools mix read and
-# write, so the read tier relies on its token. Each Hermes agent with a Vikunja login has a tier of its own.
+# Tiers select an app's token and tools. Vikunja tools mix reads and writes, so the token enforces read access.
+# Each Hermes agent with a Vikunja login gets a tier.
 llm_router_vikunja_clerk_bot_roles: >-
   {{ ['workstation', 'hermes', 'pepper', 'openhands', 'untrusted', 'jobs', 'inbox', 'triage', 'nightly', 'windows',
       'acceptance']
      | union(agent_callers_app_logins | default([]) | selectattr('app', 'equalto', 'vikunja')
              | selectattr('consumer_class', 'defined') | selectattr('consumer_class', 'equalto', 'hermes')
-             | map(attribute='agent')) }}
+             | map(attribute='agent')) | sort(case_sensitive=true) }}
 llm_router_vikunja_agent_tool_names:
   - tasks_list
   - tasks_read

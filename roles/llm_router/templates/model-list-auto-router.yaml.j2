@@ -17,7 +17,7 @@
           max_output_tokens: {{ llm_router_d1_auto_router_classifier_max_output_tokens }}
           timeout_ms: {{ llm_router_d1_auto_router_classifier_timeout_ms }}
 {% endif %}
-        tiers: {{ llm_router_d1_auto_router_tiers | to_json }}
+        tiers: {{ llm_router_d1_auto_router_tiers | to_json(sort_keys=true) }}
         default_model: {{ llm_router_d1_auto_initial_group | to_json }}
         # Raises the tier when the caller's recent tool calls repeat or fail.
         stall_escalation_enabled: true
