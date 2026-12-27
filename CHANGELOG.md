@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.1...v0.14.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **llm_router:** keep declared large-tier deployments while the serving gate is offline ([#84](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/84)) ([946edfe](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/946edfe0ce33a28ded37783f0dfe44cc257b8b4d))
+
 ## [0.14.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.0...v0.14.1) (2026-12-26)
 
 
