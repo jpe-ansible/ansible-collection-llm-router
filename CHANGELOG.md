@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.0...v0.15.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **llm_router:** count a large chat model as available only after its probe ([#88](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/88)) ([bae2088](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/bae2088c6a40a449e745c74733519af17b057f57))
+
 ## [0.15.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.2...v0.15.0) (2026-12-27)
 
 
