@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.3...v0.16.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** log caller thinking levels ([#96](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/96)) ([8609d43](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8609d43b1e67f1d2abb2e911aa2c40feebfc655d))
+
 ## [0.15.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.2...v0.15.3) (2026-12-28)
 
 
