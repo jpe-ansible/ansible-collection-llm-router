@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.1...v0.15.2) (2026-12-28)
+
+
+### Performance
+
+* **llm_router:** resolve shared inputs once and render a stable config ([#90](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/90)) ([d189fa7](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/d189fa75b32773e91a1e76b7dad98ee508bb5549))
+
 ## [0.15.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.0...v0.15.1) (2026-12-27)
 
 
