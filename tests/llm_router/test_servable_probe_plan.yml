@@ -1,0 +1,9 @@
+---
+- name: Local readiness records load-and-serve evidence per model
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+  tasks:
+    - name: Exercise every local readiness case
+      ansible.builtin.include_tasks: tasks/serving_precheck_cases.yml

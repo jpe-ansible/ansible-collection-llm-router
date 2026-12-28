@@ -24,7 +24,7 @@ OPTIONS = {name: option for entry in SPEC["argument_specs"].values() for name, o
 def _names(value):
     if isinstance(value, (list, dict)):
         return set().union(*map(_names, value.values() if isinstance(value, dict) else value))
-    return {node.name for node in JINJA.parse(str(value)).find_all(nodes.Name) if node.ctx == "load"}
+    return {node.name for node in JINJA.parse(str(value).replace("\\", "\\\\")).find_all(nodes.Name) if node.ctx == "load"}
 
 
 def _set_by_tasks(node):
