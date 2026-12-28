@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.17.0...v0.18.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** give four more applications their own local key ([#80](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/80)) ([7d1aa84](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7d1aa84f2ceddd069595001169cae6612365439d))
+
 ## [0.17.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.16.0...v0.17.0) (2026-12-28)
 
 
