@@ -135,6 +135,9 @@ _llm_router_static_virtual_keys_core:
     value: "{{ bao_apps_secrets.llamaindex_llm_router_key | default('', true) }}"
     models: "{{ [llm_router_embedding_model] }}"
     models_authoritative: true
+    tags: ['&local', '&zdr', '!free', '!retains']
+    router_settings:
+      enable_tag_filtering: true
   # Hindsight's background retain (fact extraction) scope: exactly one
   # capability (llm_router_hindsight_key_model); the ZDR/local tags and
   # per-hop key check remain in force.
@@ -151,12 +154,8 @@ _llm_router_static_virtual_keys_core:
       enable_tag_filtering: true
     # 2 replicas × 1 retain slot (HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT) × 60 calls/min (calls >= 1 s) = 120 RPM.
     rpm_limit: 120
-  # The metrics scraper. /metrics is authenticated by default and this proxy
-  # keeps it that way (60-ops.yml), so the scrape needs a key that nothing else
-  # would otherwise issue. Same contract as the two above: the value is
-  # generated in the apps domain and merely read here, so this entry is a no-op
-  # until that half lands and the scrape config on the observability side is
-  # handed the same value.
+  # The metrics scraper. /metrics is authenticated by default and this proxy keeps it that way (60-ops.yml), so the
+  # scrape needs its own key. The value is generated in the apps domain and only read here.
   #
   # NOT `models: []`. On a key an EMPTY list means ALL models
   # (auth_checks.py, `len(models) == 0` -> all_model_access), so a metrics-only
