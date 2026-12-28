@@ -36,7 +36,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from litellm.integrations.custom_logger import CustomLogger
 
-_THINKING_EFFORTS = frozenset(("none", "minimal", "low", "medium", "high", "xhigh", "max", "default"))
+_THINKING_EFFORTS = frozenset(("off", "none", "minimal","low", "medium", "high", "xhigh", "max", "default"))
 
 
 def _host_only(api_base):

@@ -343,6 +343,7 @@ def test_benchmark_without_declared_requirements_is_rejected(module, required):
         (None, {}),
         ({}, {}),
         ({"reasoning_effort": "low"}, {"reasoning_effort": "low"}),
+        ({"reasoning_effort": "off"}, {"reasoning_effort": "off"}),
         ({"chat_template_kwargs": {"reasoning_effort": "medium"}}, {"reasoning_effort": "medium"}),
         ({"chat_template_kwargs": {"enable_thinking": False}}, {"enable_thinking": False}),
         ({"enable_thinking": True}, {"enable_thinking": True}),
