@@ -1,4 +1,4 @@
-"""Fallback and key lists keep the declared model order under every hash seed."""
+"""Router lists keep their expected order under every hash seed."""
 import json
 import os
 import subprocess
@@ -37,6 +37,11 @@ CASES = [
     ("57-ladder.yml", "llm_router_d1_zdr_key_groups", LADDER, GROUPS),
     ("37-context-window-escape.yml", "llm_router_small_alias_zdr_context_window_targets", ESCAPE, GROUPS),
     ("37-context-window-escape.yml", "llm_router_context_window_fallbacks", ESCAPE, {"long": GROUPS}),
+    ("81-app-agents.yml", "llm_router_vikunja_clerk_bot_roles",
+     {"agent_callers_app_logins": [{"app": "vikunja", "consumer_class": "hermes", "agent": name}
+                                   for name in ("triage", "fixture")]},
+     ["acceptance", "fixture", "hermes", "inbox", "jobs", "nightly", "openhands", "pepper", "triage",
+      "untrusted", "windows", "workstation"]),
 ]
 
 

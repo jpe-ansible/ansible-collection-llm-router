@@ -98,7 +98,6 @@ llm_router_probe_prechecks: >-
   {{ _llm_router_probe_targets | selectattr('precheck')
      | rejectattr('endpoint', 'equalto', '') | list }}
 
-llm_router_vllm_precheck_passed: false
 # Only the opt-in vllm tier requires a successful probe to render.
 llm_router_vllm_precheck_held_models: []
 llm_router_studio_precheck_passed: false

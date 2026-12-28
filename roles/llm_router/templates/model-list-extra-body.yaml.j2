@@ -5,6 +5,6 @@
 {%- endif -%}
 {%- if body | length > 0 %}
       extra_body:
-{{ body | to_nice_yaml(indent=2, sort_keys=false) | trim | indent(8, true) }}
+{{ body | to_nice_yaml(indent=2, sort_keys=true) | trim | indent(8, true) }}
 {%- endif -%}
 {%- endmacro %}

@@ -1,0 +1,33 @@
+---
+- name: Model results from a completed rolling probe when requested
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Reuse the rolling play's serving-probe result classifier
+      ansible.builtin.include_tasks:
+        file: ../../roles/llm_router/tasks/assert-serving-prechecks.yml
+        apply:
+          tags: [llm_router_seed_probe_gate]
+      vars:
+        _llm_router_completion_precheck_responses: {results: []}
+        llm_router_probe_prechecks: []
+      when: probe_case == 'rolling'
+      tags: [llm_router_seed_probe_gate]
+
+    - name: Model a stale probe result with no current completion marker
+      ansible.builtin.set_fact:
+        llm_router_vllm_precheck_passed: true
+      when: probe_case == 'stale'
+      tags: [llm_router_seed_probe_gate]
+
+- name: Run one run_once consumer play as the caller does
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Converge shared consumer records
+      run_once: true
+      block:
+        - name: Include the llm_router consumer-seeding tasks
+          ansible.builtin.include_tasks:
+            file: ../../roles/llm_router/tasks/seed-consumers.yml
+          tags: [llm_router_seed_probe_gate]

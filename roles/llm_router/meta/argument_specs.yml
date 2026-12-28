@@ -459,9 +459,6 @@ argument_specs:
       llm_router_probe_model_list_urls:
         description: Model-listing endpoint URLs keyed by provider then tier.
         type: dict
-      llm_router_vllm_precheck_passed:
-        description: Whether the vllm load-and-serve probe passed at converge.
-        type: bool
       llm_router_vllm_precheck_held_models:
         description: Upstream ids the vllm probe holds back from rendering.
         type: list
