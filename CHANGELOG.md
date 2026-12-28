@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.16.0...v0.17.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** add a Claude route that only its own key can call ([#95](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/95)) ([2d6ab5c](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/2d6ab5c417fee1487ff4af0513d21995b3352a44))
+
 ## [0.16.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.3...v0.16.0) (2026-12-28)
 
 
