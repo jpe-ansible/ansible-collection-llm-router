@@ -335,3 +335,22 @@ def test_benchmark_without_declared_requirements_is_rejected(module, required):
         module["apply_trace_contract"]({"metadata": {"run_id": "run-1"}}, key)
     assert exc.value.status_code == 400
     assert exc.value.detail == "Missing benchmark trace requirements"
+
+
+@pytest.mark.parametrize(
+    ("caller_params", "expected"),
+    [
+        ({}, {}),
+        ({"reasoning_effort": "high"}, {"reasoning_effort": "high"}),
+        ({"chat_template_kwargs": {"reasoning_effort": "medium"}}, {"reasoning_effort": "medium"}),
+        ({"chat_template_kwargs": {"enable_thinking": False}}, {"enable_thinking": False}),
+        ({"enable_thinking": True}, {"enable_thinking": True}),
+        ({"reasoning_effort": {"prompt": "private"}, "enable_thinking": "false"},
+         {"reasoning_effort": "other", "enable_thinking": "other"}),
+    ],
+)
+def test_request_thinking_values_are_bounded_in_record(module, caller_params, expected):
+    record = module["build_record"]({**_kwargs({"metadata": {}}), **caller_params}, None, 0, 1)
+    actual = {field: record[field] for field in ("reasoning_effort", "enable_thinking") if field in record}
+    assert actual == expected
+    assert "private" not in json.dumps(record)
