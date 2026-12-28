@@ -9,6 +9,8 @@ _llm_router_model_id_key_exceptions:
     allowed_keys: [sandbox-agent]
   - model_ids: "{{ llm_router_freellmapi_only_model_ids }}"
     allowed_keys: [freellmapi]
+  - model_ids: "{{ llm_router_claude_setup_only_model_ids }}"
+    allowed_keys: [claude-setup]
 
 # Aliases of keys that reach local models only, whatever their tier or declared
 # classes. While the local models are busy, such a key gets an error.

@@ -129,6 +129,7 @@ _llm_router_key_scope_all_source: >-
          | reject('in', ['large', 'openhands-local-max']) | list)
       + _llm_router_directly_callable_ladder_names + llm_router_studio_model_names)
      | reject('in', llm_router_agent_only_groups + llm_router_sandbox_only_model_ids
+                      + llm_router_claude_setup_only_model_ids
                       + llm_router_benchmark_only_model_names)
      | unique | list }}
 _llm_router_key_scope_all: "{{ _llm_router_m_key_scope_all }}"
