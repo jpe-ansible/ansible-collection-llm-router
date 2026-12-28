@@ -3,7 +3,7 @@
   ansible.builtin.assert:
     quiet: true
     that:
-      - llm_router_safe_local_models | length > 0
+      - _llm_router_ready_local_models | length > 0
       - _llm_router_required_safe_models | difference(_llm_router_safe_models) | length == 0
       - >-
         (llm_router_gpu_profiles_enabled | bool)
@@ -20,7 +20,7 @@
         | length == 0
     fail_msg: >-
       Router safety contract failed:
-      {% if llm_router_safe_local_models | length == 0 %}no safe local chat model remains;{% endif %}
+      {% if _llm_router_ready_local_models | length == 0 %}no safe local chat model remains;{% endif %}
       local model(s)
       [{{ _llm_router_required_safe_models | difference(_llm_router_safe_models) | join(', ') }}]
       lack context-window-backed local capability groups; with GPU profiles
@@ -30,6 +30,15 @@
       Local router targets carry real context windows
       ({{ _llm_router_required_safe_models | join(', ') }}).
   vars:
+    # The large tier renders while its gate is offline, so it counts as an
+    # available chat model only after its own load-and-serve probe passed.
+    _llm_router_ready_large_models: >-
+      {{ _llm_router_serving_precheck_passed_items | default([])
+         | selectattr('tier', 'equalto', 'local-large') | map(attribute='model') | list }}
+    _llm_router_ready_local_models: >-
+      {{ (llm_router_safe_local_models | rejectattr('tier', 'equalto', 'local-large') | list)
+         + (llm_router_safe_local_models | selectattr('tier', 'equalto', 'local-large')
+            | selectattr('upstream_model_id', 'in', _llm_router_ready_large_models) | list) }}
     _llm_router_safe_models: >-
       {{ llm_router_capability_members
          | selectattr('context_window', 'defined')

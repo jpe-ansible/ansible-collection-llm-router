@@ -9,6 +9,8 @@ _llm_router_model_id_key_exceptions:
     allowed_keys: [sandbox-agent]
   - model_ids: "{{ llm_router_freellmapi_only_model_ids }}"
     allowed_keys: [freellmapi]
+  - model_ids: "{{ llm_router_claude_setup_only_model_ids }}"
+    allowed_keys: [claude-setup]
 
 # Aliases of keys that reach local models only, whatever their tier or declared
 # classes. While the local models are busy, such a key gets an error.
@@ -149,6 +151,9 @@ _llm_router_virtual_keys_source: >-
         'purpose', 'benchmark' if _key.alias == 'inference-direct-only' else 'live') -%}
   {%- set _permissions = _key.object_permission
         | default(llm_router_mcp_default_object_permission) -%}
+  {#- LiteLLM merges a permission update, so only an explicit empty list takes a grant away. -#}
+  {%- set _permissions = _permissions | combine({'search_tools':
+        [llm_router_web_search_tool_name] if _key.alias in llm_router_web_search_key_aliases else []}) -%}
   {%- set _router_key_metadata = {} -%}
   {%- if (_key.metadata | default({})).get('router_key_class') == 'agent' -%}
   {%- set _key_metadata = _key.metadata | default({}) -%}

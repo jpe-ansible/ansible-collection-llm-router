@@ -30,6 +30,8 @@ INPUTS = {
     "llm_router_small_capability_name": "small",
     "llm_router_studio_small_fallback_route": "",
     "llm_router_trace_environment": "test",
+    "llm_router_web_search_key_aliases": [],
+    "llm_router_web_search_tool_name": "search",
     **dict.fromkeys(["llm_router_model_group_aliases", "_llm_router_trust_scoped_key_caller_ids",
                      "llm_router_mcp_default_object_permission"], {}),
     **dict.fromkeys(["llm_router_registry_enabled", "llm_router_role_deployments",
@@ -51,6 +53,14 @@ def render(tmp_path, template, **inputs):
     )
     assert run.returncode == 0, run.stdout + run.stderr
     return json.loads(run.stdout.split("=>", 1)[1])["result"]
+
+
+def test_only_a_listed_key_may_search(tmp_path):
+    template = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())["_llm_router_virtual_keys_source"]
+    keys = {item["alias"]: item for item in render(
+        tmp_path, template, **{**INPUTS, "llm_router_web_search_key_aliases": ["listed"]})}
+    assert keys["listed"]["object_permission"]["search_tools"] == ["search"]
+    assert keys["other"]["object_permission"]["search_tools"] == []
 
 
 def test_listed_key_reaches_local_models_only(tmp_path):
@@ -85,6 +95,21 @@ def test_app_router_keys_are_local_tagged_budgeted_and_skip_missing_values(tmp_p
     create = next(task for task in yaml.safe_load((ROLE / "tasks" / "seed-keys.yml").read_text())
                   if task.get("ansible.builtin.uri", {}).get("url", "").endswith("/key/generate"))
     assert render(tmp_path, create["loop"], llm_router_virtual_keys=missing) == []
+
+
+def test_only_the_setup_key_holds_the_claude_route(tmp_path):
+    declared = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())
+    keys = {item["alias"]: item for item in render(tmp_path, declared["_llm_router_virtual_keys_source"], **{
+        **INPUTS,
+        "_llm_router_declared_virtual_keys": [key("claude-setup"), key("other")],
+        "llm_router_priority_effective_key_tiers": {"claude-setup": 0, "other": 0},
+        "_llm_router_model_id_key_exceptions": declared["_llm_router_model_id_key_exceptions"],
+        "_llm_router_private_zdr_model_scope": [],
+        "llm_router_freellmapi_only_model_ids": [],
+        "llm_router_claude_setup_only_model_ids": ["hosted-model"],
+    })}
+    assert keys["claude-setup"]["models"] == ["local-model", "hosted-model"]
+    assert keys["other"]["models"] == ["local-model"]
 
 
 def test_local_key_settings_drop_every_hosted_step(tmp_path):

@@ -17,36 +17,27 @@
       {{ ns.passed }}
   no_log: true
 
-# A tier is admitted when any of its models passed. Each model that did not
-# pass is held on its own, so it never takes another model out of the router.
-- name: Derive admitted tiers and held models
+- name: Record local readiness and hold only failed vllm models
   ansible.builtin.set_fact:
-    _llm_router_serving_precheck_passed_tiers: >-
-      {%- set ns = namespace(tiers=[]) -%}
-      {%- for tier in llm_router_probe_prechecks | map(attribute='tier') | unique -%}
-      {%- if _llm_router_serving_precheck_passed_items
-            | selectattr('tier', 'equalto', tier) | list | length > 0 -%}
-      {%- set ns.tiers = ns.tiers + [tier] -%}
-      {%- endif -%}
-      {%- endfor -%}
-      {{ ns.tiers }}
+    llm_router_studio_precheck_passed: >-
+      {{ 'local-large' in _llm_router_serving_precheck_passed_items | map(attribute='tier') }}
+    llm_router_vllm_precheck_passed: "{{ _passed_vllm | length > 0 }}"
+    _llm_router_serving_precheck_completed: true
     llm_router_vllm_precheck_held_models: >-
-      {{ llm_router_probe_prechecks | map(attribute='model') | unique | list
-         | difference(_llm_router_serving_precheck_passed_items | map(attribute='model') | list) }}
+      {{ llm_router_probe_prechecks | selectattr('tier', 'equalto', 'vllm')
+         | map(attribute='model') | list | difference(_passed_vllm) }}
+  vars:
+    _passed_vllm: >-
+      {{ _llm_router_serving_precheck_passed_items | selectattr('tier', 'equalto', 'vllm')
+         | map(attribute='model') | list }}
 
-- name: Apply local load-and-serve admission gates
-  ansible.builtin.set_fact:
-    llm_router_vllm_precheck_passed: "{{ 'vllm' in _llm_router_serving_precheck_passed_tiers }}"
-    llm_router_studio_precheck_passed: "{{ 'local-large' in _llm_router_serving_precheck_passed_tiers }}"
-
-- name: Report each local lane admission decision
+- name: Report each local model's readiness
   ansible.builtin.debug:
     msg: >-
-      {{ item.route_name }} ({{ item.tier }}):
-      {{ 'eligible after load-and-serve probe'
-         if item.tier in _llm_router_serving_precheck_passed_tiers
-            and item.model not in llm_router_vllm_precheck_held_models
-         else 'excluded: model listing or load-and-serve probe failed or unreachable' }}
+      {{ item.route_name }} ({{ item.tier }}/{{ item.model }}):
+      {{ 'load-and-serve probe passed'
+         if {'tier': item.tier, 'model': item.model} in _llm_router_serving_precheck_passed_items
+         else 'FAILED: model listing or load-and-serve probe failed or unreachable' }}
   loop: "{{ llm_router_probe_prechecks }}"
   loop_control:
     label: "{{ item.route_name }}"

@@ -1,0 +1,82 @@
+---
+- name: No database means no request-log settings at all
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - "'database_url' not in _general"
+      - "'database_connection_pool_limit' not in _general"
+      - "'disable_spend_logs' not in _general"
+      - "'maximum_spend_logs_retention_period' not in _general"
+      - "'store_prompts_in_spend_logs' not in _general"
+
+  vars:
+    _general: "{{ _rendered.without.general_settings }}"
+
+- name: Every request, successful or not, leaves an attributable row
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _general.disable_spend_logs == false
+      - _general.disable_error_logs == false
+
+  vars:
+    _general: "{{ _rendered.with.general_settings }}"
+
+- name: The record is bounded by a retention job and carries no prompts
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - (_general.maximum_spend_logs_retention_period | default('') | trim) != ''
+      - (_general.maximum_spend_logs_retention_interval | default('') | trim) != ''
+      - _general.store_prompts_in_spend_logs == false
+
+  vars:
+    _general: "{{ _rendered.with.general_settings }}"
+
+- name: The fallback-event consumer is registered
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - "'prometheus' in _rendered.with.litellm_settings.callbacks"
+
+- name: The venv carries the package that callback imports
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - llm_router_pip_packages | select('match', '^prometheus-client') | list | length == 1
+
+- name: The proxy is told to log routing decisions, through the one knob that works
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _env is search('(?m)^LITELLM_LOG=(INFO|DEBUG)$')
+      - _unit is not search('(?m)^ExecStart=.*--log_config')
+      - _unit is search('(?m)^ExecStart=')
+      - _env | length > 0
+
+  vars:
+    _unit: >-
+      {{ lookup('template', _role_dir ~ '/templates/litellm.service.j2') }}
+
+- name: Blanking the retention period stops the render
+  block:
+    - name: Enable spend logs with no retention period
+      ansible.builtin.set_fact:
+        llm_router_spend_logs_retention_period: ""
+
+    - name: Render the config with an unbounded table
+      ansible.builtin.set_fact:
+        _unbounded: >-
+          {{ lookup('template', _role_dir ~ '/templates/general-settings.yaml.j2') }}
+
+    - name: Fail because the render admitted an unbounded table
+      ansible.builtin.fail:
+        msg: Unbounded spend logs must prevent rendering.
+  rescue:
+    - name: Confirm the failure was the retention guard
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            'llm_router_spend_logs_retention_period must be set'
+            in (ansible_failed_result.msg | default(''))

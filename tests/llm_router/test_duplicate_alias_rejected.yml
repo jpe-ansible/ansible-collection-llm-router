@@ -1,0 +1,26 @@
+---
+- name: Verify duplicate model-group aliases fail the registry guard
+  hosts: localhost
+  gather_facts: false
+  vars:
+    _role_dir: "{{ playbook_dir }}/../../roles/llm_router"
+    llm_router_model_registry:
+      - {client_model_id: fixture-one, stable_aliases: [shared]}
+      - {client_model_id: fixture-two, stable_aliases: [shared]}
+  tasks:
+    - name: Present duplicate aliases to the capability guard
+      block:
+        - name: Execute the real capability assertions
+          ansible.builtin.include_tasks: "{{ _role_dir }}/tasks/assert-capabilities.yml"
+
+      rescue:
+        - name: Record the expected alias rejection
+          ansible.builtin.set_fact:
+            _duplicate_alias_rejected: "{{ 'appears more than once' in (ansible_failed_result.msg | default('')) }}"
+
+    - name: Reject the duplicate alias fixture
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _duplicate_alias_rejected | default(false) | bool
+        fail_msg: "The real capability guard did not reject duplicate registry aliases."

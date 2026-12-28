@@ -25,8 +25,7 @@
 # `no_log: true` keeps the bearer out of a verbose run's task arguments. It
 # suppresses display only — the registered results the judge reads are intact.
 
-# Same probe plan as the normal servable verification, with an explicit
-# registry opt-in for entries that must be reached before their routes render.
+# The large tier reports readiness. Opt-in vllm entries require it to render.
 - name: Pre-render probe entries that require a model listing
   ansible.builtin.uri:
     url: "{{ item.endpoint }}"
@@ -75,7 +74,7 @@
   check_mode: false
   no_log: true
 
-- name: Gate shared local lanes on their load-and-serve results
+- name: Classify and report local load-and-serve results
   ansible.builtin.import_tasks: assert-serving-prechecks.yml
 
 - name: Probe the large-tier serving gate's own model listing

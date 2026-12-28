@@ -109,11 +109,36 @@
 - name: Materialize the shared router assertion inputs
   ansible.builtin.import_tasks: assertion-inputs.yml
 
+- name: Resolve shared fallback, grant and profile inputs for the assertions
+  ansible.builtin.set_fact:
+    _llm_router_m_context_window_fallbacks: "{{ llm_router_context_window_fallbacks }}"
+    _llm_router_m_review_key_router_settings: "{{ llm_router_review_key_router_settings }}"
+    _llm_router_m_priority_team_settings: "{{ llm_router_priority_team_settings }}"
+    _llm_router_m_virtual_keys_without_values: "{{ _llm_router_virtual_keys_without_values }}"
+    _llm_router_m_freellmapi_only_model_ids: "{{ llm_router_freellmapi_only_model_ids }}"
+    _llm_router_m_hermes_local_only_profiles: "{{ _llm_router_hermes_local_only_profiles }}"
+    _llm_router_m_private_zdr_model_scope: "{{ _llm_router_private_zdr_model_scope }}"
+    _llm_router_m_agent_excluded_groups: "{{ _llm_router_agent_excluded_groups }}"
+    _llm_router_m_review_aliases: "{{ llm_router_review_aliases }}"
+    _llm_router_m_d1_group_class_by_name: "{{ llm_router_d1_group_class_by_name }}"
+  no_log: true
+
 # Layer 1 — render-time contract assertions. Imported next so a brain alias that
 # would fall through to the null-context wildcard fails the play before the config
 # is rendered or the service restarts. Inherits the play's llm_router tag.
 - name: Assert brain aliases carry real context windows before converging
   ansible.builtin.import_tasks: assert.yml
+  vars:
+    llm_router_context_window_fallbacks: "{{ _llm_router_m_context_window_fallbacks }}"
+    llm_router_review_key_router_settings: "{{ _llm_router_m_review_key_router_settings }}"
+    llm_router_priority_team_settings: "{{ _llm_router_m_priority_team_settings }}"
+    _llm_router_virtual_keys_without_values: "{{ _llm_router_m_virtual_keys_without_values }}"
+    llm_router_freellmapi_only_model_ids: "{{ _llm_router_m_freellmapi_only_model_ids }}"
+    _llm_router_hermes_local_only_profiles: "{{ _llm_router_m_hermes_local_only_profiles }}"
+    _llm_router_private_zdr_model_scope: "{{ _llm_router_m_private_zdr_model_scope }}"
+    _llm_router_agent_excluded_groups: "{{ _llm_router_m_agent_excluded_groups }}"
+    llm_router_review_aliases: "{{ _llm_router_m_review_aliases }}"
+    llm_router_d1_group_class_by_name: "{{ _llm_router_m_d1_group_class_by_name }}"
 
 # Resolve public accounting metadata before any config template is rendered.
 # The controller owns the shared snapshot; each rolling router host gets the

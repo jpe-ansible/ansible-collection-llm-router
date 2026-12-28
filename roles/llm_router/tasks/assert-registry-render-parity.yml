@@ -115,19 +115,17 @@
     # name no enabled entry owns still fails.
     #
     # VLLM deployments require both the explicit switch and a successful
-    # registry-driven load-and-serve precheck. Studio shared deployments also
-    # require their own successful precheck. Groups with another active member
-    # remain expected when this backend is held out.
+    # registry-driven load-and-serve precheck. Groups with another active
+    # member remain expected when this backend is held out.
     _llm_router_switched_off_names: >-
       {%- set _all = llm_router_registry_enabled | list -%}
       {%- set _held_tiers =
            ([] if llm_router_llm_vllm_enabled | bool and llm_router_vllm_precheck_passed | bool
                else ['vllm', 'hermes-local'])
-           + ([] if llm_router_studio_profiles_enabled | bool and llm_router_studio_precheck_passed | bool
-                  else ['local-large']) -%}
+           + ([] if llm_router_studio_profiles_enabled | bool else ['local-large']) -%}
       {%- set _held = _all | selectattr('tier', 'in', _held_tiers)
            | selectattr('route_group', 'defined') | list -%}
-      {%- set _held = _held + (_all | selectattr('tier', 'in', ['vllm', 'local-large'])
+      {%- set _held = _held + (_all | selectattr('tier', 'equalto', 'vllm')
            | selectattr('route_group', 'defined')
            | selectattr('upstream_model_id', 'in', llm_router_vllm_precheck_held_models | default([]))
            | reject('in', _held) | list) -%}
