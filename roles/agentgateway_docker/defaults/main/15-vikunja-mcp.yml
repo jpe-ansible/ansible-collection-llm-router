@@ -17,6 +17,7 @@ agentgateway_docker_vikunja_mcp_enabled: true
 # supergateway = the standard stdio->HTTP shim image (Renovate-tracked).
 agentgateway_docker_vikunja_mcp_image: "supercorp/supergateway:4.5.0"
 # npm @democratize-technology/vikunja-mcp, launched via npx by supergateway.
+# renovate: datasource=npm depName=@democratize-technology/vikunja-mcp
 agentgateway_docker_vikunja_mcp_version: "0.2.0"
 # Compose-network-internal only (supergateway --port); never published, so not
 # a tofu pipeline_constant (same as the qdrant/docs sidecar ports).
