@@ -56,6 +56,14 @@ def test_managed_explicit_grants_require_public(tmp_path, models, public):
         assert "grants require privacy class public" in result.stdout
 
 
+@pytest.mark.parametrize("models", [["fixture-retaining"], []])
+def test_claude_setup_key_needs_its_route(tmp_path, models):
+    key = {"alias": "claude-setup", "models": models, "privacy_class": "public"}
+    result = run_tasks(tmp_path, [key], "assert-privacy-grants.yml")
+    assert (result.returncode == 0) == bool(models), result.stdout + result.stderr
+    assert ("The claude-setup key has no model" in result.stdout) != bool(models)
+
+
 def test_team_grants_and_default_team(tmp_path):
     for public, default, allowed in [(False, False, False), (True, False, True), (True, True, False)]:
         teams = [{"team_id": "default-settings", "models": ["fixture-local"]}]

@@ -115,6 +115,18 @@ llm_router_freellmapi_only_model_ids: >-
   {%- endfor -%}
   {{ ns.names | unique | list }}
 
+# This route is granted only by the claude-setup virtual key.
+llm_router_claude_setup_only_model_ids: >-
+  {%- set ns = namespace(names=[]) -%}
+  {%- for entry in llm_router_registry_enabled
+        if 'claude-setup-only' in (entry.tags | default([])) -%}
+  {%- set ns.names = ns.names + [entry.client_model_id]
+        + ([entry.route_group] if entry.route_group is defined else [])
+        + (entry.stable_aliases | default([]))
+        + (entry.direct_route_aliases | default([])) -%}
+  {%- endfor -%}
+  {{ ns.names | unique | list }}
+
 # The sensitivity role is granted only to the workstation keys that call it
 # (56b-workstation-keys.yml), the dedicated large role only to Hermes profile
 # and local-agent keys, and the OpenHands local-max role only to OpenHands; do
@@ -129,6 +141,7 @@ _llm_router_key_scope_all_source: >-
          | reject('in', ['large', 'openhands-local-max']) | list)
       + _llm_router_directly_callable_ladder_names + llm_router_studio_model_names)
      | reject('in', llm_router_agent_only_groups + llm_router_sandbox_only_model_ids
+                      + llm_router_claude_setup_only_model_ids
                       + llm_router_benchmark_only_model_names)
      | unique | list }}
 _llm_router_key_scope_all: "{{ _llm_router_m_key_scope_all }}"
