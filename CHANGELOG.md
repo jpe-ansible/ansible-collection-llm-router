@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.18.0...v0.19.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** end a model call when its caller hangs up ([#100](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/100)) ([e9c6c7e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e9c6c7e16f20185e8c773f36bab0977cfe74a89a))
+
+
+### Performance
+
+* **llm_router:** work out the declared key list once ([#102](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/102)) ([12e96b0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/12e96b09fb1760293ac7f3a1bb3a9e819dee7480))
+
 ## [0.18.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.17.0...v0.18.0) (2026-12-28)
 
 
