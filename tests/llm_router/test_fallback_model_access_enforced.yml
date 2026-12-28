@@ -1,7 +1,8 @@
 ---
-- name: Fallback model access enforcement is on, unconditionally
+- name: Fallback model access enforcement and the end of abandoned calls are on, unconditionally
   ansible.builtin.assert:
     quiet: true
     that:
       - _rendered[item].general_settings.enforce_fallback_model_access == true
+      - _rendered[item].general_settings.cancel_on_disconnect == true
   loop: [without, with]
