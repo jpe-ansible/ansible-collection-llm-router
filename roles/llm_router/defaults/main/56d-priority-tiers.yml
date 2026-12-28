@@ -98,7 +98,7 @@ llm_router_priority_default_tier: 1
 
 llm_router_priority_effective_key_tiers: >-
   {%- set out = llm_router_priority_key_tiers.copy() -%}
-  {%- for key in _llm_router_declared_virtual_keys -%}
+  {%- for key in _llm_router_m_declared_virtual_keys -%}
   {%- set _ = out.update({key.alias: key.priority_tier | default(
         llm_router_priority_key_tiers.get(key.alias, llm_router_priority_default_tier))}) -%}
   {%- endfor -%}
