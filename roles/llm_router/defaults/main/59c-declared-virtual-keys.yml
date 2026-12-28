@@ -8,7 +8,7 @@ _llm_router_declared_virtual_keys: >-
   {%- set _slack_policy = llm_router_slack_clerk_key_policy | default({}) -%}
   {%- set _slack_policy_enabled = _slack_policy.get('enabled', false) | bool -%}
   {%- set _declared = _llm_router_hermes_profile_keys + _llm_router_static_virtual_keys
-       + _llm_router_target_virtual_keys + _llm_router_claude_setup_virtual_keys
+       + _llm_router_target_virtual_keys
        + (_llm_router_workstation_virtual_keys
           | map('combine', {'owner_filter': false}) | list)
        + _llm_router_agent_keys -%}
