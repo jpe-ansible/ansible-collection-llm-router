@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.0...v0.19.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **llm_router:** update only the keys whose permissions differ ([#103](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/103)) ([88e0e4b](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/88e0e4bf002425d48d5bd388948a92178e942833))
+
 ## [0.19.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.18.0...v0.19.0) (2026-12-28)
 
 
