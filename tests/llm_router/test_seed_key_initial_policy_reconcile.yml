@@ -30,6 +30,14 @@
             models: [fixture-small]
             metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
             object_permission: {mcp_servers: [no-mcp-servers]}
+          - key_alias: declared-off
+            models: [fixture-small]
+            metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
+            object_permission: {object_permission_id: row, mcp_servers: null}
+          - key_alias: undeclared-grant
+            models: [fixture-small]
+            metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
+            object_permission: {mcp_servers: [no-mcp-servers], agents: [fixture-agent]}
           - key_alias: public-opt-in
             models: [fixture-public]
             metadata: {tags: [operator-note, '&zdr', '&sensitivity:sensitive']}
@@ -48,6 +56,13 @@
         value: "sk-{{ 'c' * 20 }}"
         models: [fixture-small]
         object_permission: {mcp_servers: [zammad, slack]}
+      - alias: declared-off
+        value: "sk-{{ 'e' * 20 }}"
+        models: [fixture-small]
+        object_permission: {mcp_servers: []}
+      - alias: undeclared-grant
+        value: "sk-{{ 'f' * 20 }}"
+        models: [fixture-small]
       - alias: public-opt-in
         value: "sk-{{ 'd' * 20 }}"
         models: [fixture-public]
@@ -57,6 +72,8 @@
       - authoritative-narrow
       - malformed-live
       - mcp-reader
+      - declared-off
+      - undeclared-grant
       - public-opt-in
 
   tasks:
@@ -89,7 +106,8 @@
         that:
           - >-
             _initial_updates | map(attribute='alias') | sort
-            == ['authoritative-narrow', 'malformed-live', 'mcp-reader', 'public-opt-in']
+            == ['authoritative-narrow', 'declared-off', 'malformed-live', 'mcp-reader',
+                'public-opt-in', 'undeclared-grant']
           - "_initial_mcp.body.object_permission == {'mcp_servers': ['zammad', 'slack']}"
           - "'models' not in _initial_mcp.body"
           - "'allowed_routes' not in _initial_mcp.body"
