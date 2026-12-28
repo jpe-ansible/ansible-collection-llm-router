@@ -159,7 +159,18 @@
       {%- set _passthrough_changed = ((_live_metadata.get('allowed_passthrough_routes', []) | default([], true) | sort)
             != (_passthrough_target.allowed_passthrough_routes | sort)) -%}
       {%- set _sensitivity_changed = (_live_tags | sort) != (_desired_tags | sort) -%}
-      {%- set _permission_changed = _live_permission != _permission_target -%}
+      {#- LiteLLM lists each key's permission with its own row id and every grant,
+          empty when unset. Compare only the grants that are set. -#}
+      {%- set _grants = {'live': {}, 'target': {}} -%}
+      {%- for _side, _permission in [('live', _live_permission), ('target', _permission_target)] -%}
+      {%- for _grant, _names in _permission.items() -%}
+      {%- if _grant != 'object_permission_id' and _names not in [none, [], {}] -%}
+      {%- set _ = _grants[_side].update({_grant: _names | sort
+            if _names is sequence and _names is not string and _names is not mapping else _names}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {%- set _permission_changed = _grants.live != _grants.target -%}
       {%- set _aliases_changed = false -%}
       {%- if _k.aliases is defined -%}
       {%- set _live_aliases = (llm_router_existing_keys.json['keys'] | default([])

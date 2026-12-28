@@ -119,7 +119,10 @@
           {%- set ns = namespace(keys=[]) -%}
           {%- for key in llm_router_existing_keys.json['keys'] -%}
           {%- set update = _initial_updates | selectattr('alias', 'equalto', key.key_alias) | first -%}
-          {%- set ns.keys = ns.keys + [key | combine(update.body)] -%}
+          {#- LiteLLM lists a stored permission with its row id and every grant, empty when unset. -#}
+          {%- set stored = {'object_permission': {'object_permission_id': 'row', 'vector_stores': [],
+                'mcp_tool_permissions': none}} -%}
+          {%- set ns.keys = ns.keys + [key | combine(update.body) | combine(stored, recursive=true)] -%}
           {%- endfor -%}
           {{ {'json': {'keys': ns.keys}} }}
 
