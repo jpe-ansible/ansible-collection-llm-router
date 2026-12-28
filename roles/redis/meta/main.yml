@@ -5,7 +5,7 @@ galaxy_info:
     Installs a Redis instance that backs the LLM router pool's shared spend
     accounting.
   license: Apache-2.0
-  min_ansible_version: "2.19"
+  min_ansible_version: "2.21"
   platforms:
     - name: Debian
       versions:

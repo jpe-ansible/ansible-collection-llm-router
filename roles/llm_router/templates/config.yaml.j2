@@ -10,7 +10,7 @@
 {% set _rate_limit_retries_by_group = llm_router_rate_limit_retries_by_group -%}
 {% set _default_fallbacks = _llm_router_m_default_fallbacks -%}
 {% set _benchmark_fallback_overrides = llm_router_entry_point_fallback_overrides | dict2items
-     | selectattr('key', 'in', llm_router_benchmark_only_model_names) | list -%}
+     | selectattr('key', 'in', llm_router_benchmark_only_model_names) | sort(attribute='key', case_sensitive=true) -%}
 {% include 'model-list.yaml.j2' %}
 router_settings:
   routing_strategy: {{ llm_router_routing_strategy }}
@@ -31,20 +31,16 @@ router_settings:
   # How long a cooled member stays out before it can receive another request.
   cooldown_time: {{ llm_router_cooldown_time }}
   model_group_alias:
-{% for alias, target in llm_router_model_group_aliases.items() %}
+{% for alias, target in llm_router_model_group_aliases | dictsort(case_sensitive=true) %}
     {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
 {# The clerk's public name targets an agent profile model, so it stays out of the registry alias map. #}
-{% if (llm_router_vikunja_clerk_key_policy | default({})).get('enabled', false) | bool %}
-{% for alias, target in llm_router_vikunja_clerk_key_policy.default_aliases.items() %}
+{% for policy in [llm_router_vikunja_clerk_key_policy | default({}), llm_router_slack_clerk_key_policy | default({})]
+      if policy.get('enabled', false) | bool %}
+{% for alias, target in policy.default_aliases | dictsort(case_sensitive=true) %}
     {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
-{% endif %}
-{% if (llm_router_slack_clerk_key_policy | default({})).get('enabled', false) | bool %}
-{% for alias, target in llm_router_slack_clerk_key_policy.default_aliases.items() %}
-    {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
-{% endif %}
 {% if _hermes_default_fallback_chain | length > 0
       or _benchmark_fallback_overrides | length > 0
       or llm_router_hermes_agents | length > 0 %}
@@ -76,7 +72,7 @@ router_settings:
 {% endfor %}
   # Other roles with non-empty local-only chains also need an exact entry.
   # Names already handled by the local-only loop above are emitted only once.
-{% for _name, _chain in llm_router_local_only_chains.items()
+{% for _name in llm_router_local_only_chains | sort(case_sensitive=true)
       if _name not in llm_router_local_only_fail_fast_names %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
@@ -117,7 +113,7 @@ router_settings:
 {% endfor %}
 {% endif %}
 {% endif %}
-{% for _name in llm_router_hermes_agents %}
+{% for _name in llm_router_hermes_agents | sort(case_sensitive=true) %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
 {% for _override in _benchmark_fallback_overrides %}
@@ -133,7 +129,7 @@ router_settings:
   context_window_fallbacks:
 {% set _context_window_groups = [] %}
 {% for entry in _context_window_fallbacks %}
-{% for group, targets in entry.items() %}
+{% for group, targets in entry | dictsort(case_sensitive=true) %}
 {% if group not in _context_window_groups %}
     - {{ group }}: {{ targets | to_json }}
 {% set _ = _context_window_groups.append(group) %}
@@ -224,7 +220,7 @@ router_settings:
   # The global RateLimitErrorRetries above now governs only names with no
   # chain to hand over to.
   model_group_retry_policy:
-{% for group, retries in _rate_limit_retries_by_group.items() %}
+{% for group, retries in _rate_limit_retries_by_group | dictsort(case_sensitive=true) %}
     {{ group }}:
       RateLimitErrorRetries: {{ retries }}
 {% endfor %}
@@ -275,3 +271,11 @@ router_settings:
 {% include 'guardrails.yaml.j2' %}
 
 {% include 'mcp-servers.yaml.j2' %}
+{% if llm_router_web_search_key_aliases | length > 0 %}
+
+search_tools:
+  - search_tool_name: {{ llm_router_web_search_tool_name | to_json }}
+    litellm_params:
+      search_provider: searxng
+      api_base: {{ llm_router_web_search_url | to_json }}
+{% endif %}

@@ -50,7 +50,7 @@
 llm_router_entry_point_names: >-
   {{ ((llm_router_all_servable_models
        | reject('in', llm_router_ci_luna_groups | default([])) | list)
-      + (llm_router_model_group_aliases | list
+      + (llm_router_model_group_aliases | sort(case_sensitive=true)
          | reject('in', llm_router_direct_route_aliases) | list)
       + llm_router_auto_router_ids)
      | unique | list }}

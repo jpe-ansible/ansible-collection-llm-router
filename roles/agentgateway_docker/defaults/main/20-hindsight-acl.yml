@@ -5,6 +5,7 @@
 #
 # Model (per caller x trust tier, derived from `ai_callers` — never listed here):
 #   every caller (roster agent or registry harness) owns ONE bank, <caller>-<tier>
+#   unless agentgateway_docker_hindsight_bank_names names another
 #   an agent reads + writes its own bank (REST and the single-bank MCP mount)
 #   an agent READS the banks of agents in the same tier (REST only)
 #   an agent never touches a bank of the other tier, and never writes a peer's bank
@@ -52,12 +53,18 @@ agentgateway_docker_hindsight_roster_tiers: >-
     {%- endif -%}
   {%- endfor -%}
   {{ tiers }}
+# A caller whose bank is not <caller>-<tier>: a Hermes agent's bank carries its own name.
+agentgateway_docker_hindsight_bank_names:
+  donna: donna
+  hermes-private: hermes-private
+  jarvis: jarvis
+  pepper: pepper
 # agent -> its bank id. Letters, digits and hyphen only, so it is safe to splice
 # into CEL path patterns; tasks/main.yml asserts the shape and uniqueness.
 agentgateway_docker_hindsight_agent_banks: >-
   {%- set banks = {} -%}
   {%- for agent, tier in agentgateway_docker_hindsight_roster_tiers.items() -%}
-    {%- set _ = banks.update({agent: agent ~ '-' ~ tier}) -%}
+    {%- set _ = banks.update({agent: agentgateway_docker_hindsight_bank_names.get(agent, agent ~ '-' ~ tier)}) -%}
   {%- endfor -%}
   {{ banks }}
 

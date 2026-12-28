@@ -89,7 +89,7 @@
       # Admin UI retarget from the seed.
       model_info: "{{ _llm_router_role_model_info[item.model] | combine({'seed_model': item.model,
         'priority_policy': item.provenance,
-        'disable_background_health_check': item.role in llm_router_unprobed_roles}) }}"
+        'disable_background_health_check': item.role in llm_router_unprobed_roles}, item.model_info) }}"
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   # Absent roles whose TARGET the proxy actually serves. A credential-gated
@@ -145,7 +145,7 @@
       litellm_params: "{{ item.params }}"
       model_info: "{{ _llm_router_role_model_info[item.model] | combine({'seed_model': item.model,
         'priority_policy': item.provenance,
-        'disable_background_health_check': item.role in llm_router_unprobed_roles}) }}"
+        'disable_background_health_check': item.role in llm_router_unprobed_roles}, item.model_info) }}"
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   loop: "{{ _llm_router_role_entries_to_rebuild }}"
@@ -197,8 +197,9 @@
     body_format: json
     body:
       litellm_params: "{{ item.patch }}"
-      model_info:
-        priority_policy: "{{ item.model_info.priority_policy | default({}) }}"
+      model_info: >-
+        {{ item.model_info | dict2items
+           | selectattr('key', 'in', ['priority_policy', 'disable_background_health_check']) | items2dict }}
     status_code: [200]
     timeout: "{{ llm_router_seed_request_timeout }}"
   loop: "{{ _llm_router_role_tag_updates }}"

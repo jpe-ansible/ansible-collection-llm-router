@@ -21,7 +21,7 @@
   # must be chosen explicitly — silently degrading someone's request from an
   # agent to a plain model, or from one agent's identity to another's, would be
   # answering as the wrong thing rather than failing.
-{% for _name, _agent in (llm_router_hermes_agents | dictsort) %}
+{% for _name, _agent in llm_router_hermes_agents | dictsort(case_sensitive=true) %}
 {% set _identity = llm_router_hermes_agent_identities.get(_name, '') %}
 {% set _bearer = (llm_router_hermes_identity_bearers.get(_identity, '') | default('', true)) | trim %}
 {% if _identity and _bearer | length > 0 %}
@@ -80,7 +80,7 @@
    `make acceptance-sets CANDIDATE_MODEL=<alias>` can run without a file edit.
    Only the evals caller key is granted these route names. #}
 {% set _cand_agents = (llm_router_acceptance_candidate_agents | default({}, true) | dict2items
-      | selectattr('value', 'equalto', _profile.name) | map(attribute='key') | list) %}
+      | selectattr('value', 'equalto', _profile.name) | map(attribute='key') | sort(case_sensitive=true)) %}
 {% for _cand_agent in _cand_agents %}
 {% for _cand_alias in llm_router_acceptance_candidate_aliases | default([], true) %}
   - model_name: agent-{{ _cand_agent }}-candidate-{{ _cand_alias }}

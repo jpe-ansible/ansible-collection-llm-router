@@ -1,5 +1,114 @@
 # Changelog
 
+## [0.15.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.1...v0.15.2) (2026-12-28)
+
+
+### Performance
+
+* **llm_router:** resolve shared inputs once and render a stable config ([#90](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/90)) ([d189fa7](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/d189fa75b32773e91a1e76b7dad98ee508bb5549))
+
+## [0.15.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.0...v0.15.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **llm_router:** count a large chat model as available only after its probe ([#88](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/88)) ([bae2088](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/bae2088c6a40a449e745c74733519af17b057f57))
+
+## [0.15.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.2...v0.15.0) (2026-12-27)
+
+
+### Features
+
+* **llm_router:** let a listed key search the web ([#50](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/50)) ([20b893a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/20b893ad99b30e078ea8c0a9b3f146792c856488))
+* **llm_router:** let Donna's and Pepper's keys read web pages ([#86](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/86)) ([031ee64](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/031ee648f1aadf9f1eb1a3626b7a7add8f312d4b))
+
+## [0.14.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.1...v0.14.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **llm_router:** keep declared large-tier deployments while the serving gate is offline ([#84](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/84)) ([946edfe](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/946edfe0ce33a28ded37783f0dfe44cc257b8b4d))
+
+## [0.14.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.14.0...v0.14.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **llm_router:** add the hosted last rungs to Open WebUI's key ([16b38df](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/16b38df05abbbaa0574350d09d5f10705782c50c))
+* **llm_router:** add the hosted last rungs to the chat UI's key ([#82](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/82)) ([16b38df](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/16b38df05abbbaa0574350d09d5f10705782c50c))
+
+## [0.14.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.13.0...v0.14.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** support an API-only instance with expiring keys ([#79](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/79)) ([50c3f3b](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/50c3f3bbb1a5e2bc1cb935396fb5885b5e61b75c))
+
+## [0.13.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.2...v0.13.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** let Home Assistant's key call its agent ([#76](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/76)) ([1d55acd](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1d55acd1689bedf0f43a9d8320928a9bf551571a))
+* **llm_router:** open every model to Open WebUI's key ([#78](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/78)) ([448bc24](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/448bc24557abcfedd60f7ffe7ddd3241f5759861))
+
+## [0.12.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.1...v0.12.2) (2026-12-26)
+
+
+### Performance
+
+* **ci:** run the router tests in parallel ([#71](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/71)) ([7b894b0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7b894b0c8eafc0a0b75964de825ff5456135d81d))
+
+## [0.12.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.12.0...v0.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **agentgateway:** keep a Hermes agent's memory bank name in the memory route ([#73](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/73)) ([3d098eb](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3d098ebd72ba9972961cc8f7030b1b635ae4e255))
+
+## [0.12.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### Features
+
+* **agentgateway:** add clerk A2A profile routes ([#70](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/70)) ([060ffd0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/060ffd0f9740968cc69e31da827062f7b298463e))
+
+## [0.11.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.10.0...v0.11.0) (2026-12-26)
+
+
+### Features
+
+* **llm_router:** describe the role's options in argument_specs ([#51](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/51)) ([e3df1d1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e3df1d1925038ab7e11fc4f2bdf5a0cd84ff15d1))
+* **open_webui:** add the Open WebUI role ([#54](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/54)) ([e0c1180](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e0c1180bc9c0574bb80ad3d7de274dbc75a53ad8))
+
+
+### Bug Fixes
+
+* **llm_router:** document role defaults ([65c44ff](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/65c44ff8b7b80c4bae0ddd7ffff392157edd79f3))
+* **open_webui:** make role publishable ([60c161a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/60c161a7f18c08d7e09adbf74778f85322ea1fc0))
+
+## [0.10.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* meet the Ansible collection requirements ([#66](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/66)) ([5dc119e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/5dc119eb04ce07762f3f39a994755b5163b87875))
+
+
+### Bug Fixes
+
+* **llm_router:** keep every review chain on local models ([#68](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/68)) ([e6766b7](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e6766b7ecad8d7330401153531740cc51ad20ce3))
+
+## [0.9.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* **agentgateway_docker:** give each Hermes agent a route to its own Vikunja clerk ([#62](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/62)) ([a87fbc1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a87fbc1f3325c8ee43150330557baf194c169480))
+* **agentgateway_docker:** name the caller in the access log ([#60](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/60)) ([f941741](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/f9417418daac450cdd8a1672ce952d24394bb649))
+* **agentgateway_docker:** send the evaluation caller to the evaluation clerk only ([#58](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/58)) ([3268e58](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3268e58468c03147f08818d2754ea10bb20d02a1))
+* **agentgateway_docker:** store each caller key as a hash ([#61](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/61)) ([cfec386](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/cfec38661f2d3463c498dd22c9ee75a3dbb6724d))
+
 ## [0.8.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.7.3...v0.8.0) (2026-12-25)
 
 

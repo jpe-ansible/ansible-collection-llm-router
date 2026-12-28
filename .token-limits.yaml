@@ -15,6 +15,9 @@ limits:
   # Budgeted separately and higher for that reason, not grandfathered.
   "*.sh.j2": 6000
 
+  # Ansible reads a role's options from this one file only; it holds 287 entries.
+  "roles/llm_router/meta/argument_specs.yml": 9500
+
   "*.yml": 4000
   "*.yaml": 4000
   "*.j2": 4000

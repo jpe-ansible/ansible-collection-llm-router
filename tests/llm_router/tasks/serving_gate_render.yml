@@ -1,0 +1,48 @@
+---
+- name: Classify the completion results for listed models
+  ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-serving-prechecks.yml"
+  vars:
+    _llm_router_completion_precheck_responses:
+      results: >-
+        {{ [{'item': llm_router_probe_prechecks[0], 'status': 200, 'json': {'choices': [{}]}},
+            {'item': llm_router_probe_prechecks[1], 'status': 200, 'json': {'choices': [{}]}}]
+           if gate_status == 200 else [] }}
+
+- name: Check the gate listing against the registry
+  ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-servable-parity.yml"
+
+- name: Materialize the fallback ladder from the current deployment groups
+  ansible.builtin.set_fact:
+    _llm_router_m_d1_ladder_groups: "{{ llm_router_d1_ladder_groups }}"
+
+- name: Render the proxy and check both directions of registry parity
+  ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/assert-registry-render-parity.yml"
+
+- name: Project a stored role pointing at the same gate
+  ansible.builtin.import_tasks: "{{ _role_dir }}/tasks/prepare-role-priority-updates.yml"
+  vars:
+    _llm_router_role_policy_sources:
+      - role: large
+        entries: "{{ _llm_router_role_seed_policy.large }}"
+        live: {model_info: {id: fixture}, litellm_params: {}}
+
+- name: Remember the healthy render
+  ansible.builtin.set_fact:
+    _healthy: "{{ _llm_router_parity_config }}"
+  when: gate_status == 200
+
+- name: The report changes while deployments and fallback chains stay identical
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_parity_config.model_list == _healthy.model_list
+      - _llm_router_parity_config.router_settings.fallbacks == _healthy.router_settings.fallbacks
+      - _llm_router_parity_config.router_settings.default_fallbacks == _healthy.router_settings.default_fallbacks
+      - _healthy.model_list | map(attribute='model_name') | sort == ['*', 'fixture-primary', 'medium', 'ocr', 'small']
+      - _healthy.model_list | rejectattr('model_info.disable_background_health_check') | list == []
+      - _llm_router_role_tag_updates[0].model_info.disable_background_health_check
+      - "{'large': ['medium']} in _healthy.router_settings.fallbacks"
+      - "{'small': ['fixture-primary']} in _healthy.router_settings.fallbacks"
+      - "{'ocr': []} in _healthy.router_settings.fallbacks"
+      - _llm_router_probe_report.gate == ('verified' if gate_status == 200 else 'unreachable')
+      - llm_router_studio_precheck_passed == (gate_status == 200)

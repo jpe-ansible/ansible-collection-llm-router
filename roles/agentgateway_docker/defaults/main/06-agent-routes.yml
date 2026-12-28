@@ -21,6 +21,8 @@ agentgateway_docker_agent_roster: >-
                     {'agent': 'youtrack-clerk', 'allowed_callers':
                      ['claude-code', 'codex', 'antigravity-cli']
                      | select('in', agentgateway_docker_roster_keys) | list},
+                    {'agent': 'vikunja-clerk', 'allowed_callers': tier_callers},
+                    {'agent': 'zammad-clerk', 'allowed_callers': tier_callers},
                     {'agent': 'youtrack-clerk-eval-medium', 'allowed_callers':
                      ['agent-evals'] | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'langgraph', 'allowed_callers': agentgateway_docker_roster_keys | list}] -%}

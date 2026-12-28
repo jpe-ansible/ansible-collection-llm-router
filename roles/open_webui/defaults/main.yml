@@ -1,0 +1,61 @@
+---
+open_webui_user: open-webui
+open_webui_home: /opt/open-webui
+open_webui_venv: /opt/open-webui/venv
+open_webui_data_dir: /var/lib/open-webui
+open_webui_python: "3.11"
+open_webui_uv_install_url: "https://astral.sh/uv/install.sh"
+
+open_webui_listen_host: "0.0.0.0"
+open_webui_port: 8080
+
+open_webui_model_name_map: >-
+  {%- set ns = namespace(names=llm_router_model_group_aliases | default({})) -%}
+  {%- for m in llm_router_capability_members | default([]) -%}
+  {%- if m.context_window is defined and m.context_window is not none -%}
+  {%- set _ = ns.names.update({m.client_model_id: m.route_group}) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ns.names }}
+open_webui_url: "https://{{ open_webui_hostname }}"
+
+open_webui_content_extraction_engine: docling
+open_webui_docling_vlm_model: "{{ llm_router_ocr_model | default(llm_router_primary_model, true) }}"
+open_webui_docling_vlm_prompt: "document parsing."
+open_webui_docling_vlm_config:
+  model_spec:
+    name: unlimited-ocr
+    default_repo_id: "{{ open_webui_docling_vlm_model }}"
+    prompt: "{{ open_webui_docling_vlm_prompt }}"
+    response_format: markdown
+    max_new_tokens: 8192
+  engine_options:
+    engine_type: api
+    url: "{{ open_webui_openai_api_base_url }}/chat/completions"
+    headers:
+      Authorization: "Bearer {{ open_webui_openai_api_key }}"
+    params:
+      model: "{{ open_webui_docling_vlm_model }}"
+    concurrency: 1
+    timeout: 600
+
+open_webui_docling_params:
+  pipeline: vlm
+  do_ocr: true
+  force_ocr: false
+  ocr_preset: easyocr
+  ocr_lang: ["en"]
+  table_mode: accurate
+  vlm_pipeline_custom_config: "{{ open_webui_docling_vlm_config | to_json }}"
+
+open_webui_otel_endpoint: http://127.0.0.1:4318
+open_webui_otel_service_name: open-webui
+
+open_webui_brain_sync_enabled: false
+open_webui_brain_sync_script_path: /usr/local/bin/open-webui-brain-sync.sh
+open_webui_brain_sync_env_path: /etc/open-webui-brain-sync.env
+open_webui_brain_sync_state_dir: /etc/open-webui-brain-sync
+open_webui_brain_sync_state_file: "{{ open_webui_brain_sync_state_dir }}/current-model"
+open_webui_brain_sync_interval: "5min"
+open_webui_brain_sync_role_id: ""
+open_webui_brain_sync_secret_id: ""

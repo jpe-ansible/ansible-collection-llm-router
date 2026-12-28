@@ -1,15 +1,20 @@
 ---
-# The three consumer-seeding steps that talk to the live proxy this play just
-# started: virtual keys, their budgets, and caller-facing roles. Split out of
-# main.yml (a real seam, not three unrelated tasks bundled to fit a budget) —
-# all three are "first-seed against a running database" work with the same
-# gate, imported as one block right after the liveness check that proves the
-# proxy is up to receive them.
+- name: Require this run's rolling probe before seeding live keys
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_serving_precheck_completed | default(false) | bool
+      - llm_router_vllm_precheck_passed is defined
+    fail_msg: >-
+      Cannot seed live keys without this run's completed serving probe.
+      Run again without --skip-tags llm_router_rolling.
+  tags: [llm_router_seed_probe_gate]
 
-# Load the registry here too, the way registry.yml says every consumer must:
-# the key scopes and roles below are projections of it, and this file runs in
-# its own play, so it cannot rely on facts the rolling converge left behind
-# (that play may be skipped with --skip-tags llm_router_rolling).
+# The caller runs this file in its own run_once play after the rolling converge;
+# --skip-tags llm_router_rolling can omit that converge while retaining this
+# play. Its inputs are loaded here, but key writes require this invocation's
+# serving-probe completion marker.
+# The consumer play reloads the registry to project key scopes and roles.
 - name: Load the shared Vikunja MCP package pin for key and probe projections
   ansible.builtin.import_tasks: load-app-agent-package-pin.yml
 
@@ -20,6 +25,11 @@
 - name: Record whether this node holds the subscription-rung login
   ansible.builtin.import_tasks: chatgpt-auth.yml
 
+- name: Resolve profile-held tier keys for the app-agent checks
+  ansible.builtin.set_fact:
+    _llm_router_m_app_agent_profile_holder_keys: "{{ _llm_router_app_agent_profile_holder_keys }}"
+  no_log: true
+
 # Virtual keys are database records too, and the same first-seed contract
 # applies: create what is absent, never touch what exists. Before the roles
 # below so a key is registered with the scope it will need by the time anything
@@ -27,9 +37,31 @@
 # skipped, making this a no-op until then.
 - name: Refuse to seed app-agent keys that break the tier contract
   ansible.builtin.import_tasks: assert-app-agents.yml
+  vars:
+    _llm_router_app_agent_profile_holder_keys: "{{ _llm_router_m_app_agent_profile_holder_keys }}"
+
+- name: Resolve shared key policies for creation and reconciliation
+  ansible.builtin.set_fact:
+    _llm_router_m_key_trust_metadata: "{{ _llm_router_key_trust_metadata | default({}) if _seeded else {} }}"
+    _llm_router_m_review_key_router_settings: >-
+      {{ llm_router_review_key_router_settings
+         if _seeded | selectattr('router_settings_ref', 'defined') | list else {} }}
+    _llm_router_m_priority_team_settings: "{{ llm_router_priority_team_settings }}"
+    _llm_router_m_virtual_keys_without_values: "{{ _llm_router_virtual_keys_without_values }}"
+  vars:
+    _seeded: "{{ llm_router_virtual_keys | rejectattr('value', 'equalto', '') | list }}"
+  no_log: true
+  when:
+    - llm_router_db_host | length > 0
+    - llm_router_store_model_in_db | bool
 
 - name: Seed the per-caller virtual keys that have a value
   ansible.builtin.import_tasks: seed-keys.yml
+  vars:
+    _llm_router_key_trust_metadata: "{{ _llm_router_m_key_trust_metadata }}"
+    llm_router_review_key_router_settings: "{{ _llm_router_m_review_key_router_settings }}"
+    llm_router_priority_team_settings: "{{ _llm_router_m_priority_team_settings }}"
+    _llm_router_virtual_keys_without_values: "{{ _llm_router_m_virtual_keys_without_values }}"
   when:
     - llm_router_db_host | length > 0
     - llm_router_store_model_in_db | bool
@@ -63,6 +95,8 @@
 # contract that keeps a converge from undoing a UI edit.
 - name: Seed the caller-facing roles the first time this proxy carries them
   ansible.builtin.import_tasks: seed-roles.yml
+  vars:
+    _llm_router_virtual_keys_without_values: "{{ _llm_router_m_virtual_keys_without_values }}"
   when:
     - llm_router_db_host | length > 0
     - llm_router_store_model_in_db | bool
