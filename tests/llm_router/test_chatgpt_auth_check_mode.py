@@ -3,7 +3,6 @@
 import grp
 import os
 import pwd
-from pathlib import Path
 import subprocess
 
 import pytest
