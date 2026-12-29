@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - llm_router - declare one user per key alias as a member of its priority team, with the key's daily limit.
+  - llm_router - give every priority team a default daily limit for its members.

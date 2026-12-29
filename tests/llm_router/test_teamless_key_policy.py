@@ -13,12 +13,17 @@ import pytest
 from test_privacy_grants import MARKER, ROLE, run_tasks
 
 
+def member_limit(body):
+    return {"max_budget": body.get("max_budget_in_team"), "budget_duration": body.get("budget_duration")}
+
+
 @contextmanager
 def team_api(team_info=None, keys=None, users=(), members=None, reject_keys=()):
     writes = []
     keys = {} if keys is None else {row["token"]: row for row in keys}
     team_models = (team_info or {}).get("models", ["fixture-local"])
     members = {} if members is None else members
+    teams, limits = {}, {}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -32,10 +37,13 @@ def team_api(team_info=None, keys=None, users=(), members=None, reject_keys=()):
                 response = {"user_info": {"user_id": owner}} if status == 200 else {}
             else:
                 team_id = parse_qs(parsed.query)["team_id"][0]
-                status = 404 if team_info is None and not keys else 200
-                response = {"team_info": {**(team_info or {}), "members_with_roles": [
+                status = 404 if team_info is None and not keys and team_id not in teams else 200
+                response = {"team_info": {**(team_info or {}), **teams.get(team_id, {}), "members_with_roles": [
                     {"user_id": owner, "role": "user"} for owner in members.get(team_id, [])
-                ]}}
+                ]}, "team_memberships": [
+                    {"user_id": owner, "litellm_budget_table": limits.get((team_id, owner))}
+                    for owner in members.get(team_id, [])
+                ]}
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -59,6 +67,13 @@ def team_api(team_info=None, keys=None, users=(), members=None, reject_keys=()):
             elif self.path == "/team/member_add":
                 owner = body["member"]["user_id"]
                 members.setdefault(body["team_id"], []).append(owner)
+                limits[body["team_id"], owner] = member_limit(body)
+            elif self.path == "/team/member_update":
+                limits[body["team_id"], body["user_id"]] = member_limit(body)
+            elif self.path in ("/team/new", "/team/update"):
+                teams[body["team_id"]] = {**body, "team_member_budget_table": {
+                    "max_budget": body.get("team_member_budget"),
+                    "budget_duration": body.get("team_member_budget_duration")}}
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.end_headers()

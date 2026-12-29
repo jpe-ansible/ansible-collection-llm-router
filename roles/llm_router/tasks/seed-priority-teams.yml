@@ -32,6 +32,8 @@
         mcp_access_groups: "{{ llm_router_priority_team_mcp_access_groups.get(item.item.team_id, []) }}"
         mcp_servers: "{{ llm_router_priority_team_mcp_servers.get(item.item.team_id, []) }}"
         search_tools: "{{ llm_router_priority_team_search_tools.get(item.item.team_id, []) }}"
+      team_member_budget: "{{ llm_router_priority_team_member_budgets[item.item.team_id] }}"
+      team_member_budget_duration: 24h
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   loop: "{{ _llm_router_priority_team_info.results }}"
@@ -56,6 +58,8 @@
         mcp_access_groups: "{{ _mcp_groups }}"
         mcp_servers: "{{ _mcp_servers }}"
         search_tools: "{{ _search_tools }}"
+      team_member_budget: "{{ _member_budget }}"
+      team_member_budget_duration: 24h
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   vars:
@@ -68,6 +72,8 @@
     _search_tools: "{{ llm_router_priority_team_search_tools.get(item.item.team_id, []) | sort }}"
     _live_search_tools: >-
       {{ ((item.json.team_info.object_permission | default({}, true)).search_tools | default([], true)) | sort }}
+    _member_budget: "{{ llm_router_priority_team_member_budgets[item.item.team_id] }}"
+    _live_member_budget: "{{ item.json.team_info.team_member_budget_table | default({}, true) }}"
     _live_metadata: "{{ item.json.team_info.metadata | default({}, true) }}"
     _metadata: "{{ _live_metadata | combine(item.item.metadata) | combine({'tags': _tags}) }}"
     _live_settings: "{{ item.json.team_info.router_settings | default({}, true) }}"
@@ -86,5 +92,57 @@
     - >-
       _metadata != _live_metadata or _settings != _live_settings or _mcp_groups != _live_mcp_groups or
       _mcp_servers != _live_mcp_servers or _search_tools != _live_search_tools or
+      _live_member_budget.max_budget | default(0, true) | float != _member_budget | float or
+      _live_member_budget.budget_duration | default('', true) != '24h' or
       (item.json.team_info.models | default([], true) | sort) != (item.item.models | sort)
+  no_log: true
+
+- name: Require a team member entry for every agent
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _without_entry | length == 0
+    fail_msg: "llm_router_priority_team_members has no entry for: {{ _without_entry | join(', ') }}"
+  vars:
+    _agents: "{{ _llm_router_virtual_keys_without_values }}"
+    _without_entry: >-
+      {{ _agents | map(attribute='team_id') | zip(_agents | map(attribute='alias')) | map('join', '/')
+         | difference(llm_router_priority_team_members | map(attribute='team_id')
+                      | zip(llm_router_priority_team_members | map(attribute='user_id')) | map('join', '/')) }}
+
+# The team read above also lists the members; a team created in this run has none yet.
+# LiteLLM creates the user of a member it does not know.
+- name: Set each member's daily limit in its priority team
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ llm_router_api_port }}/team/{{ 'member_update' if _is_member else 'member_add' }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ llm_router_master_key }}"
+    body_format: json
+    body: >-
+      {{ {'team_id': item.team_id}
+         | combine({'user_id': item.user_id} if _is_member
+                   else {'member': {'role': 'user', 'user_id': item.user_id}})
+         | combine({'max_budget_in_team': item.daily_budget, 'budget_duration': '24h'} if _has_limit else {}) }}
+    status_code: [200, 201]
+    timeout: "{{ llm_router_seed_request_timeout }}"
+  vars:
+    _has_limit: "{{ item.daily_budget | default(0) | float > 0 }}"
+    _live_team: >-
+      {{ (_llm_router_priority_team_info.results
+          | selectattr('item.team_id', 'equalto', item.team_id) | first).json | default({}, true) }}
+    _is_member: >-
+      {{ item.user_id in ((_live_team.team_info | default({})).members_with_roles | default([], true)
+                          | map(attribute='user_id')) }}
+    _live_limit: >-
+      {{ (_live_team.team_memberships | default([], true) | selectattr('user_id', 'equalto', item.user_id)
+          | map(attribute='litellm_budget_table') | first | default({}, true)) }}
+  loop: "{{ llm_router_priority_team_members }}"
+  loop_control:
+    label: "{{ item.team_id }}/{{ item.user_id }}"
+  when: >-
+    not _is_member or
+    (_has_limit and (_live_limit.max_budget | default(0, true) | float != item.daily_budget | float or
+                     _live_limit.budget_duration | default('', true) != '24h'))
+  changed_when: true
   no_log: true
