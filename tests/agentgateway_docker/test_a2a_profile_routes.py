@@ -24,6 +24,7 @@ GATEWAY_DEFAULTS = HERE.parents[1] / "roles/agentgateway_docker/defaults/main/00
 RELEASES = "https://github.com/agentgateway/agentgateway/releases/download"
 OWN, EVAL, UNROUTED = "youtrack-clerk", "youtrack-clerk-eval-medium", "zammad-ops"
 VIKUNJA, ZAMMAD, READER, CHECK = "vikunja-clerk", "zammad-clerk", "web-reader", "homelab-check"
+INBOX = "vikunja-clerk-inbox"
 BOARD, OTHER_BOARD = "vikunja-clerk-other-agent", "vikunja-clerk-other-agent-two"
 READER_CALLERS = ("hermes", "jarvis", "pepper", "donna", "hermes-private", "j-vizzy")
 CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "other-agent-two": "trusted",
@@ -39,7 +40,7 @@ class Backend(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         path = urlsplit(self.path).path
-        by_path = [name for name in (OWN, EVAL, UNROUTED, VIKUNJA, ZAMMAD, READER, CHECK, BOARD, OTHER_BOARD)
+        by_path = [name for name in (OWN, EVAL, UNROUTED, VIKUNJA, ZAMMAD, READER, CHECK, INBOX, BOARD, OTHER_BOARD)
                    if path == f"/{name}" or path.startswith(f"/{name}/")]
         self.reply(by_path[0] if by_path else body.get("params", {}).get("tenant") or "main")
 
@@ -183,6 +184,8 @@ def rpc(**params):
     (None, f"/a2a/hermes/{CHECK}/", 401),
     *((caller, f"/a2a/hermes/{READER}/", READER if caller in READER_CALLERS else 403) for caller in CALLERS),
     (None, f"/a2a/hermes/{READER}/", 401),
+    *((caller, f"/a2a/hermes/{INBOX}/", INBOX if caller == "pepper" else 403) for caller in CALLERS),
+    (None, f"/a2a/hermes/{INBOX}/", 401),
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
     ("agent-evals", f"/a2a/hermes/{OWN}/", 403),
     ("other-agent", f"/a2a/hermes/{OWN}/", 403),
@@ -253,7 +256,7 @@ ATTEMPTS = {
 }
 
 
-@pytest.mark.parametrize("profile", [EVAL, UNROUTED, READER, CHECK, BOARD])
+@pytest.mark.parametrize("profile", [EVAL, UNROUTED, READER, CHECK, INBOX, BOARD])
 @pytest.mark.parametrize("attempt", ATTEMPTS)
 def test_no_request_form_reaches_a_profile_of_other_callers(gateway, attempt, profile):
     path, body = ATTEMPTS[attempt]

@@ -14,7 +14,7 @@ def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> N
     targets = ROLE_DEFAULTS["agentgateway_docker_a2a_targets"]
     assert [target["name"] for target in targets] == [
         "hermes", "youtrack-clerk", "vikunja-clerk", "zammad-clerk", "homelab-check", "web-reader",
-        "youtrack-clerk-eval-medium", "langgraph"
+        "vikunja-clerk-inbox", "youtrack-clerk-eval-medium", "langgraph"
     ]
     hermes = targets[0]
     assert hermes["path_prefix"] == "/a2a/hermes/"
