@@ -336,3 +336,12 @@ def test_nautobot_openapi_route_uses_the_staged_auth_mode() -> None:
         nautobot = _route_for_path(routes, "/nautobot")
         assert nautobot["policies"]["apiKey"]["mode"] == mode
         assert nautobot["policies"]["apiKey"]["location"] == {"header": {"name": "X-Agent-Key"}}
+
+
+def test_traces_go_to_the_shared_endpoint() -> None:
+    shared = "http://otel-sentinel.test.invalid:4318"
+    endpoint = ENV.from_string(ROLE_DEFAULTS["agentgateway_docker_otlp_endpoint"]).render(
+        ai_orchestration_otel_endpoint=shared
+    )
+    config = yaml.safe_load(_render(extra={"agentgateway_docker_otlp_endpoint": endpoint}))
+    assert config["config"]["tracing"]["otlpEndpoint"] == shared
