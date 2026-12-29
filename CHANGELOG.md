@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.22.0...v0.23.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** add gated homelab-check profile ([#116](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/116)) ([1fac0fb](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1fac0fb3552b5b60251c63873ff1fcf3a3ce6ef0))
+
 ## [0.22.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.1...v0.22.0) (2026-12-29)
 
 
