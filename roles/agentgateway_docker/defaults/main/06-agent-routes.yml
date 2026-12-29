@@ -23,6 +23,9 @@ agentgateway_docker_agent_roster: >-
                      | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'vikunja-clerk', 'allowed_callers': tier_callers},
                     {'agent': 'zammad-clerk', 'allowed_callers': tier_callers},
+                    {'agent': 'homelab-check', 'allowed_callers':
+                     ['hermes', 'jarvis'] | select('in', agentgateway_docker_roster_keys) | list
+                     if llm_router_hermes_homelab_check_key_enabled | default(false) | bool else []},
                     {'agent': 'web-reader', 'allowed_callers':
                      ['hermes', 'jarvis', 'pepper', 'donna', 'hermes-private', 'j-vizzy']
                      | select('in', agentgateway_docker_roster_keys) | list},

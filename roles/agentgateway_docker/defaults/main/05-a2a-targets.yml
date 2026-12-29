@@ -49,6 +49,11 @@ agentgateway_docker_a2a_targets:
     backend_path_prefix: /zammad-clerk/
     host: *agentgateway_docker_hermes_a2a_host
     bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: homelab-check
+    path_prefix: /a2a/hermes/homelab-check/
+    backend_path_prefix: /homelab-check/
+    host: *agentgateway_docker_hermes_a2a_host
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
   - name: web-reader
     path_prefix: /a2a/hermes/web-reader/
     backend_path_prefix: /web-reader/

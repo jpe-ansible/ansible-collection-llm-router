@@ -13,7 +13,7 @@ from test_authz_render import ENV, ROLE_DEFAULTS, _render, _routes
 def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> None:
     targets = ROLE_DEFAULTS["agentgateway_docker_a2a_targets"]
     assert [target["name"] for target in targets] == [
-        "hermes", "youtrack-clerk", "vikunja-clerk", "zammad-clerk", "web-reader",
+        "hermes", "youtrack-clerk", "vikunja-clerk", "zammad-clerk", "homelab-check", "web-reader",
         "youtrack-clerk-eval-medium", "langgraph"
     ]
     hermes = targets[0]
@@ -53,6 +53,19 @@ def test_default_peer_roster_preserves_registered_a2a_callers() -> None:
         for caller in [*agents, *registry, "unknown"]:
             assert authorize(rules, {"apiKey": {"agent": caller}})[0] is (caller in allowed)
         assert not authorize(rules, {})[0]
+
+
+@pytest.mark.parametrize(("enabled", "expected"), [(False, set()), (True, {"hermes", "jarvis"})])
+def test_homelab_check_admits_its_two_callers_only_while_its_switch_is_on(enabled: bool, expected: set[str]) -> None:
+    agents = {name: {"trust_tier": "trusted"} for name in ("hermes", "jarvis", "other-agent")}
+    routes = _routes(_render(agents=agents, keys={f"{name.replace('-', '_')}_agentgateway_key": f"fixture-{name}"
+                                                  for name in agents}, extra={
+        "llm_router_hermes_homelab_check_key_enabled": enabled,
+        "agentgateway_docker_a2a_targets": [
+            {"name": "homelab-check", "path_prefix": "/a2a/hermes/homelab-check/", "host": "host.example.com:9901"}],
+    }))
+    rules = next(route for route in routes if "a2a" in route.get("policies", {}))["policies"]["authorization"]["rules"]
+    assert {caller for caller in agents if authorize(rules, {"apiKey": {"agent": caller}})[0]} == expected
 
 
 def test_a2a_routes_authenticate_callers_and_use_peer_allowlists() -> None:

@@ -1,9 +1,12 @@
 ---
 # Named profiles whose key is local-only. Locked profile MCP access is declared
 # on the profile itself; every other local-only profile gets the default deny.
+llm_router_hermes_homelab_check_key_enabled: false
 _llm_router_hermes_locked_profiles: >-
-  {{ hermes_agent_profiles | default([])
-     | selectattr('locked', 'defined') | selectattr('locked') | list }}
+  {%- set profiles = hermes_agent_profiles | default([])
+       | selectattr('locked', 'defined') | selectattr('locked') | list -%}
+  {{ profiles if llm_router_hermes_homelab_check_key_enabled | default(false) | bool
+     else profiles | rejectattr('name', 'equalto', 'homelab-check') | list }}
 _llm_router_hermes_locked_profile_names: >-
   {{ _llm_router_hermes_locked_profiles | map(attribute='name') | list }}
 _llm_router_hermes_locked_profile_models: >-
@@ -15,7 +18,9 @@ _llm_router_hermes_local_only_profiles: >-
 _llm_router_hermes_profile_keys: >-
   {%- set _items = [] -%}
   {%- for _name in _llm_router_hermes_profile_names
-        if hermes_agent_identity | default('hermes') not in (llm_router_agent_key_enabled | default({})) -%}
+        if hermes_agent_identity | default('hermes') not in (llm_router_agent_key_enabled | default({}))
+           and (_name != 'homelab-check'
+                or llm_router_hermes_homelab_check_key_enabled | default(false) | bool) -%}
   {%- set _field = 'hermes_' ~ (_name | replace('-', '_'))
      ~ '_llm_router_key' -%}
   {%- set _value = (bao_apps_secrets | default({})).get(_field, '') -%}
