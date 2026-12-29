@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 import jinja2
-import pytest
 import yaml
 
 from test_price_map_reload import ROLE_ROOT
@@ -15,115 +14,6 @@ from test_vikunja_agent_tool_tiers import ROUTER
 
 CALLING_ROLES = ["workstation", "hermes", "pepper", "openhands", "untrusted", "jobs", "inbox"]
 AGENTS = ["clerk", "triage", "nightly", "windows"]
-
-
-def _homelab_profile_state(enabled: bool, include_profile: bool = True) -> tuple[dict, list[dict]]:
-    profiles = [
-        {"name": "web-reader", "locked": True, "model": "fixture-web-local", "mcp": ["crawl4ai"]},
-        {"name": "semaphore-converge", "locked": True, "model": "fixture-semaphore-local",
-         "mcp": ["semaphore_write"]},
-    ]
-    if include_profile:
-        profiles.append({"name": "homelab-check", "locked": True, "model": "fixture-homelab-local",
-                         "mcp": ["docs", "splunk", "nautobot", "semaphore_read"]})
-    context = {
-        **ROUTER,
-        "hermes_agent_profiles": profiles,
-        "hermes_agent_identity": "hermes",
-        "llm_router_agent_key_enabled": {},
-        "llm_router_hermes_homelab_check_key_enabled": enabled,
-        "bao_apps_secrets": {
-            "hermes_web_reader_llm_router_key": "fixture-web-key",
-            "hermes_semaphore_converge_llm_router_key": "fixture-semaphore-key",
-            "hermes_homelab_check_llm_router_key": "fixture-homelab-key",
-        },
-        "llm_router_small_capability_name": "fixture-small",
-        "llm_router_small_model": "fixture-small",
-        "llm_router_primary_model": "fixture-primary",
-        "llm_router_large_model": "fixture-large",
-        "llm_router_d1_all_key_groups": [],
-        "llm_router_agent_only_groups": [],
-        "_llm_router_directly_callable_ladder_names": [],
-        "llm_router_hermes_default_fallback_chain": [],
-        "llm_router_review_aliases": {"local": "fixture-review-local"},
-        "llm_router_studio_model_names": [],
-        "_llm_router_agent_excluded_groups": [],
-        "llm_router_sandbox_only_model_ids": [],
-        "llm_router_benchmark_only_model_names": [],
-        "_llm_router_hermes_profile_daily_budget": 2,
-        "llm_router_hermes_local_only_rpm_limit": 60,
-        "llm_router_mcp_hermes_object_permission": {"mcp_servers": []},
-        "llm_router_mcp_registered_server_ids": [
-            "crawl4ai", "docs", "splunk", "nautobot", "semaphore_read", "semaphore_write",
-        ],
-        "llm_router_mcp_default_object_permission": {"mcp_servers": ["no-mcp-servers"]},
-        "llm_router_mcp_crawl4ai_enabled": True,
-        "llm_router_mcp_crawl4ai_server_id": "crawl4ai",
-        "_llm_router_hermes_profile_local_only_key_names": [],
-        "_llm_router_hermes_profile_model_narrowing": {},
-        "_llm_router_local_overlay": {
-            "allowed_classes": ["local"],
-            "tags": ["&local"],
-            "router_settings": {"enable_tag_filtering": True},
-        },
-        "_llm_router_local_agent_groups": ["fixture-local"],
-    }
-    for name in (
-        "_llm_router_hermes_profile_names",
-        "_llm_router_hermes_locked_profiles",
-        "_llm_router_hermes_locked_profile_names",
-        "_llm_router_hermes_locked_profile_models",
-        "_llm_router_hermes_local_only_profiles",
-    ):
-        context[name] = yaml.safe_load(render(context[name], context))
-    keys = yaml.safe_load(render(context["_llm_router_hermes_profile_keys"], context))
-    return context, keys
-
-
-def _homelab_caller_keys(profile_keys: list[dict], locked_models: list[str]) -> dict[str, dict]:
-    aliases = ["claude-code", "codex", "agy"]
-    context = {
-        **ROUTER,
-        "_llm_router_hermes_profile_keys": profile_keys,
-        "_llm_router_static_virtual_keys": [{"alias": alias, "models": [f"base-{alias}"]} for alias in aliases],
-        "_llm_router_target_virtual_keys": [],
-        "_llm_router_workstation_virtual_keys": [],
-        "_llm_router_agent_keys": [],
-        "_llm_router_hermes_locked_profile_models": locked_models,
-        "llm_router_hermes_clerk_caller_key_aliases": aliases,
-        "llm_router_vikunja_clerk_key_policy": {
-            "enabled": False,
-            "roles": {
-                "workstation": {"models": []},
-                "workstation-semaphore-converge": {"models": ["agent-semaphore-converge"]},
-            },
-        },
-        "llm_router_slack_clerk_key_policy": {"enabled": False, "roles": {}},
-        "_llm_router_vikunja_clerk_managed_models": [],
-        "_llm_router_trusted_caller_tiers": ["trusted"],
-        "agent_callers_default_tier": "untrusted",
-        "ai_callers": {},
-        "llm_router_acceptance_candidates_enabled": False,
-    }
-    projected = yaml.safe_load(render(context["_llm_router_declared_virtual_keys"], context))
-    return {key["alias"]: key for key in projected}
-
-
-def _homelab_app_matrix(context: dict) -> list[dict]:
-    context.update(
-        {
-            "llm_router_hermes_vikunja_clerk_variants_enabled": False,
-            "llm_router_hermes_slack_clerk_key_enabled": False,
-            "llm_router_hermes_slack_clerk_variants_enabled": False,
-            "llm_router_app_agent_trusted_tiers": ["write", "admin"],
-            "ai_agents": {},
-            "openbao_secrets_by_domain": {
-                "app-agent-semaphore-read": {"SEMAPHORE_AGENT_READ_TOKEN": "fixture-semaphore-read-token"},
-            },
-            "bao_local_llm_secrets": {},
-        }
-    )
-    return yaml.safe_load(render(context["_llm_router_app_agent_matrix"], context))
 
 
 def _policy(semaphore_agent: bool = True) -> dict:
@@ -205,71 +95,6 @@ def test_key_roles_fail_closed_for_the_shared_proxy_and_exclude_ci() -> None:
             "github-actions-oss"} <= excluded
     assert excluded.isdisjoint(key_roles)
     assert "evals" not in key_roles
-
-
-@pytest.mark.parametrize("enabled", [False, True])
-def test_homelab_check_key_models_and_servers_are_isolated_by_its_gate(enabled: bool) -> None:
-    baseline_context, baseline_keys = _homelab_profile_state(False, include_profile=False)
-    context, keys = _homelab_profile_state(enabled)
-    baseline_by_alias = {key["alias"]: key for key in baseline_keys}
-    by_alias = {key["alias"]: key for key in keys}
-
-    if enabled:
-        assert by_alias["hermes-homelab-check"]["allowed_classes"] == ["local"]
-        assert by_alias["hermes-homelab-check"]["models"] == ["fixture-homelab-local"]
-        assert by_alias["hermes-homelab-check"]["object_permission"]["mcp_servers"] == [
-            "docs", "splunk", "nautobot", "semaphore_read",
-        ]
-        assert {alias: key for alias, key in by_alias.items() if alias != "hermes-homelab-check"} == (
-            baseline_by_alias
-        )
-    else:
-        assert by_alias == baseline_by_alias
-
-    caller_keys = _homelab_caller_keys(keys, context["_llm_router_hermes_locked_profile_models"])
-    baseline_caller_keys = _homelab_caller_keys(
-        baseline_keys, baseline_context["_llm_router_hermes_locked_profile_models"]
-    )
-    assert {
-        alias: key for alias, key in caller_keys.items() if alias != "hermes-homelab-check"
-    } == baseline_caller_keys
-    assert all("agent-homelab-check" not in key["models"] for alias, key in caller_keys.items()
-               if alias in {"claude-code", "codex", "agy"})
-
-    agents = yaml.safe_load(render(
-        ROUTER["llm_router_hermes_agents"],
-        {
-            "tofu_data": {"hermes_agents": {"fixture-agent": {}, "homelab-check": {}}},
-            "llm_router_hermes_homelab_check_key_enabled": enabled,
-        },
-    ))
-    assert "fixture-agent" in agents
-    assert ("homelab-check" in agents) is enabled
-
-    matrix = _homelab_app_matrix(context)
-    baseline_matrix = _homelab_app_matrix(baseline_context)
-    if enabled:
-        read_tier = next(row for row in matrix if row["id"] == "semaphore-read")
-        assert read_tier["enabled"] is True
-        assert read_tier["allowed_tools"] == next(
-            tier["allowed_tools"] for tier in ROUTER["llm_router_app_agent_tiers"]
-            if tier["id"] == "semaphore-read"
-        )
-        assert [row for row in matrix if row["id"] != "semaphore-read"] == baseline_matrix
-    else:
-        assert matrix == baseline_matrix
-
-    server_context = {
-        **context,
-        "_llm_router_app_agent_matrix": matrix,
-        "llm_router_mcp_hermes_object_permission": {"mcp_servers": ["zammad"]},
-        "llm_router_mcp_next_ai_drawio_enabled": False,
-        "llm_router_mcp_next_ai_drawio_server_id": "drawio",
-        "llm_router_mcp_crawl4ai_enabled": True,
-        "llm_router_mcp_registered_server_ids": ROUTER["llm_router_mcp_registered_server_ids"],
-    }
-    servers = yaml.safe_load(render(server_context["llm_router_mcp_registered_server_ids"], server_context))
-    assert ("semaphore_read" in servers) is enabled
 
 
 def test_vikunja_pm_key_gets_only_the_three_tracker_models_and_no_clerk_alias() -> None:

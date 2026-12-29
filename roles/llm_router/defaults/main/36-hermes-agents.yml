@@ -22,7 +22,7 @@
 llm_router_hermes_agents: >-
   {%- set agents = tofu_data.hermes_agents | default({}, true) -%}
   {{ agents if llm_router_hermes_homelab_check_key_enabled | default(false) | bool
-     else agents | dict2items | rejectattr('key', 'equalto', 'homelab-check') | items2dict }}
+     else agents | dict2items | rejectattr('key', 'equalto', 'homelab-check') | list | items2dict }}
 
 # Each agent's gateway checks the API_SERVER_KEY its OWN identity reads
 # (hermes_agent_group 00-agent-settings.yml). The default identity uses the
