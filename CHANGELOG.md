@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.2...v0.20.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** set daily limits for priority team members ([#109](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/109)) ([5726429](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/57264294c1655b8cc5847c8b45350072a7bbd754))
+
 ## [0.19.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.1...v0.19.2) (2026-12-29)
 
 
