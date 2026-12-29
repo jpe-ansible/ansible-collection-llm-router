@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.1...v0.24.0) (2026-12-29)
+
+
+### Features
+
+* **agentgateway:** route the create-only task inbox to one agent ([#123](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/123)) ([1f012dd](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1f012dde02b1229bf732193a84598651f6b0d965))
+
+
+### Bug Fixes
+
+* **llm_router:** serve the Hermes task clerk the tracker's built-in tools ([#124](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/124)) ([e386f34](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e386f3459caf1398d7f50f057ece9d54c9aca2c7))
+
 ## [0.23.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.0...v0.23.1) (2026-12-29)
 
 
