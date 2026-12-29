@@ -183,7 +183,6 @@ def rpc(**params):
     (None, f"/a2a/hermes/{CHECK}/", 401),
     *((caller, f"/a2a/hermes/{READER}/", READER if caller in READER_CALLERS else 403) for caller in CALLERS),
     (None, f"/a2a/hermes/{READER}/", 401),
-    (None, f"/a2a/hermes/{READER}/", 401),
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
     ("agent-evals", f"/a2a/hermes/{OWN}/", 403),
     ("other-agent", f"/a2a/hermes/{OWN}/", 403),
