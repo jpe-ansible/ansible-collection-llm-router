@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.0...v0.21.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **llm_router:** read the ChatGPT sign-in also in a check run ([#113](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/113)) ([ccb091e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/ccb091ebff6e2466a90d2750f9dc01b8ac7847fc))
+
 ## [0.21.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.20.0...v0.21.0) (2026-12-29)
 
 
