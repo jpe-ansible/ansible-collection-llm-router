@@ -84,7 +84,7 @@ def test_native_app_uses_http_and_the_builtin_path() -> None:
     legacy = ROUTER["llm_router_app_agent_apps"]["vikunja"]
     assert legacy["command"] == "/usr/bin/npx"
     assert [r["id"] for r in ROUTER["llm_router_app_agent_tiers"] if r["app"] == "vikunja"] == [
-        "vikunja-read", "vikunja-write", "vikunja-clerk",
+        "vikunja-read", "vikunja-write",
     ]
 
 
