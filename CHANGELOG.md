@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.1...v0.19.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **galaxy:** ship only the files of the collection ([#106](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/106)) ([80b9c4d](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/80b9c4d349260b1ceada813b169a973ebee210e0))
+* **llm_router:** seed router settings only when no row is confirmed ([#105](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/105)) ([8a2fc27](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8a2fc2763382555a8be68984d1b9d796834b3cb1))
+
 ## [0.19.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.0...v0.19.1) (2026-12-28)
 
 
