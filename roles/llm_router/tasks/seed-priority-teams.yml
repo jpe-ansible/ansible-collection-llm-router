@@ -81,8 +81,8 @@
       {{ _live_settings | combine(llm_router_priority_policy_by_tier[item.item.tier | string].router_settings) }}
     _tags: >-
       {{ ((_live_metadata.tags | default([], true))
-          | reject('match', '^([&!])?tier-[0-9]+$') | list
-          | difference(['&local'] if item.item.tier == 2 else []))
+          | reject('match', '^([&!])?tier-[0-9]+$')
+          | reject('in', ['&local'] if item.item.tier == 2 else []) | list)
          + ['&tier-' ~ item.item.tier] + (['&local'] if item.item.tier == 2 else []) }}
   loop: "{{ _llm_router_priority_team_info.results }}"
   loop_control:
@@ -112,10 +112,10 @@
       {%- for key in _llm_router_virtual_keys_without_values -%}
       {%- set _ = _agents.append(key.team_id ~ '/' ~ (key.agent | default(key.alias, true))) -%}
       {%- endfor -%}
-      {{ _agents | difference(_entries) }}
+      {{ _agents | reject('in', _entries) | unique | list }}
 
 # The team read above also lists the members; a team created in this run has none yet.
-# LiteLLM creates the user of a member it does not know.
+# LiteLLM creates the user of a member it does not know. Null limits put a member back on the team's default.
 - name: Set each member's daily limit in its priority team
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ llm_router_api_port }}/team/{{ 'member_update' if _is_member else 'member_add' }}"
