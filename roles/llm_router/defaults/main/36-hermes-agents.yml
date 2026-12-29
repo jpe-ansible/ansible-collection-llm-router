@@ -19,7 +19,10 @@
 # One entry per agent guest, straight from the published inventory. Absent or
 # empty when the inventory predates the hermes_agents key, which renders the
 # whole block away rather than failing — an older artifact must still converge.
-llm_router_hermes_agents: "{{ tofu_data.hermes_agents | default({}, true) }}"
+llm_router_hermes_agents: >-
+  {%- set agents = tofu_data.hermes_agents | default({}, true) -%}
+  {{ agents if llm_router_hermes_homelab_check_key_enabled | default(false) | bool
+     else agents | dict2items | rejectattr('key', 'equalto', 'homelab-check') | items2dict }}
 
 # Each agent's gateway checks the API_SERVER_KEY its OWN identity reads
 # (hermes_agent_group 00-agent-settings.yml). The default identity uses the
