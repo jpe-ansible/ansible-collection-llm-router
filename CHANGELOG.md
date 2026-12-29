@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.23.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.0...v0.23.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **agentgateway:** query Nautobot over its API GraphQL endpoint ([#121](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/121)) ([967a93a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/967a93a7c9741f173838aaaf2052d4ae9c145cb2))
+* **llm_router:** accept only the exact server list for homelab-check ([#120](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/120)) ([4847d8d](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/4847d8d693d9aa513d69faa0bd1f12f202b091ae))
+
 ## [0.23.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.22.0...v0.23.0) (2026-12-29)
 
 
