@@ -54,14 +54,16 @@
     label: "{{ _row.id }}"
   no_log: true
 
-- name: Require locked profiles to hold one router MCP server and only known gateway servers
+- name: Require one registered router MCP server per locked profile
   ansible.builtin.assert:
     quiet: true
     that:
       - _profile.mcp | select('in', llm_router_mcp_registered_server_ids) | list | length == 1
-      - _profile.mcp | difference(llm_router_mcp_registered_server_ids + _llm_router_trusted_hub_servers) | length == 0
+      - _profile.mcp | length == 1 or _profile.name == 'homelab-check'
+      - _profile.mcp | difference(llm_router_mcp_registered_server_ids + ['docs', 'splunk', 'nautobot']) | length == 0
     fail_msg: >-
-      Locked profile {{ _profile.name }} needs one enabled router MCP server and only known gateway servers.
+      Locked profile {{ _profile.name }} needs exactly one enabled router MCP server; only homelab-check may add
+      the gateway servers docs, splunk and nautobot.
   loop: "{{ _llm_router_hermes_locked_profiles }}"
   loop_control:
     loop_var: _profile

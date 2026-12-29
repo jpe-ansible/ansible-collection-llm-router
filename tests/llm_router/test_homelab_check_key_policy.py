@@ -158,41 +158,29 @@ def test_homelab_check_permissions_change_only_with_the_gate(enabled: bool) -> N
 
 
 @pytest.mark.parametrize(
-    ("profile_servers", "router_servers", "expected"),
+    ("name", "profile_servers", "expected"),
     [
-        pytest.param(
-            ["docs", "splunk", "nautobot", "semaphore_read"],
-            ["semaphore_read"],
-            True,
-            id="four-declared-servers",
-        ),
-        pytest.param(
-            ["docs", "semaphore_read", "unknown"],
-            ["semaphore_read"],
-            False,
-            id="unknown-server",
-        ),
-        pytest.param(
-            ["semaphore_read", "crawl4ai"],
-            ["semaphore_read", "crawl4ai"],
-            False,
-            id="two-router-servers",
-        ),
-        pytest.param(["semaphore_read"], ["semaphore_read"], True, id="single-router-server"),
+        ("homelab-check", ["docs", "splunk", "nautobot", "semaphore_read"], True),
+        ("homelab-check", ["docs", "semaphore_read", "unknown"], False),
+        ("homelab-check", ["semaphore_read", "crawl4ai"], False),
+        ("homelab-check", ["docs", "semaphore_read", "memory"], False),
+        ("homelab-check", ["docs", "splunk"], False),
+        ("web-reader", ["crawl4ai"], True),
+        ("web-reader", ["crawl4ai", "docs"], False),
+        ("web-reader", ["crawl4ai", "memory"], False),
     ],
 )
-def test_locked_profile_mcp_assert_accepts_one_router_server_and_known_gateways(
-    profile_servers: list[str], router_servers: list[str], expected: bool
+def test_only_homelab_check_may_add_gateway_servers_to_its_router_server(
+    name: str, profile_servers: list[str], expected: bool
 ) -> None:
     task = next(
         task
         for task in yaml.safe_load((ROLE_ROOT / "tasks/assert-app-agents.yml").read_text(encoding="utf-8"))
-        if task["name"] == "Require locked profiles to hold one router MCP server and only known gateway servers"
+        if task["name"] == "Require one registered router MCP server per locked profile"
     )
     context = {
-        "_profile": {"name": "fixture", "mcp": profile_servers},
-        "llm_router_mcp_registered_server_ids": router_servers,
-        "_llm_router_trusted_hub_servers": ROUTER["_llm_router_trusted_hub_servers"],
+        "_profile": {"name": name, "mcp": profile_servers},
+        "llm_router_mcp_registered_server_ids": ["semaphore_read", "crawl4ai"],
     }
     results = [
         yaml.safe_load(render("{{ " + condition + " }}", context))
