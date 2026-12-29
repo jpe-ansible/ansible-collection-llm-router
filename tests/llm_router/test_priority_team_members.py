@@ -33,7 +33,8 @@ def test_members_and_team_defaults_are_set_once(tmp_path):
             ("/team/member_add", {"team_id": "tier-0", "member": {"role": "user", "user_id": "fixture-low"},
                                   "max_budget_in_team": 2.0, "budget_duration": "24h"}),
             ("/team/member_add", {"team_id": "tier-1-public",
-                                  "member": {"role": "user", "user_id": "fixture-unlimited"}}),
+                                  "member": {"role": "user", "user_id": "fixture-unlimited"},
+                                  "max_budget_in_team": None, "budget_duration": None}),
         ]
         writes.clear()
 
@@ -46,6 +47,25 @@ def test_members_and_team_defaults_are_set_once(tmp_path):
         assert result.returncode == 0, result.stdout + result.stderr
         assert writes == [("/team/member_update", {
             "team_id": "tier-0", "user_id": "fixture-high", "max_budget_in_team": 4.0, "budget_duration": "24h"})]
+        writes.clear()
+
+        for expected in ([("/team/member_update", {"team_id": "tier-0", "user_id": "fixture-high",
+                                                   "max_budget_in_team": None, "budget_duration": None})], []):
+            result = seed(tmp_path, port, [{**KEYS[0], "daily_budget": 0}, *KEYS[1:]])
+            assert result.returncode == 0, result.stdout + result.stderr
+            assert writes == expected
+            writes.clear()
+
+
+def test_other_team_tags_keep_their_order(tmp_path):
+    tags = [f"ui-{number}" for number in range(6)]
+    with team_api({"metadata": {"tags": ["&local", *tags]}}) as (port, writes):
+        assert seed(tmp_path, port, []).returncode == 0
+        written = {body["team_id"]: body["metadata"]["tags"] for _path, body in writes}
+        assert written["tier-2"] == [*tags, "&tier-2", "&local"]
+        writes.clear()
+        assert seed(tmp_path, port, []).returncode == 0
+        assert writes == []
 
 
 def test_keys_of_one_agent_make_one_member_with_the_highest_limit(tmp_path):

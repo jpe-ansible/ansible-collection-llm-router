@@ -127,7 +127,8 @@
       {{ {'team_id': item.team_id}
          | combine({'user_id': item.user_id} if _is_member
                    else {'member': {'role': 'user', 'user_id': item.user_id}})
-         | combine({'max_budget_in_team': item.daily_budget, 'budget_duration': '24h'} if _has_limit else {}) }}
+         | combine({'max_budget_in_team': item.daily_budget if _has_limit else none,
+                    'budget_duration': '24h' if _has_limit else none}) }}
     status_code: [200, 201]
     timeout: "{{ llm_router_seed_request_timeout }}"
   vars:
@@ -138,15 +139,18 @@
     _is_member: >-
       {{ item.user_id in ((_live_team.team_info | default({})).members_with_roles | default([], true)
                           | map(attribute='user_id')) }}
-    _live_limit: >-
-      {{ (_live_team.team_memberships | default([], true) | selectattr('user_id', 'equalto', item.user_id)
-          | map(attribute='litellm_budget_table') | first | default({}, true)) }}
+    _live_membership: >-
+      {{ _live_team.team_memberships | default([], true) | selectattr('user_id', 'equalto', item.user_id)
+         | first | default({}, true) }}
+    _live_limit: "{{ _live_membership.litellm_budget_table | default({}, true) }}"
   loop: "{{ llm_router_priority_team_members }}"
   loop_control:
     label: "{{ item.team_id }}/{{ item.user_id }}"
   when: >-
     not _is_member or
     (_has_limit and (_live_limit.max_budget | default(0, true) | float != item.daily_budget | float or
-                     _live_limit.budget_duration | default('', true) != '24h'))
+                     _live_limit.budget_duration | default('', true) != '24h')) or
+    (not _has_limit and _live_membership.budget_source | default('') == 'custom' and
+     _live_limit.max_budget | default(none) is not none)
   changed_when: true
   no_log: true

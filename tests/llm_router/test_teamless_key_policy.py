@@ -14,7 +14,8 @@ from test_privacy_grants import MARKER, ROLE, run_tasks
 
 
 def member_limit(body):
-    return {"max_budget": body.get("max_budget_in_team"), "budget_duration": body.get("budget_duration")}
+    limit = body.get("max_budget_in_team")
+    return None if limit is None else {"max_budget": limit, "budget_duration": body.get("budget_duration")}
 
 
 @contextmanager
@@ -41,7 +42,9 @@ def team_api(team_info=None, keys=None, users=(), members=None, reject_keys=()):
                 response = {"team_info": {**(team_info or {}), **teams.get(team_id, {}), "members_with_roles": [
                     {"user_id": owner, "role": "user"} for owner in members.get(team_id, [])
                 ]}, "team_memberships": [
-                    {"user_id": owner, "litellm_budget_table": limits.get((team_id, owner))}
+                    {"user_id": owner, "budget_source": "custom" if limits.get((team_id, owner)) else "team_default",
+                     "litellm_budget_table": limits.get((team_id, owner))
+                     or teams.get(team_id, {}).get("team_member_budget_table")}
                     for owner in members.get(team_id, [])
                 ]}
             self.send_response(status)
