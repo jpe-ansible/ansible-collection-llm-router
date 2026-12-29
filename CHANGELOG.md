@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.20.0...v0.21.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** declare a daily limit on every key ([#111](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/111)) ([7f65bc0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7f65bc00bd328896684f7c2622cda4bca802c5fa))
+
 ## [0.20.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.2...v0.20.0) (2026-12-29)
 
 
