@@ -59,6 +59,11 @@ agentgateway_docker_a2a_targets:
     backend_path_prefix: /web-reader/
     host: *agentgateway_docker_hermes_a2a_host
     bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
+  - name: vikunja-clerk-inbox
+    path_prefix: /a2a/hermes/vikunja-clerk-inbox/
+    backend_path_prefix: /vikunja-clerk-inbox/
+    host: *agentgateway_docker_hermes_a2a_host
+    bearer_token: "{{ agentgateway_docker_hermes_a2a_token }}"
   - name: youtrack-clerk-eval-medium
     path_prefix: /a2a/hermes/youtrack-clerk-eval-medium/
     backend_path_prefix: /youtrack-clerk-eval-medium/

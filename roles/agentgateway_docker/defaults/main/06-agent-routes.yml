@@ -29,6 +29,8 @@ agentgateway_docker_agent_roster: >-
                     {'agent': 'web-reader', 'allowed_callers':
                      ['hermes', 'jarvis', 'pepper', 'donna', 'hermes-private', 'j-vizzy']
                      | select('in', agentgateway_docker_roster_keys) | list},
+                    {'agent': 'vikunja-clerk-inbox', 'allowed_callers':
+                     ['pepper'] | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'youtrack-clerk-eval-medium', 'allowed_callers':
                      ['agent-evals'] | select('in', agentgateway_docker_roster_keys) | list},
                     {'agent': 'langgraph', 'allowed_callers': agentgateway_docker_roster_keys | list}] -%}
