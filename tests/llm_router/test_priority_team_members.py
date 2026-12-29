@@ -10,7 +10,7 @@ KEYS = [
 ]
 
 
-def seed(tmp_path, port, keys=KEYS, **variables):
+def seed(tmp_path, port, keys, **variables):
     return run_tasks(
         tmp_path, keys, "seed-priority-teams.yml", llm_router_api_port=port,
         llm_router_master_key="sk-fixture-master", _llm_router_key_daily_budget=1.0, **variables,
@@ -19,7 +19,7 @@ def seed(tmp_path, port, keys=KEYS, **variables):
 
 def test_members_and_team_defaults_are_set_once(tmp_path):
     with team_api() as (port, writes):
-        result = seed(tmp_path, port)
+        result = seed(tmp_path, port, KEYS)
         assert result.returncode == 0, result.stdout + result.stderr
         teams = {body["team_id"]: (body["team_member_budget"], body["team_member_budget_duration"])
                  for path, body in writes if path == "/team/new"}
@@ -37,7 +37,7 @@ def test_members_and_team_defaults_are_set_once(tmp_path):
         ]
         writes.clear()
 
-        result = seed(tmp_path, port)
+        result = seed(tmp_path, port, KEYS)
         assert result.returncode == 0, result.stdout + result.stderr
         assert writes == []
         assert "changed=0" in result.stdout
@@ -52,7 +52,7 @@ def test_agent_without_a_member_entry_fails_the_play(tmp_path):
     members = [{"team_id": "tier-0", "user_id": "fixture-high", "daily_budget": 3.0},
                {"team_id": "tier-0", "user_id": "fixture-unlimited", "daily_budget": 0}]
     with team_api() as (port, writes):
-        result = seed(tmp_path, port, llm_router_priority_team_members=members)
+        result = seed(tmp_path, port, KEYS, llm_router_priority_team_members=members)
     assert result.returncode != 0
     assert "has no entry for: tier-0/fixture-low, tier-1-public/fixture-unlimited" in result.stdout
     assert not any(path.startswith("/team/member") for path, _body in writes)
