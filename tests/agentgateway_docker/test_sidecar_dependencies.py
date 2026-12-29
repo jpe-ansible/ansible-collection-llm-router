@@ -154,6 +154,12 @@ def test_vikunja_clerk_allows_the_compose_name_with_and_without_the_port() -> No
     assert hosts == ["mcp-vikunja-clerk:{{ agentgateway_docker_vikunja_clerk_port }}", "mcp-vikunja-clerk"]
 
 
+def test_vikunja_read_token_comes_from_the_read_only_field() -> None:
+    secrets = {f"VIKUNJA_MCP_TOKEN{suffix}": f"token{suffix}" for suffix in ("", "_RO", "_RW")}
+    token = ENV.from_string(ROLE_DEFAULTS["agentgateway_docker_vikunja_read_token"])
+    assert token.render(bao_local_llm_secrets=secrets).strip() == "token_RO"
+
+
 def test_vikunja_clerk_tokens_are_trimmed_and_secret_tasks_are_hidden() -> None:
     secrets = {
         "VIKUNJA_MCP_TOKEN_VIKUNJA_CLERK": "api-fixture-token\n",
