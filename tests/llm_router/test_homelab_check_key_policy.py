@@ -161,6 +161,7 @@ def test_homelab_check_permissions_change_only_with_the_gate(enabled: bool) -> N
     ("name", "profile_servers", "expected"),
     [
         ("homelab-check", ["docs", "splunk", "nautobot", "semaphore_read"], True),
+        ("homelab-check", ["docs", "docs", "splunk", "nautobot", "semaphore_read"], False),
         ("homelab-check", ["docs", "semaphore_read", "unknown"], False),
         ("homelab-check", ["semaphore_read", "crawl4ai"], False),
         ("homelab-check", ["docs", "semaphore_read", "memory"], False),

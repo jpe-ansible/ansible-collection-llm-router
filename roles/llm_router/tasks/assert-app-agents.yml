@@ -59,11 +59,13 @@
     quiet: true
     that:
       - _profile.mcp | select('in', llm_router_mcp_registered_server_ids) | list | length == 1
-      - _profile.mcp | length == 1 or _profile.name == 'homelab-check'
-      - _profile.mcp | difference(llm_router_mcp_registered_server_ids + ['docs', 'splunk', 'nautobot']) | length == 0
+      - >-
+        _profile.mcp | length == 1
+        or (_profile.name == 'homelab-check'
+            and _profile.mcp | sort == ['docs', 'nautobot', 'semaphore_read', 'splunk'])
     fail_msg: >-
-      Locked profile {{ _profile.name }} needs exactly one enabled router MCP server; only homelab-check may add
-      the gateway servers docs, splunk and nautobot.
+      Locked profile {{ _profile.name }} needs exactly one enabled router MCP server; only homelab-check adds
+      the gateway servers docs, splunk and nautobot, each once.
   loop: "{{ _llm_router_hermes_locked_profiles }}"
   loop_control:
     loop_var: _profile
