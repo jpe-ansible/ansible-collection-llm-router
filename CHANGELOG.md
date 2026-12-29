@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.1...v0.22.0) (2026-12-29)
+
+
+### Features
+
+* **agentgateway:** route the web reader to the Hermes agents ([#117](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/117)) ([22810e4](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/22810e42dac3502347334756249ecaff8158df89))
+
 ## [0.21.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.0...v0.21.1) (2026-12-29)
 
 
