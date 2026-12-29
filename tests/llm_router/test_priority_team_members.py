@@ -48,6 +48,18 @@ def test_members_and_team_defaults_are_set_once(tmp_path):
             "team_id": "tier-0", "user_id": "fixture-high", "max_budget_in_team": 4.0, "budget_duration": "24h"})]
 
 
+def test_keys_of_one_agent_make_one_member_with_the_highest_limit(tmp_path):
+    keys = [{"alias": "fixture-first", "agent": "", "team_id": "tier-0", "daily_budget": 3.0, "models": []},
+            {"alias": "fixture-second", "agent": "fixture-first", "team_id": "tier-0", "daily_budget": 2.0, "models": []}]
+    with team_api() as (port, writes):
+        result = seed(tmp_path, port, keys)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert next(body["team_member_budget"] for _path, body in writes if body["team_id"] == "tier-0") == 2.0
+    assert writes[6:] == [("/team/member_add", {
+        "team_id": "tier-0", "member": {"role": "user", "user_id": "fixture-first"},
+        "max_budget_in_team": 3.0, "budget_duration": "24h"})]
+
+
 def test_agent_without_a_member_entry_fails_the_play(tmp_path):
     members = [{"team_id": "tier-0", "user_id": "fixture-high", "daily_budget": 3.0},
                {"team_id": "tier-0", "user_id": "fixture-unlimited", "daily_budget": 0}]

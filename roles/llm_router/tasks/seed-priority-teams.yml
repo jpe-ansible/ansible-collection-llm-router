@@ -104,11 +104,15 @@
       - _without_entry | length == 0
     fail_msg: "llm_router_priority_team_members has no entry for: {{ _without_entry | join(', ') }}"
   vars:
-    _agents: "{{ _llm_router_virtual_keys_without_values }}"
+    _entries: >-
+      {{ llm_router_priority_team_members | map(attribute='team_id')
+         | zip(llm_router_priority_team_members | map(attribute='user_id')) | map('join', '/') | list }}
     _without_entry: >-
-      {{ _agents | map(attribute='team_id') | zip(_agents | map(attribute='alias')) | map('join', '/')
-         | difference(llm_router_priority_team_members | map(attribute='team_id')
-                      | zip(llm_router_priority_team_members | map(attribute='user_id')) | map('join', '/')) }}
+      {%- set _agents = [] -%}
+      {%- for key in _llm_router_virtual_keys_without_values -%}
+      {%- set _ = _agents.append(key.team_id ~ '/' ~ (key.agent | default(key.alias, true))) -%}
+      {%- endfor -%}
+      {{ _agents | difference(_entries) }}
 
 # The team read above also lists the members; a team created in this run has none yet.
 # LiteLLM creates the user of a member it does not know.

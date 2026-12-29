@@ -1,4 +1,5 @@
 ---
 minor_changes:
-  - llm_router - declare one user per key alias as a member of its priority team, with the key's daily limit.
+  - llm_router - make each agent one member of its priority team, with the highest daily limit of its keys there.
+  - llm_router - accept an optional ``agent`` on a key entry that names the agent; the key alias is the default.
   - llm_router - give every priority team a default daily limit for its members.

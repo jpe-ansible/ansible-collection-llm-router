@@ -34,23 +34,26 @@ llm_router_priority_team_search_tools: >-
   {%- endfor -%}
   {{ ns.tools }}
 
-# One LiteLLM user per key alias, a member of the key's priority team with the key's daily limit in USD.
-# A row without a daily_budget takes the team's default.
+# One LiteLLM user per agent: a key's optional `agent` names it, empty means the key alias. An agent's keys in one
+# priority team make one member with the highest of their daily limits in USD, or the team's default when none has one.
 llm_router_priority_team_members: >-
-  {%- set out = [] -%}
+  {%- set out = {} -%}
   {%- for key in _llm_router_virtual_keys_without_values if key.team_id is defined -%}
-  {%- set _ = out.append({'team_id': key.team_id, 'user_id': key.alias,
-        'daily_budget': key.daily_budget | default(0) | float}) -%}
+  {%- set _agent = key.agent | default(key.alias, true) -%}
+  {%- set _id = key.team_id ~ '/' ~ _agent -%}
+  {%- set _ = out.update({_id: {'team_id': key.team_id, 'user_id': _agent,
+        'daily_budget': [key.daily_budget | default(0) | float, out.get(_id, {}).daily_budget | default(0)] | max}}) -%}
   {%- endfor -%}
-  {{ out }}
+  {{ out.values() | list }}
 
-# Default daily limit in USD for the members of each priority team: the lowest limit among the team's own
-# members, or the shared per-key limit when none of them has one.
+# Default daily limit in USD for the members of each priority team: the lowest limit among the team's keys,
+# or the shared per-key limit when none of them has one.
 llm_router_priority_team_member_budgets: >-
   {%- set out = {} -%}
   {%- for team in llm_router_priority_team_settings -%}
-  {%- set _limits = llm_router_priority_team_members | selectattr('team_id', 'equalto', team.team_id)
-        | map(attribute='daily_budget') | select('gt', 0) | list -%}
+  {%- set _limits = _llm_router_virtual_keys_without_values | selectattr('team_id', 'defined')
+        | selectattr('team_id', 'equalto', team.team_id)
+        | map(attribute='daily_budget', default=0) | map('float') | select('gt', 0) | list -%}
   {%- set _ = out.update({team.team_id: _limits | min if _limits else _llm_router_key_daily_budget | float}) -%}
   {%- endfor -%}
   {{ out }}
