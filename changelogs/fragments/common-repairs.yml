@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - llm_router - a check run reads whether the ChatGPT sign-in exists.

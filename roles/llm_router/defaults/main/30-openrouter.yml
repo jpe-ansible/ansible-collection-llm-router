@@ -97,7 +97,7 @@ llm_router_redis_db: 1
 llm_router_cache_redis_db: 2
 llm_router_redis_password: >-
   {{ bao_local_llm_secrets.LLM_ROUTER_REDIS_PASSWORD
-     | mandatory('LLM_ROUTER_REDIS_PASSWORD must be set in the environment') }}
+     | mandatory('LLM_ROUTER_REDIS_PASSWORD was not supplied in bao_local_llm_secrets') }}
 
 # Period ceiling on OpenRouter egress, in USD. Enforced by the router against
 # the shared store above, so it binds every caller — including a noncompliant
