@@ -25,8 +25,9 @@ RELEASES = "https://github.com/agentgateway/agentgateway/releases/download"
 OWN, EVAL, UNROUTED = "youtrack-clerk", "youtrack-clerk-eval-medium", "zammad-ops"
 VIKUNJA, ZAMMAD, READER = "vikunja-clerk", "zammad-clerk", "web-reader"
 BOARD, OTHER_BOARD = "vikunja-clerk-other-agent", "vikunja-clerk-other-agent-two"
+READER_CALLERS = ("hermes", "jarvis", "pepper", "donna", "hermes-private", "j-vizzy")
 CALLERS = {"codex": "trusted", "agent-evals": "trusted", "other-agent": "trusted", "other-agent-two": "trusted",
-           "hermes": "trusted", "jarvis": "trusted",
+           **dict.fromkeys(READER_CALLERS, "trusted"),
            "stranger": "untrusted"}
 MESSAGE = {"message": {"role": "user", "messageId": "m", "parts": [{"kind": "text", "text": "hi"}]}}
 
@@ -177,7 +178,7 @@ def rpc(**params):
     ("stranger", f"/a2a/hermes/{ZAMMAD}/", 403),
     (None, f"/a2a/hermes/{VIKUNJA}/", 401),
     (None, f"/a2a/hermes/{ZAMMAD}/", 401),
-    *((caller, f"/a2a/hermes/{READER}/", READER if caller in ("hermes", "jarvis") else 403) for caller in CALLERS),
+    *((caller, f"/a2a/hermes/{READER}/", READER if caller in READER_CALLERS else 403) for caller in CALLERS),
     (None, f"/a2a/hermes/{READER}/", 401),
     ("agent-evals", f"/a2a/hermes/{EVAL}", EVAL),
     ("agent-evals", f"/a2a/hermes/{OWN}/", 403),
