@@ -1,4 +1,21 @@
 ---
+- name: Require a team member entry for every agent
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _without_entry | length == 0
+    fail_msg: "llm_router_priority_team_members has no entry for: {{ _without_entry | join(', ') }}"
+  vars:
+    _entries: >-
+      {{ llm_router_priority_team_members | map(attribute='team_id')
+         | zip(llm_router_priority_team_members | map(attribute='user_id')) | map('join', '/') | list }}
+    _without_entry: >-
+      {%- set _agents = [] -%}
+      {%- for key in _llm_router_virtual_keys_without_values -%}
+      {%- set _ = _agents.append(key.team_id ~ '/' ~ (key.agent | default(key.alias, true))) -%}
+      {%- endfor -%}
+      {{ _agents | reject('in', _entries) | unique | list }}
+
 - name: Read each priority team's policy
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ llm_router_api_port }}/team/info?team_id={{ item.team_id }}"
@@ -96,23 +113,6 @@
       _live_member_budget.budget_duration | default('', true) != '24h' or
       (item.json.team_info.models | default([], true) | sort) != (item.item.models | sort)
   no_log: true
-
-- name: Require a team member entry for every agent
-  ansible.builtin.assert:
-    quiet: true
-    that:
-      - _without_entry | length == 0
-    fail_msg: "llm_router_priority_team_members has no entry for: {{ _without_entry | join(', ') }}"
-  vars:
-    _entries: >-
-      {{ llm_router_priority_team_members | map(attribute='team_id')
-         | zip(llm_router_priority_team_members | map(attribute='user_id')) | map('join', '/') | list }}
-    _without_entry: >-
-      {%- set _agents = [] -%}
-      {%- for key in _llm_router_virtual_keys_without_values -%}
-      {%- set _ = _agents.append(key.team_id ~ '/' ~ (key.agent | default(key.alias, true))) -%}
-      {%- endfor -%}
-      {{ _agents | reject('in', _entries) | unique | list }}
 
 # The team read above also lists the members; a team created in this run has none yet.
 # LiteLLM creates the user of a member it does not know. Null limits put a member back on the team's default.

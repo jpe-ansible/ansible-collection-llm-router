@@ -45,11 +45,11 @@
                    ['ansible.builtin.set_fact']['_llm_router_key_updates'] }}
             - name: team-create
               expression: >-
-                {{ (lookup('file', _role_dir ~ '/tasks/seed-priority-teams.yml') | from_yaml)[1]
+                {{ (lookup('file', _role_dir ~ '/tasks/seed-priority-teams.yml') | from_yaml)[2]
                    ['ansible.builtin.uri']['body']['metadata'] }}
             - name: team-update
               expression: >-
-                {{ (lookup('file', _role_dir ~ '/tasks/seed-priority-teams.yml') | from_yaml)[2]['vars']['_tags'] }}
+                {{ (lookup('file', _role_dir ~ '/tasks/seed-priority-teams.yml') | from_yaml)[3]['vars']['_tags'] }}
           loop_control:
             label: "{{ item.name }}"
 

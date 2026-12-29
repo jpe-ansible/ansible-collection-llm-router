@@ -87,4 +87,4 @@ def test_agent_without_a_member_entry_fails_the_play(tmp_path):
         result = seed(tmp_path, port, KEYS, llm_router_priority_team_members=members)
     assert result.returncode != 0
     assert "has no entry for: tier-0/fixture-low, tier-1-public/fixture-unlimited" in result.stdout
-    assert not any(path.startswith("/team/member") for path, _body in writes)
+    assert writes == []
