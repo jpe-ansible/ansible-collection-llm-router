@@ -21,7 +21,7 @@ _llm_router_static_virtual_keys_local:
     models_authoritative: true
     router_settings_ref: oss
     sensitivity_tag: '&sensitivity:public'
-    daily_budget: "{{ _llm_router_key_daily_budget }}"
+    daily_budget: "{{ _llm_router_agent_key_daily_budget }}"
   - alias: raycast
     value: "{{ bao_apps_secrets.raycast_llm_router_key | default('', true) }}"
     models: "{{ _llm_router_key_scope_all }}"
