@@ -1,7 +1,27 @@
 ---
-# Static keys for local and editor clients and the router-to-router relay.
+# Static keys for open-source CI, local and editor clients and the router-to-router relay.
 # 56d-freellmapi-key.yml appends them after the core static keys.
 _llm_router_static_virtual_keys_local:
+  # CI, open-source repositories: the public review alias, the medium
+  # capability it resolves to, and the groups its chain walks, which are all
+  # local.
+  # Its value is an apps-domain secret (github-actions-oss) behind the same
+  # switch that fetches it (openbao_secrets 10-domains.yml); off or unseeded,
+  # the key is not minted.
+  - alias: github-actions-oss
+    value: >-
+      {{ bao_apps_secrets.github_actions_oss_llm_router_key | default('', true)
+         if llm_router_oss_ci_key_enabled | default(false) | bool else '' }}
+    allowed_classes: [local]
+    models: >-
+      {{ ([llm_router_review_aliases.oss, llm_router_primary_model]
+          + llm_router_review_oss_chain + llm_router_agent_only_groups
+          + llm_router_studio_model_names)
+         | unique | list }}
+    models_authoritative: true
+    router_settings_ref: oss
+    sensitivity_tag: '&sensitivity:public'
+    daily_budget: "{{ _llm_router_agent_key_daily_budget }}"
   - alias: raycast
     value: "{{ bao_apps_secrets.raycast_llm_router_key | default('', true) }}"
     models: "{{ _llm_router_key_scope_all }}"
@@ -20,6 +40,7 @@ _llm_router_static_virtual_keys_local:
     tags: ['&zdr', '!free', '!retains', '&local']
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Router-to-router relay key for non-holder nodes forwarding the subscription
   # rung to the ChatGPT holder node. Static infrastructure key (no trust_caller).
   - alias: litellm-local-chatgpt-relay

@@ -81,8 +81,8 @@
     - llm_router_hermes_vikunja_clerk_variants_enabled | bool
     - not ansible_check_mode
 
-# The task file only returns existing keys when `seed_mode: rebuild`; in the
-# default `initial` mode, new keys already receive their budget at creation.
+# New keys receive their budget at creation. An existing key is updated when its
+# live budget differs; `seed_mode: rebuild` resends every declared budget.
 - name: Resync budgets on virtual keys that declare one
   ansible.builtin.import_tasks: reconcile-key-budgets.yml
   when:

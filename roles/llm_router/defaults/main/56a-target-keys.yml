@@ -49,6 +49,7 @@ _llm_router_target_virtual_keys:
     tags: ['&zdr', '!free', '!retains']
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   - alias: recorder
     value: "{{ (bao_apps_secrets | default({})).get('recorder_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('recorder_llm_router_key', '') | string | length > 0 }}"
@@ -59,6 +60,7 @@ _llm_router_target_virtual_keys:
     tags: ['&zdr', '!free', '!retains', '&local']
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   - alias: hermes-private
     value: "{{ (bao_apps_secrets | default({})).get('hermes_private_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('hermes_private_llm_router_key', '') | string | length > 0 }}"
@@ -207,7 +209,8 @@ _llm_router_target_virtual_keys:
       enable_tag_filtering: true
     daily_budget: "{{ _llm_router_agent_key_daily_budget }}"
   - alias: claude-ocg
-    # Claude Code holds this key (apps/claude-code), so its trust tier applies.
+    agent: claude-code
+    # Claude Code holds this key, so its trust tier applies.
     trust_caller: claude-code
     value: "{{ (bao_apps_secrets | default({})).get('claude_ocg_router_key', '') }}"
     enabled: >-
@@ -219,6 +222,7 @@ _llm_router_target_virtual_keys:
     tags: ['&zdr', '!free', '!retains']
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_agent_key_daily_budget }}"
   - alias: sandbox-agent
     value: "{{ (bao_apps_secrets | default({})).get('sandbox_agent_router_llm_router_key', '') }}"
     enabled: >-
@@ -256,10 +260,10 @@ _llm_router_target_virtual_keys:
     tags: ['&zdr', '!free', '!retains', '&local']
     router_settings:
       enable_tag_filtering: true
-  # Lane-walk probe (playbooks/verify/lane-walk.yml): one caller key that walks
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
+  # Lane-walk probe (playbooks/verify/lane-walk.yml): walks
   # the standard and light lanes with the local class excluded by tag, so
   # standard must be answered by the next ZDR rung and light must be refused.
-  # A daily cap bounds runaway spend.
   - alias: lane-walk-probe
     value: "{{ (bao_apps_secrets | default({})).get('lane_walk_probe_llm_router_key', '') }}"
     enabled: "{{ (bao_apps_secrets | default({})).get('lane_walk_probe_llm_router_key', '') | string | length > 0 }}"
