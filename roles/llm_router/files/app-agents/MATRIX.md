@@ -28,14 +28,24 @@ Generated from `llm_router_app_agent_tiers`; a test fails when this file drifts.
 
 ## vikunja-clerk
 
-- App: vikunja
+- App: vikunja-native
 - Tier: write
 - MCP server: vikunja_clerk
 - OpenBao token field: VIKUNJA_AGENT_CLERK_TOKEN
+- Transport: HTTP
 - Allowed tools:
-  - vikunja_tasks
-  - vikunja_projects
-  - vikunja_labels
+  - tasks_list
+  - tasks_read
+  - tasks_create
+  - tasks_update
+  - task_comments_list
+  - task_comments_create
+  - projects_list
+  - projects_read
+  - labels_list
+  - find_action
+  - do_action
+  - filter_syntax
 
 ## zammad-write
 

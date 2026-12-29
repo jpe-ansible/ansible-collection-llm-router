@@ -26,9 +26,13 @@
       - _vikunja_clerk_row.token_value != _vikunja_write_row.token_value
       - _vikunja_clerk_row.holder == 'profile'
       - _vikunja_clerk_row.enabled
-      - _vikunja_clerk_server.env.VIKUNJA_API_TOKEN == 'os.environ/' ~ _vikunja_clerk_row.token_env_key
-      - _vikunja_clerk_row.allowed_tools == ['vikunja_tasks', 'vikunja_projects', 'vikunja_labels']
-      - "'vikunja_filters' not in _vikunja_clerk_row.allowed_tools"
+      - _vikunja_clerk_server.auth_value == 'os.environ/' ~ _vikunja_clerk_row.token_env_key
+      - _vikunja_clerk_row.url_value is search('/api/v2/mcp$')
+      - "'description' not in _vikunja_clerk_server.allowed_params.tasks_update"
+      - >-
+        _vikunja_clerk_server.allowed_tools
+        == ['tasks_list', 'tasks_read', 'tasks_create', 'tasks_update', 'task_comments_list', 'task_comments_create',
+            'projects_list', 'projects_read', 'labels_list', 'find_action', 'do_action', 'filter_syntax']
       - _zammad_write_row.token_field == 'ZAMMAD_AGENT_WRITE_TOKEN'
       - _zammad_write_row.reader_domain == 'app-agent-zammad-write'
       - _zammad_write_row.token_value == openbao_secrets_by_domain['app-agent-zammad-write'].ZAMMAD_AGENT_WRITE_TOKEN
