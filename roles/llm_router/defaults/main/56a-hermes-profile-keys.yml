@@ -1,4 +1,6 @@
 ---
+llm_router_hermes_homelab_check_key_enabled: false
+
 # Named profiles whose key is local-only. Locked profile MCP access is declared
 # on the profile itself; every other local-only profile gets the default deny.
 _llm_router_hermes_locked_profiles: >-
@@ -21,11 +23,13 @@ _llm_router_hermes_profile_keys: >-
   {%- set _value = (bao_apps_secrets | default({})).get(_field, '') -%}
   {%- set _locked_profile = (_llm_router_hermes_locked_profiles
         | selectattr('name', 'equalto', _name) | list | first) | default({}) -%}
+  {%- set _feature_gate_enabled = (_locked_profile.feature_gate is not defined
+        or lookup('vars', _locked_profile.feature_gate, default=false) | bool) -%}
   {%- set _profile = {
         'alias': 'hermes-' ~ _name,
         'trust_caller': hermes_agent_identity | default('hermes'),
         'value': _value,
-        'enabled': (_value | string | length > 0),
+        'enabled': (_value | string | length > 0) and _feature_gate_enabled,
         'allowed_classes': _llm_router_consumer_classes_all,
         'models': ([llm_router_small_capability_name, llm_router_small_model,
                     llm_router_primary_model, llm_router_large_model, 'large']

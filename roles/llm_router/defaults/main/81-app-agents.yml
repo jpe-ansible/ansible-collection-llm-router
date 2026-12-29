@@ -290,9 +290,14 @@ llm_router_app_agent_vikunja_read_allowlist: >-
 # and never receives that server; with no such profile the gate refuses it.
 _llm_router_app_agent_matrix: >-
   {%- set ns = namespace(rows=[]) -%}
-  {%- set _profile_servers = hermes_agent_profiles | default([])
-        | selectattr('locked', 'defined') | selectattr('locked')
-        | map(attribute='mcp') | flatten | list -%}
+  {%- set profile_servers = namespace(ids=[]) -%}
+  {%- for profile in hermes_agent_profiles | default([])
+        if profile.locked | default(false) | bool
+           and (profile.feature_gate is not defined
+                or lookup('vars', profile.feature_gate, default=false) | bool) -%}
+  {%- set profile_servers.ids = profile_servers.ids + (profile.mcp | default([])) -%}
+  {%- endfor -%}
+  {%- set _profile_servers = profile_servers.ids -%}
   {%- set _tiers = llm_router_app_agent_tiers
         + (llm_router_vikunja_clerk_app_tiers
            if llm_router_hermes_vikunja_clerk_variants_enabled | bool else [])

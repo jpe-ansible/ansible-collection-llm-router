@@ -555,6 +555,9 @@ argument_specs:
       llm_router_hermes_slack_clerk_key_enabled:
         description: Opt-in keeping every Slack clerk caller variant and grant behind one switch.
         type: bool
+      llm_router_hermes_homelab_check_key_enabled:
+        description: Opt-in enabling the local-only homelab-check profile key and MCP grant.
+        type: bool
       llm_router_hermes_slack_clerk_variants_enabled:
         description: Opt-in publishing the per-role Slack clerk alias variants.
         type: bool
