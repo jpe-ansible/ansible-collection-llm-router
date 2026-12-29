@@ -29,7 +29,7 @@ async def nautobot_graphql(query: str, variables: dict | None = None) -> dict:
     {"data": ..., "errors": ...} GraphQL response."""
     async with httpx.AsyncClient(timeout=30) as http:
         resp = await http.post(
-            f"{os.environ['NAUTOBOT_URL']}/graphql/",
+            f"{os.environ['NAUTOBOT_URL']}/api/graphql/",
             headers={"Authorization": f"Token {os.environ['NAUTOBOT_READ_TOKEN']}"},
             json={"query": query, "variables": variables or {}},
         )
