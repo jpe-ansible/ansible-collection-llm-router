@@ -54,14 +54,14 @@
     label: "{{ _row.id }}"
   no_log: true
 
-- name: Require every enabled locked profile MCP server to be registered
+- name: Require locked profiles to hold one router MCP server and only known gateway servers
   ansible.builtin.assert:
     quiet: true
     that:
-      - _profile.mcp | length == 1
-      - _profile.mcp | difference(llm_router_mcp_registered_server_ids) | length == 0
+      - _profile.mcp | select('in', llm_router_mcp_registered_server_ids) | list | length == 1
+      - _profile.mcp | difference(llm_router_mcp_registered_server_ids + _llm_router_trusted_hub_servers) | length == 0
     fail_msg: >-
-      Locked profile {{ _profile.name }} needs one enabled router MCP server; verify its app-agent tier token.
+      Locked profile {{ _profile.name }} needs one enabled router MCP server and only known gateway servers.
   loop: "{{ _llm_router_hermes_locked_profiles }}"
   loop_control:
     loop_var: _profile
