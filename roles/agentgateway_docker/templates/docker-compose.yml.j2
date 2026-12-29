@@ -124,7 +124,7 @@ services:
       and not (agentgateway_docker_nautobot_openapi_enabled | bool) %}
 
   # Nautobot IPAM/DCIM MCP sidecar (see defaults) — FastMCP GraphQL
-  # passthrough over Nautobot's own /graphql/ endpoint. Reached only by the
+  # passthrough over Nautobot's own /api/graphql/ endpoint. Reached only by the
   # gateway over the compose network — no host port. This sidecar holds the
   # read-scoped token.
   mcp-nautobot:
