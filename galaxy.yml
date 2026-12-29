@@ -10,10 +10,10 @@ description: >-
   spend store and the agent gateway.
 license:
   - Apache-2.0
-dependencies: {}
+dependencies:
+  community.docker: ">=5.4.2"
 tags:
   - application
-  - ansible
   - llm
   - ai
   - litellm
@@ -25,6 +25,10 @@ homepage: https://github.com/jpe-ansible/ansible-collection-llm-router
 build_ignore:
   - "*.tar.gz"
   - .DS_Store
+  - .gitignore
+  - VERSION
+  - requirements*
+  - pytest.ini
   - .token-limits.yaml
   - .gitleaksignore
   - .worktrees
