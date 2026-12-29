@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - llm_router - write each required tag of a priority team once, so a second run leaves the team as it is.
