@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - llm_router - seed the full router settings only after the database confirms that no settings row exists.
