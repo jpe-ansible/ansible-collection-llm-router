@@ -25,16 +25,16 @@ def fail_fast_names(direct_models):
 
 def fallback_map(local_names, direct_aliases):
     base = value(DEFAULTS["_llm_router_fallback_map_base_source"],
-                _llm_router_m_hermes_default_fallback_chain=["hermes-default"],
-                llm_router_cross_modality_fail_fast_names=[],
-                llm_router_local_only_fail_fast_names=local_names,
-                llm_router_entry_point_fallback_overrides={},
-                llm_router_model_group_aliases={}, llm_router_zdr_entry_point_names=[],
-                llm_router_zdr_unasserted_terminal_rungs=[],
-                llm_router_hermes_own_fallback_by_group={"hermes-default": ["fallback"]},
-                llm_router_ci_luna_groups=[], llm_router_local_only_chains={},
-                llm_router_context_window_wider_groups=[], llm_router_entry_point_names=[],
-                llm_router_hermes_agents=[], llm_router_freellmapi_only_model_ids=[])
+                 _llm_router_m_hermes_default_fallback_chain=["hermes-default"],
+                 llm_router_cross_modality_fail_fast_names=[],
+                 llm_router_local_only_fail_fast_names=local_names,
+                 llm_router_entry_point_fallback_overrides={},
+                 llm_router_model_group_aliases={}, llm_router_zdr_entry_point_names=[],
+                 llm_router_zdr_unasserted_terminal_rungs=[],
+                 llm_router_hermes_own_fallback_by_group={"hermes-default": ["fallback"]},
+                 llm_router_ci_luna_groups=[], llm_router_local_only_chains={},
+                 llm_router_context_window_wider_groups=[], llm_router_entry_point_names=[],
+                 llm_router_hermes_agents=[], llm_router_freellmapi_only_model_ids=[])
     return value(DEFAULTS["_llm_router_fallback_map_source"],
                  _llm_router_fallback_map_base_source=base,
                  llm_router_registry_enabled_route_names=[],
@@ -95,19 +95,19 @@ def test_direct_gpu_names_fail_fast_without_changing_context_escape():
     assert entry_points == []
     assert not set(aliases).intersection(escape_groups)
     context_pairs = value(DEFAULTS["llm_router_context_window_fallbacks"],
-                         llm_router_hermes_own_fallback_by_group={},
-                         llm_router_entry_point_fallback_overrides={},
-                         llm_router_freellmapi_only_model_ids=[],
-                         llm_router_context_window_wider_groups=["wide"],
-                         llm_router_context_window_override_wider_groups=["wide"],
-                         llm_router_context_window_escape_groups=escape_groups,
-                         llm_router_small_capability_name="small",
-                         llm_router_small_alias_local_zdr_entrypoint=False,
-                         llm_router_small_alias_zdr_context_window_targets=[],
-                         llm_router_local_only_fail_fast_names=after,
-                         _llm_router_m_local_fallback_groups=[], llm_router_primary_model="medium",
-                         llm_router_all_servable_models=[], llm_router_role_deployments=[],
-                         llm_router_light_lane_local_only_names=["light", "fast", "cheap", "small"])
+                          llm_router_hermes_own_fallback_by_group={},
+                          llm_router_entry_point_fallback_overrides={},
+                          llm_router_freellmapi_only_model_ids=[],
+                          llm_router_context_window_wider_groups=["wide"],
+                          llm_router_context_window_override_wider_groups=["wide"],
+                          llm_router_context_window_escape_groups=escape_groups,
+                          llm_router_small_capability_name="small",
+                          llm_router_small_alias_local_zdr_entrypoint=False,
+                          llm_router_small_alias_zdr_context_window_targets=[],
+                          llm_router_local_only_fail_fast_names=after,
+                          _llm_router_m_local_fallback_groups=[], llm_router_primary_model="medium",
+                          llm_router_all_servable_models=[], llm_router_role_deployments=[],
+                          llm_router_light_lane_local_only_names=["light", "fast", "cheap", "small"])
     assert not set(aliases).intersection(name for pair in context_pairs for name in pair)
 
 
