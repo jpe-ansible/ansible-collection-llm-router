@@ -5,14 +5,16 @@
 
 Ansible collection that deploys an OpenAI-compatible LLM router, its Redis spend store and the agent gateway.
 
-## Roles
+## Supported systems
 
-| Role | Purpose |
-| --- | --- |
-| jacobpevans.llm_router.agentgateway_docker | Runs agentgateway in Docker Compose: one governed proxy for MCP servers, models and agents. |
-| jacobpevans.llm_router.llm_router | Deploys the LiteLLM proxy with its model registry, keys and tiers. |
-| jacobpevans.llm_router.redis | Installs the Redis instance that holds the router pool's shared spend accounting. |
-| jacobpevans.llm_router.open_webui | Installs Open WebUI, the chat page in front of the router. |
+| Role | Purpose | Systems |
+| --- | --- | --- |
+| [agentgateway_docker](roles/agentgateway_docker/README.md) | One governed proxy for MCP servers, models and agents. | Debian 12 |
+| [llm_router](roles/llm_router/README.md) | Deploys the LiteLLM proxy with its model registry, keys and tiers. | Debian 12, 13; Ubuntu 22.04, 24.04 |
+| [redis](roles/redis/README.md) | Installs the Redis instance that holds the router pool's shared spend accounting. | Debian 12, 13 |
+| [open_webui](roles/open_webui/README.md) | Installs Open WebUI, the chat page in front of the router. | Debian 12 |
+
+Systems are those that the role metadata declares or a Molecule scenario runs.
 
 ## Install
 
@@ -66,7 +68,7 @@ Tests that need a model registry or an inventory live with the consumer that hol
 - Releases follow semantic versioning; changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 - Contributing: see the [Ansible collection contributor guide][collection-guide].
 
-## Licence
+## License
 
 Apache-2.0
 

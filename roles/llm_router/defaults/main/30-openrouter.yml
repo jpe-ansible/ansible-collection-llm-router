@@ -78,8 +78,7 @@ llm_router_openrouter_default_order: 70
 # neither Redis nor the database.
 #
 # The DATABASE PREMISE HAS CHANGED and the conclusion has not. This proxy
-# carries Postgres and issues budgeted virtual keys; the inference-direct-only key is the
-# intentional unbudgeted exception. Fail-closed mode remains off because it
+# carries Postgres and issues budgeted virtual keys. Fail-closed mode remains off because it
 # turns a simultaneous Redis/database accounting outage into 503s at the
 # fabric's only front door. Budget enforcement otherwise uses the available
 # store and its normal fallback behavior.
@@ -98,7 +97,7 @@ llm_router_redis_db: 1
 llm_router_cache_redis_db: 2
 llm_router_redis_password: >-
   {{ bao_local_llm_secrets.LLM_ROUTER_REDIS_PASSWORD
-     | mandatory('LLM_ROUTER_REDIS_PASSWORD must be set in the environment') }}
+     | mandatory('LLM_ROUTER_REDIS_PASSWORD was not supplied in bao_local_llm_secrets') }}
 
 # Period ceiling on OpenRouter egress, in USD. Enforced by the router against
 # the shared store above, so it binds every caller — including a noncompliant

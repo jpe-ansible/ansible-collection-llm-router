@@ -1,5 +1,115 @@
 # Changelog
 
+## [0.24.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.1...v0.24.0) (2026-12-29)
+
+
+### Features
+
+* **agentgateway:** route the create-only task inbox to one agent ([#123](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/123)) ([1f012dd](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1f012dde02b1229bf732193a84598651f6b0d965))
+
+
+### Bug Fixes
+
+* **llm_router:** serve the Hermes task clerk the tracker's built-in tools ([#124](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/124)) ([e386f34](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e386f3459caf1398d7f50f057ece9d54c9aca2c7))
+
+## [0.23.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.0...v0.23.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **agentgateway:** query Nautobot over its API GraphQL endpoint ([#121](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/121)) ([967a93a](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/967a93a7c9741f173838aaaf2052d4ae9c145cb2))
+* **llm_router:** accept only the exact server list for homelab-check ([#120](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/120)) ([4847d8d](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/4847d8d693d9aa513d69faa0bd1f12f202b091ae))
+
+## [0.23.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.22.0...v0.23.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** add gated homelab-check profile ([#116](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/116)) ([1fac0fb](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/1fac0fb3552b5b60251c63873ff1fcf3a3ce6ef0))
+
+## [0.22.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.1...v0.22.0) (2026-12-29)
+
+
+### Features
+
+* **agentgateway:** route the web reader to the Hermes agents ([#117](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/117)) ([22810e4](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/22810e42dac3502347334756249ecaff8158df89))
+
+## [0.21.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.21.0...v0.21.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **llm_router:** read the ChatGPT sign-in also in a check run ([#113](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/113)) ([ccb091e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/ccb091ebff6e2466a90d2750f9dc01b8ac7847fc))
+
+## [0.21.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.20.0...v0.21.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** declare a daily limit on every key ([#111](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/111)) ([7f65bc0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7f65bc00bd328896684f7c2622cda4bca802c5fa))
+
+## [0.20.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.2...v0.20.0) (2026-12-29)
+
+
+### Features
+
+* **llm_router:** set daily limits for priority team members ([#109](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/109)) ([5726429](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/57264294c1655b8cc5847c8b45350072a7bbd754))
+
+## [0.19.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.1...v0.19.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **galaxy:** ship only the files of the collection ([#106](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/106)) ([80b9c4d](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/80b9c4d349260b1ceada813b169a973ebee210e0))
+* **llm_router:** seed router settings only when no row is confirmed ([#105](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/105)) ([8a2fc27](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8a2fc2763382555a8be68984d1b9d796834b3cb1))
+
+## [0.19.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.19.0...v0.19.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **llm_router:** update only the keys whose permissions differ ([#103](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/103)) ([88e0e4b](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/88e0e4bf002425d48d5bd388948a92178e942833))
+
+## [0.19.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.18.0...v0.19.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** end a model call when its caller hangs up ([#100](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/100)) ([e9c6c7e](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e9c6c7e16f20185e8c773f36bab0977cfe74a89a))
+
+
+### Performance
+
+* **llm_router:** work out the declared key list once ([#102](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/102)) ([12e96b0](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/12e96b09fb1760293ac7f3a1bb3a9e819dee7480))
+
+## [0.18.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.17.0...v0.18.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** give four more applications their own local key ([#80](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/80)) ([7d1aa84](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/7d1aa84f2ceddd069595001169cae6612365439d))
+
+## [0.17.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.16.0...v0.17.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** add a Claude route that only its own key can call ([#95](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/95)) ([2d6ab5c](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/2d6ab5c417fee1487ff4af0513d21995b3352a44))
+
+## [0.16.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.3...v0.16.0) (2026-12-28)
+
+
+### Features
+
+* **llm_router:** log caller thinking levels ([#96](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/96)) ([8609d43](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/8609d43b1e67f1d2abb2e911aa2c40feebfc655d))
+
+## [0.15.3](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.2...v0.15.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **renovate:** track every version pin ([#93](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/93)) ([c045f09](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/c045f09e3d83ca7edb87fbda0a9fa6024b01a50e))
+
 ## [0.15.2](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.15.1...v0.15.2) (2026-12-28)
 
 

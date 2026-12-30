@@ -75,6 +75,43 @@ def test_listed_key_reaches_local_models_only(tmp_path):
     assert "&local" not in keys["other"]["tags"]
 
 
+def test_app_router_keys_are_local_tagged_budgeted_and_skip_missing_values(tmp_path):
+    template = yaml.safe_load((DEFAULTS / "56d-freellmapi-key.yml").read_text())[
+        "_llm_router_static_virtual_keys_applications"]
+    variables = {"bao_apps_secrets": {
+        f"LLM_ROUTER_{app.upper()}_RO_API_KEY": f"sk-fixture-{app}"
+        for app in ("youtrack", "twenty", "cribl", "splunk")},
+        "llm_router_small_model": "small",
+        "llm_router_primary_model": "primary",
+        "_llm_router_key_daily_budget": 12}
+    keys = render(tmp_path, template, **variables)
+    assert len(keys) == 4
+    assert all(key["value"] == f"sk-fixture-{key['alias']}" and key["allowed_classes"] == ["local"]
+               and key["models"] == ["small", "primary"] and key["models_authoritative"]
+               and key["tags"] == ["&local", "&zdr", "!free", "!retains"]
+               and key["router_settings"] == {"enable_tag_filtering": True} and key["daily_budget"] == 12
+               for key in keys)
+    missing = render(tmp_path, template, **{**variables, "bao_apps_secrets": {}})
+    create = next(task for task in yaml.safe_load((ROLE / "tasks" / "seed-keys.yml").read_text())
+                  if task.get("ansible.builtin.uri", {}).get("url", "").endswith("/key/generate"))
+    assert render(tmp_path, create["loop"], llm_router_virtual_keys=missing) == []
+
+
+def test_only_the_setup_key_holds_the_claude_route(tmp_path):
+    declared = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())
+    keys = {item["alias"]: item for item in render(tmp_path, declared["_llm_router_virtual_keys_source"], **{
+        **INPUTS,
+        "_llm_router_declared_virtual_keys": [key("claude-setup"), key("other")],
+        "llm_router_priority_effective_key_tiers": {"claude-setup": 0, "other": 0},
+        "_llm_router_model_id_key_exceptions": declared["_llm_router_model_id_key_exceptions"],
+        "_llm_router_private_zdr_model_scope": [],
+        "llm_router_freellmapi_only_model_ids": [],
+        "llm_router_claude_setup_only_model_ids": ["hosted-model"],
+    })}
+    assert keys["claude-setup"]["models"] == ["local-model", "hosted-model"]
+    assert keys["other"]["models"] == ["local-model"]
+
+
 def test_local_key_settings_drop_every_hosted_step(tmp_path):
     declared = yaml.safe_load((DEFAULTS / "58-review-key-fallbacks.yml").read_text())
     settings = render(

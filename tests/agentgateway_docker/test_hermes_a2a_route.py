@@ -12,17 +12,28 @@ from test_authz_render import ENV, ROLE_DEFAULTS, _render, _routes
 
 def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> None:
     targets = ROLE_DEFAULTS["agentgateway_docker_a2a_targets"]
-    assert [target["name"] for target in targets] == [
-        "hermes", "youtrack-clerk", "vikunja-clerk", "zammad-clerk", "youtrack-clerk-eval-medium", "langgraph"
-    ]
-    hermes = targets[0]
+    hermes = next(target for target in targets if target["name"] == "hermes")
     assert hermes["path_prefix"] == "/a2a/hermes/"
     hostvars = {"localhost": {"tofu_data": {
         "containers": {"hermes-agent": {"ip": "192.0.2.1"}},
         "constants": {"service_ports": {"hermes_a2a": 9901}},
     }}}
     assert ENV.from_string(hermes["host"]).render(hostvars=hostvars) == "192.0.2.1:9901"
-    assert hermes["caller_tokens"] == "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
+    board_targets = yaml.safe_load(ENV.from_string(
+        ROLE_DEFAULTS["agentgateway_docker_board_clerk_a2a_targets"]
+    ).render(
+        agent_callers_app_logins=[{"app": "vikunja", "agent": "fixture-caller", "consumer_class": "hermes"}],
+        agentgateway_docker_a2a_targets=targets,
+        agentgateway_docker_hermes_a2a_caller_tokens={"fixture-caller": "fixture-token"},
+    ))
+    hermes_host = hermes["host"]
+    hermes_targets = [target for target in targets if target["host"] == hermes_host] + board_targets
+    assert board_targets
+    assert all(target["caller_tokens"] == "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
+               and "bearer_token" not in target for target in hermes_targets)
+    langgraph = next(target for target in targets if target["name"] == "langgraph")
+    assert langgraph["backend_path_prefix"] == "/a2a/"
+    assert "caller_tokens" not in langgraph
     token = ENV.from_string(ROLE_DEFAULTS["agentgateway_docker_hermes_a2a_token"])
     assert token.render(bao_apps_secrets={"hermes_a2a_token": "fixture"}) == "fixture"
     with pytest.raises(jinja2.UndefinedError, match="hermes_a2a_token is required"):
@@ -52,6 +63,19 @@ def test_default_peer_roster_preserves_registered_a2a_callers() -> None:
         for caller in [*agents, *registry, "unknown"]:
             assert authorize(rules, {"apiKey": {"agent": caller}})[0] is (caller in allowed)
         assert not authorize(rules, {})[0]
+
+
+@pytest.mark.parametrize(("enabled", "expected"), [(False, set()), (True, {"hermes", "jarvis"})])
+def test_homelab_check_admits_its_two_callers_only_while_its_switch_is_on(enabled: bool, expected: set[str]) -> None:
+    agents = {name: {"trust_tier": "trusted"} for name in ("hermes", "jarvis", "other-agent")}
+    routes = _routes(_render(agents=agents, keys={f"{name.replace('-', '_')}_agentgateway_key": f"fixture-{name}"
+                                                  for name in agents}, extra={
+        "llm_router_hermes_homelab_check_key_enabled": enabled,
+        "agentgateway_docker_a2a_targets": [
+            {"name": "homelab-check", "path_prefix": "/a2a/hermes/homelab-check/", "host": "host.example.com:9901"}],
+    }))
+    rules = next(route for route in routes if "a2a" in route.get("policies", {}))["policies"]["authorization"]["rules"]
+    assert {caller for caller in agents if authorize(rules, {"apiKey": {"agent": caller}})[0]} == expected
 
 
 def test_a2a_routes_authenticate_callers_and_use_peer_allowlists() -> None:

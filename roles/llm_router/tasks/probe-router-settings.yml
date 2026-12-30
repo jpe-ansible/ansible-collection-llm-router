@@ -12,12 +12,10 @@
 # psql, already installed earlier in this same play by tasks/deploy-runtime.yml
 # under the same llm_router_db_host gate — no new package here.
 #
-# failed_when: false because a brand-new database has no LiteLLM_Config table
-# yet at this point in the play (created by the `prisma db push` task in
-# main.yml, but a ROW only exists once a proxy has actually started and
-# written one through /config/update): "relation does not exist" and "0 rows"
-# both mean the same thing to this probe, so both are read as "no row, safe
-# to seed" rather than failing the play.
+# A new database has no LiteLLM_Config table yet at this point in the play
+# (created by the `prisma db push` task in main.yml), so a missing table means
+# the same as zero rows: safe to seed. Every other error leaves the row unknown
+# and stops the play, because seeding overwrites the stored settings.
 - name: Check whether the database already holds a router_settings row
   ansible.builtin.command:
     argv:
@@ -36,7 +34,10 @@
   changed_when: false
   # Read-only; a check run needs the live value to preview router settings.
   check_mode: false
-  failed_when: false
+  failed_when: >-
+    llm_router_router_settings_probe.rc != 0
+    and 'relation "LiteLLM_Config" does not exist'
+    not in llm_router_router_settings_probe.stderr | default('')
   no_log: true
 
 - name: Record whether the router_settings row already exists

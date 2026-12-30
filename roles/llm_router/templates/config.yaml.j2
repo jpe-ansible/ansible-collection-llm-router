@@ -260,9 +260,8 @@ router_settings:
   # cap; the rate ceilings on each egress deployment above work either way.
 {% endif %}
   # Deliberately no `fail_closed_budget_enforcement`: this proxy issues virtual
-  # keys and most carry budgets, but fail-closed mode turns a simultaneous
+  # keys with budgets, but fail-closed mode turns a simultaneous
   # Redis/database accounting outage into 503s for otherwise routable work.
-  # The inference-direct-only key is intentionally unbudgeted; see README "Virtual keys".
 
 {% include 'general-settings.yaml.j2' %}
 

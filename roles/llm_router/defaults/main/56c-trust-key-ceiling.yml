@@ -18,7 +18,7 @@ _llm_router_trust_scoped_key_caller_ids: >-
   {%- set ns = namespace(ids={}) -%}
   {%- set _internal = ['judge', 'recorder'] -%}
   {%- set _static = (_llm_router_static_virtual_keys | map(attribute='alias') | list) + _internal -%}
-  {%- for _key in _llm_router_declared_virtual_keys | rejectattr('alias', 'in', _static) -%}
+  {%- for _key in _llm_router_m_declared_virtual_keys | rejectattr('alias', 'in', _static) -%}
   {%- set _caller = _key.trust_caller | default(_key.alias) -%}
   {%- set _ = ns.ids.update({_key.alias: _caller}) -%}
   {%- endfor -%}

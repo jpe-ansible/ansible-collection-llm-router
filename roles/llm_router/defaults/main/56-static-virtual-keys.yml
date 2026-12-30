@@ -25,8 +25,8 @@ _llm_router_static_virtual_keys_core:
     router_settings:
       enable_tag_filtering: true
     daily_budget: "{{ _llm_router_key_daily_budget }}"
-  # Direct inference routes use their own scoped key. Intentionally no
-  # daily_budget: repeatable tests should not consume a caller budget.
+  # Direct inference routes use their own scoped key, so repeatable tests do not
+  # consume another caller's budget.
   - alias: inference-direct-only
     value: >-
       {{ (bao_apps_secrets | default({})).get(
@@ -43,18 +43,21 @@ _llm_router_static_virtual_keys_core:
       purpose: benchmark
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Graph workers use local chat and embedding capabilities only.
   - alias: langgraph
     value: "{{ bao_apps_secrets.langgraph_llm_router_key | default('', true) }}"
     allowed_classes: [local]
     models: "{{ [llm_router_small_model, llm_router_embedding_model] + llm_router_studio_model_names }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Langflow's assistant and model providers use the local primary capability.
   - alias: langflow
     value: "{{ bao_apps_secrets.langflow_llm_router_key | default('', true) }}"
     allowed_classes: [local]
     models: "{{ [llm_router_primary_model] }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Trusted coding CLIs (Qwen Code, OpenCode, pi) on private work. Local tiers
   # only, so private code never leaves the homelab.
   - alias: local-cli
@@ -83,6 +86,7 @@ _llm_router_static_virtual_keys_core:
     allowed_classes: [local]
     models: "{{ [llm_router_small_model] + llm_router_studio_model_names }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   - alias: homeassistant
     value: >-
       {{ (bao_apps_secrets | default({})).get(
@@ -99,12 +103,14 @@ _llm_router_static_virtual_keys_core:
     models_authoritative: true
     # Agent deployments carry only this tag; every model above is served locally.
     sensitivity_tag: '&sensitivity:public'
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # agentgateway's docs-search MCP tool (agentgateway_docker_docs_mcp_*):
   # embedding calls only, no chat/completion access.
   - alias: agentgateway
     value: "{{ bao_apps_secrets.agentgateway_llm_router_key | default('', true) }}"
     models: "{{ [llm_router_embedding_model] }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # The &zdr tag restricts this key to ZDR rungs at LiteLLM's tag filter.
   - alias: dify
     value: "{{ bao_apps_secrets.dify_llm_router_key | default('', true) }}"
@@ -130,11 +136,16 @@ _llm_router_static_virtual_keys_core:
     # Closed questions about a task go to the decision model.
     metadata:
       allowed_passthrough_routes: ["/v1/systemone"]
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # llamaindex's RAG indexer (llamaindex_embed_model): embedding calls only.
   - alias: llamaindex
     value: "{{ bao_apps_secrets.llamaindex_llm_router_key | default('', true) }}"
     models: "{{ [llm_router_embedding_model] }}"
     models_authoritative: true
+    tags: ['&local', '&zdr', '!free', '!retains']
+    router_settings:
+      enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Hindsight's background retain (fact extraction) scope: exactly one
   # capability (llm_router_hindsight_key_model); the ZDR/local tags and
   # per-hop key check remain in force.
@@ -151,12 +162,9 @@ _llm_router_static_virtual_keys_core:
       enable_tag_filtering: true
     # 2 replicas × 1 retain slot (HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT) × 60 calls/min (calls >= 1 s) = 120 RPM.
     rpm_limit: 120
-  # The metrics scraper. /metrics is authenticated by default and this proxy
-  # keeps it that way (60-ops.yml), so the scrape needs a key that nothing else
-  # would otherwise issue. Same contract as the two above: the value is
-  # generated in the apps domain and merely read here, so this entry is a no-op
-  # until that half lands and the scrape config on the observability side is
-  # handed the same value.
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
+  # The metrics scraper. /metrics is authenticated by default and this proxy keeps it that way (60-ops.yml), so the
+  # scrape needs its own key. The value is generated in the apps domain and only read here.
   #
   # NOT `models: []`. On a key an EMPTY list means ALL models
   # (auth_checks.py, `len(models) == 0` -> all_model_access), so a metrics-only
@@ -183,6 +191,7 @@ _llm_router_static_virtual_keys_core:
     metadata: >-
       {{ {'allowed_passthrough_routes': (llm_router_zcode_usage_endpoints | map(attribute='path') | list)}
          if llm_router_zcode_usage_api_key | default('') | trim | length > 0 else {} }}
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # The dashboard reads the active local capabilities through /v2/model/info.
   - alias: glance
     value: "{{ bao_apps_secrets.glance_llm_router_key | default('', true) }}"
@@ -190,6 +199,7 @@ _llm_router_static_virtual_keys_core:
     models: "{{ [llm_router_primary_model, llm_router_small_model] }}"
     models_authoritative: true
     allowed_routes: ["/health", "/health/", "/v2/model/info", "/v2/model/info/"]
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # The docs site's scheduled router snapshot reads /v2/model/info for every
   # servable deployment and general role, except roles limited to dedicated keys.
   # It has the same read-only routes and apps-domain contract as glance.
@@ -200,18 +210,21 @@ _llm_router_static_virtual_keys_core:
           + (llm_router_role_deployments | map(attribute='role')
              | reject('in', ['large', 'openhands-local-max']) | list)) | unique | list }}
     allowed_routes: ["/health", "/health/", "/v2/model/info", "/v2/model/info/"]
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Zammad's AI provider is scoped to the local small capability.
   - alias: zammad
     value: "{{ bao_apps_secrets.zammad_llm_router_key | default('', true) }}"
     allowed_classes: [local]
     models: "{{ [llm_router_small_model] + llm_router_studio_model_names }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Grafana alert and panel explanations use the local small and medium models.
   - alias: grafana
     value: "{{ bao_apps_secrets.grafana_llm_router_key | default('', true) }}"
     allowed_classes: [local]
     models: "{{ [llm_router_small_model, llm_router_primary_model] + llm_router_studio_model_names }}"
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Private CI: the local capabilities and their ordinary registry aliases, the
   # local coder for small repairs, the private and local review aliases. No
   # cloud class or group is granted, and the key's chains hold only local rungs
@@ -230,6 +243,7 @@ _llm_router_static_virtual_keys_core:
          | unique | list }}
     models_authoritative: true
     router_settings_ref: private
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Local eval benchmarks reach the local capability tiers and the small GPU tier's models.
   - alias: evals
     value: "{{ bao_apps_secrets.evals_llm_router_key | default('', true) }}"
@@ -239,6 +253,7 @@ _llm_router_static_virtual_keys_core:
           + (llm_router_vllm_models | map(attribute='client_model_id') | list)
           + llm_router_studio_model_names) | unique | list }}
     models_authoritative: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # Event-driven automation keys are isolated by flow and the local medium
   # capability, and carry a stable trace identity.
   - alias: github-actions-ci-fix
@@ -253,6 +268,7 @@ _llm_router_static_virtual_keys_core:
         agent_trigger: workflow_run
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   - alias: github-actions-pr-review
     value: "{{ bao_apps_secrets.github_actions_pr_review_llm_router_key | default('', true) }}"
     allowed_classes: [local]
@@ -267,6 +283,7 @@ _llm_router_static_virtual_keys_core:
         agent_trigger: review-event
     router_settings:
       enable_tag_filtering: true
+    daily_budget: "{{ _llm_router_key_daily_budget }}"
   # OpenHands ticket-to-PR runs use only local capabilities at tier 1 and carry a stable trace identity.
   - alias: openhands
     value: >-
@@ -285,22 +302,4 @@ _llm_router_static_virtual_keys_core:
         agent_trigger: vikunja-label
     router_settings:
       enable_tag_filtering: true
-  # CI, open-source repositories: the public review alias, the medium
-  # capability it resolves to, and the groups its chain walks, which are all
-  # local.
-  # Its value is an apps-domain secret (github-actions-oss) behind the same
-  # switch that fetches it (openbao_secrets 10-domains.yml); off or unseeded,
-  # the key is not minted.
-  - alias: github-actions-oss
-    value: >-
-      {{ bao_apps_secrets.github_actions_oss_llm_router_key | default('', true)
-         if llm_router_oss_ci_key_enabled | default(false) | bool else '' }}
-    allowed_classes: [local]
-    models: >-
-      {{ ([llm_router_review_aliases.oss, llm_router_primary_model]
-          + llm_router_review_oss_chain + llm_router_agent_only_groups
-          + llm_router_studio_model_names)
-         | unique | list }}
-    models_authoritative: true
-    router_settings_ref: oss
-    sensitivity_tag: '&sensitivity:public'
+    daily_budget: "{{ _llm_router_key_daily_budget }}"

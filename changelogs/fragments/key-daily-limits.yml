@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - llm_router - declare a daily limit on every virtual key of the role.
+  - llm_router - count the ``claude-ocg`` key as a key of the agent ``claude-code``.

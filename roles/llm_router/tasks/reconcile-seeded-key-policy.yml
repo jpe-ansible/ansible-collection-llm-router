@@ -159,7 +159,19 @@
       {%- set _passthrough_changed = ((_live_metadata.get('allowed_passthrough_routes', []) | default([], true) | sort)
             != (_passthrough_target.allowed_passthrough_routes | sort)) -%}
       {%- set _sensitivity_changed = (_live_tags | sort) != (_desired_tags | sort) -%}
-      {%- set _permission_changed = _live_permission != _permission_target -%}
+      {#- LiteLLM lists a permission with its row id and every grant. A declared grant must match exactly,
+          an empty list included; a grant nobody declared must be empty. -#}
+      {%- set _grant_changes = [] -%}
+      {%- for _grant in _live_permission | combine(_permission_target) if _grant != 'object_permission_id' -%}
+      {%- set _pair = [_live_permission.get(_grant), _permission_target.get(_grant)] -%}
+      {%- if _pair | select('sequence') | reject('string') | reject('mapping') | list | length == 2 -%}
+      {%- set _pair = _pair | map('sort') | list -%}
+      {%- endif -%}
+      {%- if (_pair[0] != _pair[1] if _grant in _permission_target else _pair[0] not in [none, [], {}]) -%}
+      {%- set _ = _grant_changes.append(_grant) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- set _permission_changed = _grant_changes | length > 0 -%}
       {%- set _aliases_changed = false -%}
       {%- if _k.aliases is defined -%}
       {%- set _live_aliases = (llm_router_existing_keys.json['keys'] | default([])

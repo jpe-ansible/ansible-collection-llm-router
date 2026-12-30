@@ -36,6 +36,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from litellm.integrations.custom_logger import CustomLogger
 
+_THINKING_EFFORTS = frozenset(("off", "none", "minimal", "low", "medium", "high", "xhigh", "max", "default"))
+
 
 def _host_only(api_base):
     """api_base may carry a full URL; keep the host, never the path/query."""
@@ -97,6 +99,21 @@ def build_record(kwargs, response_obj, start_time, end_time):
         "power_limit", "thinking", "suite", "dataset", "run_id",
     )
     record.update({field: contract[field] for field in safe_fields if field in contract})
+    litellm_params = kwargs.get("litellm_params")
+    proxy_request = litellm_params.get("proxy_server_request") if isinstance(litellm_params, dict) else None
+    body = proxy_request.get("body") if isinstance(proxy_request, dict) else None
+    body = body if isinstance(body, dict) else {}
+    template_kwargs = body.get("chat_template_kwargs")
+    template_kwargs = template_kwargs if isinstance(template_kwargs, dict) else {}
+    for field in ("reasoning_effort", "enable_thinking"):
+        source = body if field in body else template_kwargs
+        if field in source:
+            value = source[field]
+            allowed = (
+                isinstance(value, str) and value in _THINKING_EFFORTS
+                if field == "reasoning_effort" else isinstance(value, bool)
+            )
+            record[field] = value if allowed else "other"
     return record
 
 

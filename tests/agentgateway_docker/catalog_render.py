@@ -23,6 +23,8 @@ ENV = jinja2.Environment(
 )
 ENV.filters.update(FilterModule().filters())
 ENV.filters["urlsplit"] = split_url
+# Ansible's own default filter knows only the undefined values of its templar.
+ENV.filters["default"] = jinja2.filters.FILTERS["default"]
 ENV.tests.update(AnsibleTestModule().tests())
 # Mirror Ansible's undef(hint) global: rendering the result raises with the hint.
 ENV.globals["undef"] = lambda hint="": jinja2.StrictUndefined(hint=hint)

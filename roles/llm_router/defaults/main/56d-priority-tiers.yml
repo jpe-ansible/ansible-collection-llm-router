@@ -34,6 +34,30 @@ llm_router_priority_team_search_tools: >-
   {%- endfor -%}
   {{ ns.tools }}
 
+# One LiteLLM user per agent: a key's optional `agent` names it, empty means the key alias. An agent's keys in one
+# priority team make one member with the highest of their daily limits in USD, or the team's default when none has one.
+llm_router_priority_team_members: >-
+  {%- set out = {} -%}
+  {%- for key in _llm_router_virtual_keys_without_values if key.team_id is defined -%}
+  {%- set _agent = key.agent | default(key.alias, true) -%}
+  {%- set _id = key.team_id ~ '/' ~ _agent -%}
+  {%- set _ = out.update({_id: {'team_id': key.team_id, 'user_id': _agent,
+        'daily_budget': [key.daily_budget | default(0) | float, out.get(_id, {}).daily_budget | default(0)] | max}}) -%}
+  {%- endfor -%}
+  {{ out.values() | list }}
+
+# Default daily limit in USD for the members of each priority team: the lowest limit among the team's keys,
+# or the shared per-key limit when none of them has one.
+llm_router_priority_team_member_budgets: >-
+  {%- set out = {} -%}
+  {%- for team in llm_router_priority_team_settings -%}
+  {%- set _limits = _llm_router_virtual_keys_without_values | selectattr('team_id', 'defined')
+        | selectattr('team_id', 'equalto', team.team_id)
+        | map(attribute='daily_budget', default=0) | map('float') | select('gt', 0) | list -%}
+  {%- set _ = out.update({team.team_id: _limits | min if _limits else _llm_router_key_daily_budget | float}) -%}
+  {%- endfor -%}
+  {{ out }}
+
 llm_router_tier_2_timeout_seconds: >-
   {{ ai_tier_2_router_request_timeout_seconds | default(
        (ai_tier_2_wait_timeout_seconds | default(43200) | int)
@@ -98,7 +122,7 @@ llm_router_priority_default_tier: 1
 
 llm_router_priority_effective_key_tiers: >-
   {%- set out = llm_router_priority_key_tiers.copy() -%}
-  {%- for key in _llm_router_declared_virtual_keys -%}
+  {%- for key in _llm_router_m_declared_virtual_keys -%}
   {%- set _ = out.update({key.alias: key.priority_tier | default(
         llm_router_priority_key_tiers.get(key.alias, llm_router_priority_default_tier))}) -%}
   {%- endfor -%}

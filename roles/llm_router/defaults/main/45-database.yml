@@ -27,7 +27,7 @@ llm_router_db_port: >-
      | mandatory('tofu_data.constants.service_ports.postgres_default missing — regenerate the published inventory') }}
 llm_router_db_name: litellm
 llm_router_db_user: litellm
-# bao-first with an env fallback, identical shape to llm_router_redis_password.
+# Required input from the secret store, without another source.
 # Generated at source in ansible-proxmox-apps
 # (openbao_generated_app_secrets.llm-router) and read by BOTH ends from the same
 # apps/llm-router field, so the login this role dials and the role the Postgres
