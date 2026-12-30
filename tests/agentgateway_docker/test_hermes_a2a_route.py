@@ -12,7 +12,11 @@ from test_authz_render import ENV, ROLE_DEFAULTS, _render, _routes
 
 def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> None:
     targets = ROLE_DEFAULTS["agentgateway_docker_a2a_targets"]
-    hermes = next(target for target in targets if target["name"] == "hermes")
+    assert [target["name"] for target in targets] == [
+        "hermes", "youtrack-clerk", "vikunja-clerk", "zammad-clerk", "homelab-check", "web-reader",
+        "vikunja-clerk-inbox", "youtrack-clerk-eval-medium", "langgraph"
+    ]
+    hermes = targets[0]
     assert hermes["path_prefix"] == "/a2a/hermes/"
     hostvars = {"localhost": {"tofu_data": {
         "containers": {"hermes-agent": {"ip": "192.0.2.1"}},
@@ -26,14 +30,11 @@ def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> N
         agentgateway_docker_a2a_targets=targets,
         agentgateway_docker_hermes_a2a_caller_tokens={"fixture-caller": "fixture-token"},
     ))
-    hermes_host = hermes["host"]
-    hermes_targets = [target for target in targets if target["host"] == hermes_host] + board_targets
-    assert board_targets
-    assert all(target["caller_tokens"] == "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
-               and "bearer_token" not in target for target in hermes_targets)
-    langgraph = next(target for target in targets if target["name"] == "langgraph")
-    assert langgraph["backend_path_prefix"] == "/a2a/"
-    assert "caller_tokens" not in langgraph
+    assert [target["caller_tokens"] for target in board_targets] == [{"fixture-caller": "fixture-token"}]
+    for target in targets[:-1]:
+        assert target["caller_tokens"] == "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
+        assert "bearer_token" not in target
+    assert "caller_tokens" not in targets[-1]
     token = ENV.from_string(ROLE_DEFAULTS["agentgateway_docker_hermes_a2a_token"])
     assert token.render(bao_apps_secrets={"hermes_a2a_token": "fixture"}) == "fixture"
     with pytest.raises(jinja2.UndefinedError, match="hermes_a2a_token is required"):
