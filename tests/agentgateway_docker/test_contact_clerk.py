@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 
+import yaml
 from test_authz_render import (
     BASELINE_SHA256,
     ROLE_DEFAULTS,
@@ -31,7 +32,7 @@ def test_empty_default_preserves_the_rendered_config() -> None:
 def test_named_contact_tool_uses_its_a2a_target_and_caller_policy() -> None:
     rendered = _render(
         agents={"caller": {"owns": []}},
-        keys={"caller": "fixture-caller-key"},
+        keys={"caller_agentgateway_key": "fixture-caller-key"},
         extra={
             "agentgateway_docker_a2a_targets": [TARGET],
             "agentgateway_docker_contact_clerks": [TARGET["name"]],
@@ -53,15 +54,18 @@ def test_named_contact_tool_uses_its_a2a_target_and_caller_policy() -> None:
     )
     backend = contact["backends"][0]["mcp"]["targets"][0]
     openapi = backend["openapi"]
-    operation = openapi["schema"]["inline"]["paths"]["/"]["post"]
+    # The gateway takes an inline schema only as text; a mapping stops it at start.
+    document = yaml.safe_load(openapi["schema"])
+    operation = document["paths"]["/"]["post"]
     schema = operation["requestBody"]["content"]["application/json"]["schema"]
 
     assert backend["name"] == "contact"
     assert openapi["host"] == TARGET["host"]
-    assert openapi["schema"]["inline"]["servers"] == [{"url": TARGET["backend_path_prefix"]}]
+    assert document["servers"] == [{"url": TARGET["backend_path_prefix"]}]
     assert operation["operationId"] == "contact"
     assert schema == {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}}
     assert operation["description"] == "Send text to youtrack-clerk."
+    assert contact["policies"]["apiKey"]["keys"]
     for policy in ("apiKey", "authorization", "requestHeaderModifier"):
         assert contact["policies"][policy] == a2a["policies"][policy]
     request = backend["policies"]["transformations"]["request"]

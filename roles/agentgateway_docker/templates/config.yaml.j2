@@ -337,32 +337,31 @@ binds:
           - name: contact
             openapi:
               host: {{ target.host | to_json }}
-              schema:
-                inline:
-                  openapi: 3.0.3
-                  info:
-                    title: Contact {{ target.name }}
-                    version: "1.0.0"
-                  servers:
-                    - url: {{ target.get('backend_path_prefix', '/') | to_json }}
-                  paths:
-                    /:
-                      post:
-                        operationId: contact
-                        description: {{ ('Send text to ' ~ target.name ~ '.') | to_json }}
-                        requestBody:
-                          required: true
-                          content:
-                            application/json:
-                              schema:
-                                type: object
-                                required: [text]
-                                properties:
-                                  text:
-                                    type: string
-                        responses:
-                          "200":
-                            description: Clerk response
+              schema: |
+                openapi: 3.0.3
+                info:
+                  title: Contact {{ target.name }}
+                  version: "1.0.0"
+                servers:
+                  - url: {{ target.get('backend_path_prefix', '/') | to_json }}
+                paths:
+                  /:
+                    post:
+                      operationId: contact
+                      description: {{ ('Send text to ' ~ target.name ~ '.') | to_json }}
+                      requestBody:
+                        required: true
+                        content:
+                          application/json:
+                            schema:
+                              type: object
+                              required: [text]
+                              properties:
+                                text:
+                                  type: string
+                      responses:
+                        "200":
+                          description: Clerk response
             policies:
               transformations:
                 request:
