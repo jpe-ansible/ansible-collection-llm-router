@@ -65,6 +65,12 @@ argument_specs:
         type: list
         elements: dict
         no_log: true
+      agentgateway_docker_contact_clerks:
+        description: >-
+          Hermes target names to expose as contact tools. A clerk that answers with a task that is still working is
+          not asked again; the tool returns that state.
+        type: list
+        elements: str
       agentgateway_docker_hermes_a2a_token:
         description: Token that the gateway and the Hermes agent share.
         type: str

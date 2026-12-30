@@ -324,6 +324,53 @@ binds:
                   prefix: "Bearer "
 {% endif %}
 {% endfor %}
+{% for target in agentgateway_docker_a2a_targets | default([]) + agentgateway_docker_board_clerk_a2a_targets
+    if target.caller_tokens is defined and target.name in agentgateway_docker_contact_clerks %}
+    - matches:
+      - path:
+          pathPrefix: {{ ('/contact/' ~ target.name ~ '/') | to_json }}
+      policies:
+{{ agent_policies(target.name, bearer_ok=true) }}
+      backends:
+      - mcp:
+          targets:
+          - name: contact
+            openapi:
+              host: {{ target.host | to_json }}
+              schema:
+                inline:
+                  openapi: 3.0.3
+                  info:
+                    title: Contact {{ target.name }}
+                    version: "1.0.0"
+                  servers:
+                    - url: {{ target.get('backend_path_prefix', '/') | to_json }}
+                  paths:
+                    /:
+                      post:
+                        operationId: contact
+                        description: {{ ('Send text to ' ~ target.name ~ '.') | to_json }}
+                        requestBody:
+                          required: true
+                          content:
+                            application/json:
+                              schema:
+                                type: object
+                                required: [text]
+                                properties:
+                                  text:
+                                    type: string
+                        responses:
+                          "200":
+                            description: Clerk response
+            policies:
+              transformations:
+                request:
+                  set:
+                    authorization: {{ ('"Bearer " + ' ~ (target.caller_tokens | to_json) ~ '[apiKey.agent]') | to_json }}
+                  body: >-
+                    {"jsonrpc":"2.0","id":uuid(),"method":"message/send","params":{"message":{"role":"user","messageId":uuid(),"parts":[{"kind":"text","text":json(request.body).text}]}}}
+{% endfor %}
 {% for hook in agentgateway_docker_signed_webhook_routes | default([]) %}
     # Signed webhook relay: no caller key; the backend verifies the HMAC, read
     # under the header name it accepts.

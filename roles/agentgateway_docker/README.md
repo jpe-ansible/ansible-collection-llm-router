@@ -27,3 +27,5 @@ the Hindsight memory service.
 ```
 
 The defaults are in `defaults/main/`, one file per subject. `meta/argument_specs.yml` describes the inputs.
+
+`agentgateway_docker_contact_clerks` exposes one `contact` tool at `/contact/<clerk>/` for each existing Hermes A2A target or generated board clerk target. Each route uses the existing A2A caller allowlist and sends a new, text-only message.

@@ -132,3 +132,7 @@ agentgateway_docker_roster_a2a_targets: >-
     {%- set _ = targets.append(target) -%}
   {%- endfor -%}
   {{ targets }}
+
+# Hermes targets exposed as a single text-only MCP contact tool. Empty keeps
+# the existing route set unchanged until an inventory selects a clerk.
+agentgateway_docker_contact_clerks: []

@@ -133,6 +133,7 @@ def _render(
         "agentgateway_docker_roster_a2a_targets": [],
         "agentgateway_docker_proxied_mcp_targets": [],
         "agentgateway_docker_signed_webhook_routes": [],
+        "agentgateway_docker_contact_clerks": ROLE_DEFAULTS["agentgateway_docker_contact_clerks"],
         "agentgateway_docker_hindsight_roster_tiers": roster_tiers,
         **FACADE_DEFAULTS,
         # Keep generic authorization fixtures independent of the role's live
