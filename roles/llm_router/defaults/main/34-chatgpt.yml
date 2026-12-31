@@ -3,6 +3,12 @@
 # The shared chatgpt/ subscription rung and its API-key sibling use this id
 # (llm-models.d/40-hermes-cloud.yml).
 llm_router_chatgpt_model: gpt-5.3-codex
+llm_router_eval_judge_model: gpt-6.2-sol
+llm_router_eval_judge_groups: >-
+  {{ _llm_router_m_hermes_cloud_models_credentialed
+     | selectattr('provider', 'equalto', 'chatgpt')
+     | selectattr('ladder', 'defined') | selectattr('ladder', 'equalto', false)
+     | map(attribute='route_group') | list }}
 # The CI review-only chatgpt/ deployment (codex-ci-model) uses this id, a
 # chatgpt/ entry in the pinned litellm catalog; switch to the next Luna id here
 # once the pinned litellm catalogs it.

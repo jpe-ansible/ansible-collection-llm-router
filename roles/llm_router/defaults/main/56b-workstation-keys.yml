@@ -37,7 +37,7 @@ _llm_router_workstation_virtual_keys:
     trust_caller: litellm-local-workstation
     allowed_classes: [local, sub]
     models: >-
-      {{ (llm_router_auto_router_ids
+      {{ (llm_router_auto_router_ids + llm_router_eval_judge_groups
           + (llm_router_d1_auto_router_tiers.values() | map('trim') | list)
           + (llm_router_hermes_default_fallback_chain
              | select('in', llm_router_d1_rungs_by_class['local'] + llm_router_d1_rungs_by_class['sub'])
