@@ -5,9 +5,10 @@
   register: agentgateway_docker_running_config
   no_log: true
 
-- name: Take the key hash and name of each caller
+- name: Take the key hash and name of each named caller
   ansible.builtin.set_fact:
     agentgateway_docker_old_key_hashes: >-
       {{ agentgateway_docker_running_config.content | b64decode
-         | regex_findall('keyHash: "(sha256:[0-9a-f]{64})"[ \n]+metadata:[ \n]+agent: "([^"]+)"') }}
+         | regex_findall('keyHash: "(sha256:[0-9a-f]{64})"[ \n]+metadata:[ \n]+agent: "([^"]+)"')
+         | selectattr(1, 'in', agentgateway_docker_keep_old_keys) | list }}
   no_log: true
