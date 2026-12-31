@@ -23,7 +23,18 @@ def test_hermes_a2a_target_uses_the_published_container_and_port_contract() -> N
         "constants": {"service_ports": {"hermes_a2a": 9901}},
     }}}
     assert ENV.from_string(hermes["host"]).render(hostvars=hostvars) == "192.0.2.1:9901"
-    assert hermes["bearer_token"] == "{{ agentgateway_docker_hermes_a2a_token }}"
+    board_targets = yaml.safe_load(ENV.from_string(
+        ROLE_DEFAULTS["agentgateway_docker_board_clerk_a2a_targets"]
+    ).render(
+        agent_callers_app_logins=[{"app": "vikunja", "agent": "fixture-caller", "consumer_class": "hermes"}],
+        agentgateway_docker_a2a_targets=targets,
+        agentgateway_docker_hermes_a2a_caller_tokens={"fixture-caller": "fixture-token"},
+    ))
+    assert [target["caller_tokens"] for target in board_targets] == [{"fixture-caller": "fixture-token"}]
+    for target in targets[:-1]:
+        assert target["caller_tokens"] == "{{ agentgateway_docker_hermes_a2a_caller_tokens }}"
+        assert "bearer_token" not in target
+    assert "caller_tokens" not in targets[-1]
     token = ENV.from_string(ROLE_DEFAULTS["agentgateway_docker_hermes_a2a_token"])
     assert token.render(bao_apps_secrets={"hermes_a2a_token": "fixture"}) == "fixture"
     with pytest.raises(jinja2.UndefinedError, match="hermes_a2a_token is required"):
