@@ -124,8 +124,9 @@ _llm_router_fallback_map_base_source: >-
   {%- for _name in _local_names -%}
   {%- set _discard = ns.map.update({_name: []}) -%}
   {%- endfor -%}
-  {#- Direct subscription routes have empty chains outside local-only membership. -#}
-  {%- for _name in llm_router_ci_luna_groups + llm_router_eval_judge_groups -%}
+  {#- The credentialed CI Luna subscription is a terminal route, not a local
+      role. Give it its own empty chain without widening local-only membership. -#}
+  {%- for _name in llm_router_ci_luna_groups -%}
   {%- set _discard = ns.map.update({_name: []}) -%}
   {%- endfor -%}
   {%- for _name, _chain in llm_router_local_only_chains.items() -%}
