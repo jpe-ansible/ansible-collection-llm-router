@@ -239,6 +239,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
+      # The gateway waits for this check, so it runs often until the server is up.
+      start_interval: 2s
     volumes:
       # Cache the uvx-resolved package + fastembed model across restarts.
       - mcp_qdrant_cache:/root/.cache

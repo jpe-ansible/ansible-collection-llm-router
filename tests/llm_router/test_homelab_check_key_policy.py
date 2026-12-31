@@ -37,6 +37,7 @@ def _profile_state(enabled: bool, include_profile: bool = True) -> tuple[dict, l
         "llm_router_hermes_default_fallback_chain": [],
         "llm_router_review_aliases": {"local": "fixture-review-local"},
         "llm_router_studio_model_names": [],
+        "llm_router_direct_gpu_models": [],
         "_llm_router_agent_excluded_groups": [],
         "llm_router_sandbox_only_model_ids": [],
         "llm_router_benchmark_only_model_names": [],

@@ -19,6 +19,10 @@ argument_specs:
       agentgateway_docker_data_dir:
         description: Directory of the Compose project and its configuration on the host.
         type: path
+      agentgateway_docker_keep_old_keys:
+        description: Callers whose keys in the running configuration stay valid beside the current one.
+        type: list
+        elements: str
       agentgateway_docker_container_gid:
         description: Group that may read the mounted secret files.
         type: str

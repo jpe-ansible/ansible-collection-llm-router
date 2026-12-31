@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.24.0...v0.25.0) (2026-12-31)
+
+
+### Features
+
+* **agentgateway_docker:** keep old caller keys valid during a renewal ([#130](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/130)) ([5b5c629](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/5b5c6291ea7fb46d939ddb60d6a4a28b85b6f9b6))
+
 ## [0.24.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.23.1...v0.24.0) (2026-12-29)
 
 
