@@ -76,8 +76,8 @@ router_settings:
       if _name not in llm_router_local_only_fail_fast_names %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
-  # CI Luna is a terminal route outside the shared ladder and entry points.
-{% for _name in llm_router_ci_luna_groups %}
+  # Direct subscription routes are terminal outside the shared ladder.
+{% for _name in llm_router_ci_luna_groups + llm_router_chatgpt_sol_groups %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
   # Declared role ladders that no loop above or below writes.
