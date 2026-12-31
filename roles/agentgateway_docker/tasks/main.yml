@@ -20,6 +20,21 @@
          | map(attribute='name') | list }}
     _roster_names: "{{ agentgateway_docker_agent_roster | map(attribute='agent') | list }}"
 
+- name: Validate contact clerk targets
+  ansible.builtin.assert:
+    that:
+      - agentgateway_docker_contact_clerks | unique | list | length == agentgateway_docker_contact_clerks | length
+      - _unknown_contact_clerks | length == 0
+    fail_msg: >-
+      Contact clerk names must be unique and refer to existing Hermes A2A targets or generated board clerk targets.
+      Unknown names: {{ _unknown_contact_clerks | join(', ') }}.
+  vars:
+    _available_contact_clerks: >-
+      {{ (agentgateway_docker_a2a_targets | selectattr('caller_tokens', 'defined') | map(attribute='name') | list)
+         + (agentgateway_docker_board_clerk_a2a_targets | map(attribute='name') | list) }}
+    _unknown_contact_clerks: >-
+      {{ agentgateway_docker_contact_clerks | reject('in', _available_contact_clerks) | list }}
+
 - name: Validate MCP catalog names
   ansible.builtin.assert:
     that:
