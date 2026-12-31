@@ -24,12 +24,14 @@
 {%- set agentgateway_docker_api_key_block %}
           keys:{{ ' []' if not agentgateway_docker_roster_keys else '' }}
 {% for agent_name, agent_key in agentgateway_docker_roster_keys | dictsort %}
-            - keyHash: {{ ('sha256:' ~ (agent_key | hash('sha256'))) | to_json }}
+{% for key_hash in (['sha256:' ~ (agent_key | hash('sha256'))] + agentgateway_docker_old_key_hashes | default([]) | selectattr(1, 'equalto', agent_name) | map(attribute=0) | list) | unique %}
+            - keyHash: {{ key_hash | to_json }}
               metadata:
                 agent: {{ agent_name | to_json }}
 {% if agentgateway_docker_hindsight_roster_tiers is defined and agent_name in agentgateway_docker_hindsight_roster_tiers %}
                 tier: {{ agentgateway_docker_hindsight_roster_tiers[agent_name] | to_json }}
 {% endif %}
+{% endfor %}
 {% endfor %}
 {%- endset %}
 {% macro agent_policies(agent, bearer_ok=false, require='') %}

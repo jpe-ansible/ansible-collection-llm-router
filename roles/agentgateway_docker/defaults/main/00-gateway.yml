@@ -108,6 +108,9 @@ agentgateway_docker_roster_keys: >-
     {%- endif -%}
   {%- endfor -%}
   {{ keys }}
+# Callers whose keys in the running config stay valid beside the current one, so each works until it has the new key.
+# The next converge without the name drops the old keys. Never name a caller whose key leaked.
+agentgateway_docker_keep_old_keys: []
 agentgateway_docker_container_gid: "65532"
 
 # =============================================================================
