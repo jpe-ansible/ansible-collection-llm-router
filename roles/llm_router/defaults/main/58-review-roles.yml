@@ -55,7 +55,9 @@ llm_router_local_only_fail_fast_names: >-
        | selectattr('fallbacks', 'equalto', [])
        | map(attribute='role')
        | reject('in', llm_router_cross_modality_fail_fast_names) | list)
-      + llm_router_light_lane_local_only_names)
+      + llm_router_light_lane_local_only_names
+      + (llm_router_direct_gpu_models
+         | map(attribute='direct_route_aliases') | flatten | list))
      | reject('in', llm_router_benchmark_only_model_names) | unique | list }}
 
 # A role whose chain is non-empty but entirely local is written into the config
