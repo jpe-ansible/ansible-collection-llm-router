@@ -108,6 +108,9 @@ agentgateway_docker_roster_keys: >-
     {%- endif -%}
   {%- endfor -%}
   {{ keys }}
+# true: a changed caller key joins the keys of the running config, so a caller works until it has the new one.
+# The next converge without it drops the old keys.
+agentgateway_docker_keep_old_keys: false
 agentgateway_docker_container_gid: "65532"
 
 # =============================================================================

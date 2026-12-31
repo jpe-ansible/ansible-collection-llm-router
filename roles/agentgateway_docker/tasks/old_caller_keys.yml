@@ -1,0 +1,13 @@
+---
+- name: Read the running config
+  ansible.builtin.slurp:
+    src: "{{ agentgateway_docker_data_dir }}/config.yaml"
+  register: agentgateway_docker_running_config
+  no_log: true
+
+- name: Take the key hash and name of each caller
+  ansible.builtin.set_fact:
+    agentgateway_docker_old_key_hashes: >-
+      {{ agentgateway_docker_running_config.content | b64decode
+         | regex_findall('keyHash: "(sha256:[0-9a-f]{64})"[ \n]+metadata:[ \n]+agent: "([^"]+)"') }}
+  no_log: true
