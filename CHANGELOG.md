@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.26.0...v0.27.0) (2027-01-01)
+
+
+### Features
+
+* **llm_router:** read a GPU model's width through the serving filter ([#135](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/135)) ([3c9b8ed](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3c9b8ed519c68def6491eb55b8a5e694472ec0fa))
+
 ## [0.26.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.25.0...v0.26.0) (2026-12-31)
 
 
