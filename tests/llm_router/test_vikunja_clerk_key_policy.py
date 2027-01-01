@@ -63,10 +63,10 @@ def test_semaphore_role_omits_the_agent_while_its_key_is_switched_off() -> None:
     assert set(roles["workstation-semaphore-converge"]["models"]) == set(roles["workstation"]["models"])
 
 
-def test_youtrack_clerk_is_granted_to_workstation_and_donna_only() -> None:
+def test_youtrack_clerk_is_granted_to_the_workstation_only() -> None:
     roles = _policy()["roles"]
     assert "agent-youtrack-clerk" in roles["workstation"]["models"]
-    assert roles["donna"] == {"aliases": {}, "models": ["agent-youtrack-clerk"]}
+    assert "donna" not in roles
     assert all("agent-youtrack-clerk" not in roles[r]["models"] for r in CALLING_ROLES if r != "workstation")
 
 
@@ -86,9 +86,9 @@ def test_key_roles_fail_closed_for_the_shared_proxy_and_exclude_ci() -> None:
     assert key_roles["claude-code"] == "workstation-semaphore-converge"
     assert key_roles["codex"] == "workstation"
     assert key_roles["openhands"] == "openhands"
-    assert key_roles["donna"] == "donna"
+    assert "donna" not in key_roles
     assert set(key_roles.values()) <= set(CALLING_ROLES) | {
-        "vikunja-pm", "workstation-semaphore-converge", "donna"
+        "vikunja-pm", "workstation-semaphore-converge"
     }
     excluded = set(policy["excluded_key_aliases"])
     assert {"github-actions", "github-actions-ci-fix", "github-actions-pr-review",

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.26.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.25.0...v0.26.0) (2026-12-31)
+
+
+### Features
+
+* **agentgateway_docker:** offer one contact tool per clerk ([#128](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/128)) ([2ab9f63](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/2ab9f63717bc2ec4b184fa94a371ed130652c452))
+* **agentgateway_docker:** send Hermes a token of its own for each caller ([#64](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/64)) ([9aea0e3](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/9aea0e3cc8d744237e807e53cd9384b1997a9867))
+* **llm_router:** keep direct GPU names on their server ([#129](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/129)) ([a939b54](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a939b542d1da16ec1f9df6837d2059be214eb551))
+
+
+### Bug Fixes
+
+* **llm_router:** grant the YouTrack clerk to the workstation roles only ([#65](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/65)) ([4593bc1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/4593bc1953d761e2fe5263fff0400a3cc6abfe10))
+
 ## [0.25.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.24.0...v0.25.0) (2026-12-31)
 
 
