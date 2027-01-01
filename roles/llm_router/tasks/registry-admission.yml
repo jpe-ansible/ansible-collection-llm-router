@@ -28,7 +28,7 @@
       {%- for model in llm_router_model_registry -%}
       {%- set width = none -%}
       {%- if model.tier == 'gpu' -%}
-      {%- set width = profiles[model.profile].max_num_seqs | int -%}
+      {%- set width = profiles[model.profile] | jpe_ansible.llm_serving.llm_parallel_width -%}
       {%- elif model.tier == 'vllm'
             and model.client_model_id in llm_router_registry_enabled | map(attribute='client_model_id') -%}
       {%- set host = (groups['llm_vllm_group'] | default([]) | first | default('')) -%}
