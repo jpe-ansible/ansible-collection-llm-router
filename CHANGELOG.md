@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.31.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.30.0...v0.31.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** give the key and role parts of the seed their own tags ([#147](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/147)) ([c60fb31](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/c60fb31e7e420a8e4f74a4f9b3bc267476ce6c6c))
+
+
+### Bug Fixes
+
+* **llm_router:** let the work-loop key read job runs ([#149](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/149)) ([2798563](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/2798563054206630369353f3c7a80554229a80cd))
+
 ## [0.30.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.29.0...v0.30.0) (2027-01-02)
 
 
