@@ -59,7 +59,7 @@ _llm_router_static_virtual_keys_local:
     models_authoritative: true
     sensitivity_tag: '&sensitivity:public'
     daily_budget: "{{ _llm_router_key_daily_budget }}"
-  # The Hatchet work-loop worker: clerk, Pepper, and starting and reading a converge.
+  # The Hatchet work-loop worker: clerk, Pepper, and reading a converge.
   - alias: hatchet-work-loop
     value: >-
       {{ (bao_apps_secrets | default({})).get(
@@ -77,7 +77,7 @@ _llm_router_static_virtual_keys_local:
     metadata:
       allowed_passthrough_routes: ["/v1/systemone"]
     object_permission:
-      mcp_servers: [semaphore_write]
+      mcp_servers: [semaphore_read]
       mcp_tool_permissions:
-        semaphore_write: [run_task, get_task, get_task_raw_output]
+        semaphore_read: [list_tasks, get_task, get_task_raw_output]
     daily_budget: "{{ _llm_router_key_daily_budget }}"
