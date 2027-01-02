@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.31.0...v0.32.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** keep models billed per token out of every fallback chain ([#146](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/146)) ([aae49c1](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/aae49c1590617d9c1e2bf0a28ebf4ad715f9b6eb))
+
 ## [0.31.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.30.0...v0.31.0) (2027-01-02)
 
 
