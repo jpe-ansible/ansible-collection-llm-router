@@ -206,8 +206,8 @@ router_settings:
     TimeoutErrorRetries: {{ llm_router_timeout_retries }}
 {% if _default_fallbacks | length > 0 %}
   # Catch-all ladder for any name without its own fallbacks entry, so no
-  # request can dead-end on a busy or failed rung: the free external rung,
-  # then the paid one (55-roles.yml, llm_router_default_fallbacks).
+  # request can dead-end on a busy or failed rung: local models, then
+  # ZDR subscription models (llm_router_default_fallbacks).
   default_fallbacks: {{ _default_fallbacks | to_json }}
 {% endif %}
 {% if _rate_limit_retries_by_group | length > 0 %}
