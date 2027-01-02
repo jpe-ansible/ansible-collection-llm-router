@@ -1,11 +1,15 @@
 ---
 # --- chatgpt/ subscription rungs --------------------------------------------
-# The shared chatgpt/ subscription rung and its API-key sibling use this id
-# (llm-models.d/40-hermes-cloud.yml).
+# The model ids of the subscription routes stand in the registry
+# (llm-models.d/40-hermes-cloud.yml). A registry without them reads this one.
 llm_router_chatgpt_model: gpt-5.3-codex
-# The CI review-only chatgpt/ deployment (codex-ci-model) uses this id, a
-# chatgpt/ entry in the pinned litellm catalog; switch to the next Luna id here
-# once the pinned litellm catalogs it.
+llm_router_chatgpt_sol_groups: >-
+  {{ _llm_router_m_hermes_cloud_models_credentialed
+     | selectattr('provider', 'equalto', 'chatgpt')
+     | selectattr('ladder', 'defined') | selectattr('ladder', 'equalto', false)
+     | map(attribute='route_group') | list }}
+# The CI review-only deployment uses a ChatGPT id from the pinned LiteLLM catalog.
+# renovate: datasource=custom.chatgpt depName=luna versioning=regex:^gpt-(?<major>\d+)(?:\.(?<minor>\d+))?-luna$
 llm_router_ci_luna_model: gpt-5.6-luna
 # The CI review-only deployment is emitted only with the per-node login.
 llm_router_ci_luna_groups: >-

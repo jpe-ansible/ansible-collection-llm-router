@@ -237,19 +237,18 @@ boundary are documented in
 
 ## Subscription rung (chatgpt/ provider)
 
-`codex-subscription` (`chatgpt/<llm_router_chatgpt_model>`, the ChatGPT
-subscription over OAuth, `reasoning_effort: xhigh`) sits after the free external
-rungs in the chat ladders, always before any metered rung. Every review alias
-falls back to local models only. `codex-api` (the same model on the
-provider API key) is disabled in the registry, so it renders no rung. No chain
-holds a model billed per token.
+`codex-sub-luna` (alias `codex-subscription`, `reasoning_effort: xhigh`)
+sits after the free external rungs in the chat ladders. No chain holds a model
+billed per token. Every review alias falls back to local models only.
+`codex-api` is disabled in the registry. `codex-sub-sol`
+(`llm_router_chatgpt_sol_model`, medium, vision) answers by name only and has
+no fallback.
 
 Refresh tokens are single-use, so one router node,
 `llm_router_chatgpt_holder` (default: first `llm_router_group` member),
-holds `<llm_router_config_dir>/chatgpt/auth.json`. Others render
-`codex-subscription` as an `openai/` deployment to the holder's own `/v1` when
-that file and the `litellm-local-chatgpt-relay` key exist, and skip the rung
-otherwise. To sign in, converge the holder with
+holds `<llm_router_config_dir>/chatgpt/auth.json`. Others render both routes as
+`openai/` deployments to the holder's own `/v1` when that file and the
+`litellm-local-chatgpt-relay` key exist, and skip them otherwise. To sign in, converge the holder with
 `-e llm_router_chatgpt_login=true`: the task prints the verification URL and
 code and waits for `auth.json`.
 
