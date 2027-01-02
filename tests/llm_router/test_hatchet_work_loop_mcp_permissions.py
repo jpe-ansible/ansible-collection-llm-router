@@ -20,5 +20,7 @@ def test_only_the_work_loop_key_may_start_and_read_a_converge() -> None:
             "mcp_tool_permissions": {"semaphore_write": TOOLS},
         }
     }
+    for other in ("_llm_router_freellmapi_static_virtual_key", "_llm_router_static_virtual_keys_applications"):
+        assert "semaphore_write" not in str(ROUTER[other]), other
     tier = next(row for row in ROUTER["llm_router_app_agent_tiers"] if row["id"] == "semaphore-write")
     assert set(TOOLS) <= set(tier["allowed_tools"])
