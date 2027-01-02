@@ -125,6 +125,7 @@
         _environment_template: "{{ lookup('ansible.builtin.file', _role_dir ~ '/templates/litellm.env.j2') }}"
         _config_template: "{{ lookup('ansible.builtin.file', _role_dir ~ '/templates/config.yaml.j2') }}"
         _main_tasks: "{{ lookup('ansible.builtin.file', _role_dir ~ '/tasks/main.yml') | from_yaml }}"
+        _drawio_tasks: "{{ lookup('ansible.builtin.file', _role_dir ~ '/tasks/drawio-readiness.yml') | from_yaml }}"
         _resolve_tasks: "{{ lookup('ansible.builtin.file', _role_dir ~ '/tasks/resolve-slack-team.yml') | from_yaml }}"
         _verify_tasks: "{{ lookup('ansible.builtin.file', _role_dir ~ '/tasks/verify-mcp-tools.yml') | from_yaml }}"
         _probe_tasks: >-
@@ -290,8 +291,8 @@
           {{ _main_tasks | selectattr('name', 'equalto',
              'Require the Draw.io router key before the app guest is served') | first }}
         _p: >-
-          {{ _main_tasks | selectattr('name', 'equalto',
+          {{ _drawio_tasks | selectattr('name', 'equalto',
              'Probe the Draw.io MCP listener from the router network path') | first }}
         _r: >-
-          {{ _main_tasks | selectattr('name', 'equalto',
+          {{ _drawio_tasks | selectattr('name', 'equalto',
              'Record Draw.io MCP listener readiness for registration') | first }}
