@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.27.0...v0.28.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** compute every time limit from one input per class ([#137](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/137)) ([c3ce798](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/c3ce798a68997d86d8d243bc430e739bb647f44f))
+
 ## [0.27.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.26.0...v0.27.0) (2027-01-01)
 
 
