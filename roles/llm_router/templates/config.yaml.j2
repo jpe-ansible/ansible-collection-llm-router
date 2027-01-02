@@ -34,6 +34,12 @@ router_settings:
 {% for alias, target in llm_router_model_group_aliases | dictsort(case_sensitive=true) %}
     {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
+{# The target's grant covers it. #}
+{% for m in _llm_router_m_hermes_cloud_models_credentialed %}
+{% for alias in m.stable_aliases | default([]) %}
+    {{ alias }}: {{ m.route_group }}
+{% endfor %}
+{% endfor %}
 {# The clerk's public name targets an agent profile model, so it stays out of the registry alias map. #}
 {% if (llm_router_vikunja_clerk_key_policy | default({})).get('enabled', false) | bool %}
 {% for alias, target in llm_router_vikunja_clerk_key_policy.default_aliases | dictsort(case_sensitive=true) %}
@@ -75,8 +81,8 @@ router_settings:
       if _name not in llm_router_local_only_fail_fast_names %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
-  # CI Luna is a terminal route outside the shared ladder and entry points.
-{% for _name in llm_router_ci_luna_groups %}
+  # Terminal subscription routes.
+{% for _name in llm_router_ci_luna_groups + llm_router_chatgpt_sol_groups %}
     - {{ _name | to_json }}: {{ _fallback_map[_name] | to_json }}
 {% endfor %}
   # Declared role ladders that no loop above or below writes.

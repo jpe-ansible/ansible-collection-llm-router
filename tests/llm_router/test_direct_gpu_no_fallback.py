@@ -32,7 +32,7 @@ def fallback_map(local_names, direct_aliases):
                  llm_router_model_group_aliases={}, llm_router_zdr_entry_point_names=[],
                  llm_router_zdr_unasserted_terminal_rungs=[],
                  llm_router_hermes_own_fallback_by_group={"hermes-default": ["fallback"]},
-                 llm_router_ci_luna_groups=[], llm_router_local_only_chains={},
+                 llm_router_ci_luna_groups=[], llm_router_chatgpt_sol_groups=[], llm_router_local_only_chains={},
                  llm_router_context_window_wider_groups=[], llm_router_entry_point_names=[],
                  llm_router_hermes_agents=[], llm_router_freellmapi_only_model_ids=[])
     return value(DEFAULTS["_llm_router_fallback_map_source"],

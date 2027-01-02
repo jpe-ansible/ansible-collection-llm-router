@@ -232,7 +232,7 @@ argument_specs:
         description: Date the OpenCode DeepSeek zero-data-retention claim expires.
         type: str
       llm_router_chatgpt_model:
-        description: Model id of the shared ChatGPT subscription rung and its API-key sibling.
+        description: Model id of the shared ChatGPT subscription route of a registry that names none itself.
         type: str
       llm_router_ci_luna_model:
         description: Model id of the CI review-only ChatGPT deployment.

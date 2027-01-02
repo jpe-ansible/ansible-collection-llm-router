@@ -38,7 +38,7 @@ llm_router_d1_rungs_by_class: >-
        'local': (_llm_router_m_hermes_local_wide_groups
                  + _llm_router_m_hermes_local_narrow_groups) | unique | list,
        'sub': (llm_router_opencode_fallback_groups
-               + llm_router_hermes_cloud_subscription_groups) | unique | list,
+               + llm_router_hermes_cloud_subscription_groups + llm_router_chatgpt_sol_groups) | unique | list,
        'paid-zdr': _llm_router_m_d1_paid_groups_by_class['paid-zdr'],
        'free': (llm_router_hermes_cloud_free_groups
                 + llm_router_openrouter_free_groups)
