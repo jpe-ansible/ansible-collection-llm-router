@@ -12,7 +12,7 @@ from _role_render import defaults_of, render
 from test_acceptance_model_routes import FEATURE_GATES, _render_agent_list
 from test_vikunja_agent_tool_tiers import ROUTER
 
-CALLING_ROLES = ["workstation", "hermes", "pepper", "openhands", "untrusted", "jobs", "inbox"]
+CALLING_ROLES = ["workstation", "hermes", "pepper", "openhands", "untrusted", "inbox"]
 AGENTS = ["clerk", "triage", "nightly", "windows"]
 
 
@@ -75,7 +75,6 @@ def test_schedules_belong_to_hermes() -> None:
     assert {"agent-vikunja-triage", "agent-vikunja-nightly", "agent-vikunja-windows"} <= set(roles["hermes"]["models"])
     assert "agent-vikunja-triage" not in roles["workstation"]["models"]
     assert "agent-vikunja-windows" in roles["workstation"]["models"]
-    assert "agent-vikunja-windows" in roles["jobs"]["models"]
 
 
 def test_key_roles_fail_closed_for_the_shared_proxy_and_exclude_ci() -> None:

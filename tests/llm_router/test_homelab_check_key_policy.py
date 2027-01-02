@@ -82,7 +82,6 @@ def _caller_keys(profile_keys: list[dict], locked_models: list[str]) -> dict[str
                 "workstation-semaphore-converge": {"models": ["agent-semaphore-converge"]},
             },
         },
-        "llm_router_slack_clerk_key_policy": {"enabled": False, "roles": {}},
         "_llm_router_vikunja_clerk_managed_models": [],
         "_llm_router_trusted_caller_tiers": ["trusted"], "agent_callers_default_tier": "untrusted",
         "ai_callers": {}, "llm_router_acceptance_candidates_enabled": False,
@@ -94,8 +93,6 @@ def _caller_keys(profile_keys: list[dict], locked_models: list[str]) -> dict[str
 def _app_matrix(context: dict) -> list[dict]:
     context.update({
         "llm_router_hermes_vikunja_clerk_variants_enabled": False,
-        "llm_router_hermes_slack_clerk_key_enabled": False,
-        "llm_router_hermes_slack_clerk_variants_enabled": False,
         "llm_router_app_agent_trusted_tiers": ["write", "admin"], "ai_agents": {},
         "openbao_secrets_by_domain": {
             "app-agent-semaphore-read": {"SEMAPHORE_AGENT_READ_TOKEN": "fixture-token"},
