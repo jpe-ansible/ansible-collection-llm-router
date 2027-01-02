@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.29.0...v0.30.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** delete the live key of a retired alias ([#145](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/145)) ([a36e780](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/a36e7806de6559c2e896eff04050d9449c035dd4))
+* **llm_router:** offer Luna by default and Sol by name ([#132](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/132)) ([f98afb4](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/f98afb4fed0d4b765876bbec270c6f23c4f01d96))
+
 ## [0.29.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.28.0...v0.29.0) (2027-01-02)
 
 
