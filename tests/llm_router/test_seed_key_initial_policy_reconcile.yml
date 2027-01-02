@@ -35,6 +35,10 @@
             models: [fixture-small]
             metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
             object_permission: {object_permission_id: row, mcp_servers: null}
+          - key_alias: only-unregistered
+            models: [fixture-small]
+            metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
+            object_permission: {mcp_servers: []}
           - key_alias: undeclared-grant
             models: [fixture-small]
             metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
@@ -61,6 +65,10 @@
         value: "sk-{{ 'e' * 20 }}"
         models: [fixture-small]
         object_permission: {mcp_servers: []}
+      - alias: only-unregistered
+        value: "sk-{{ 'g' * 20 }}"
+        models: [fixture-small]
+        object_permission: {mcp_servers: [not-registered]}
       - alias: undeclared-grant
         value: "sk-{{ 'f' * 20 }}"
         models: [fixture-small]
@@ -74,6 +82,7 @@
       - malformed-live
       - mcp-reader
       - declared-off
+      - only-unregistered
       - undeclared-grant
       - public-opt-in
 
@@ -108,8 +117,10 @@
           - >-
             _initial_updates | map(attribute='alias') | sort
             == ['authoritative-narrow', 'declared-off', 'malformed-live', 'mcp-reader',
-                'public-opt-in', 'undeclared-grant']
+                'only-unregistered', 'public-opt-in', 'undeclared-grant']
           - "_initial_mcp.body.object_permission == {'mcp_servers': ['zammad', 'slack']}"
+          - "_initial_off.body.object_permission == {'mcp_servers': ['no-mcp-servers']}"
+          - "_initial_unregistered.body.object_permission == {'mcp_servers': ['no-mcp-servers']}"
           - "'models' not in _initial_mcp.body"
           - "'allowed_routes' not in _initial_mcp.body"
           - "'metadata' not in _initial_mcp.body"
@@ -125,6 +136,10 @@
       vars:
         _initial_mcp: >-
           {{ _initial_updates | selectattr('alias', 'equalto', 'mcp-reader') | first }}
+        _initial_off: >-
+          {{ _initial_updates | selectattr('alias', 'equalto', 'declared-off') | first }}
+        _initial_unregistered: >-
+          {{ _initial_updates | selectattr('alias', 'equalto', 'only-unregistered') | first }}
         _initial_narrow: >-
           {{ _initial_updates | selectattr('alias', 'equalto', 'authoritative-narrow') | first }}
         _initial_malformed: >-

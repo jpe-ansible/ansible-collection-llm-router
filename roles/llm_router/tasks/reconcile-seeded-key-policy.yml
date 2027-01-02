@@ -88,10 +88,12 @@
       {%- set _live_permission = _live.get('object_permission') | default({}, true) -%}
       {%- set _permission_target = _k.object_permission
               | default(llm_router_mcp_default_object_permission) -%}
-      {#- LiteLLM drops a server it has not registered, so such a name would differ on every converge. -#}
+      {#- LiteLLM drops a server it has not registered, so such a name would differ on every converge.
+          With an empty list a key takes the servers of its team, so the default grant stands in for it. -#}
       {%- if _permission_target.mcp_servers is defined -%}
       {%- set _permission_target = _permission_target | combine({'mcp_servers':
-            _permission_target.mcp_servers | select('in', _storable_mcp_servers) | unique | list}) -%}
+            _permission_target.mcp_servers | select('in', _storable_mcp_servers) | unique | list
+            or llm_router_mcp_default_object_permission.mcp_servers}) -%}
       {%- endif -%}
       {%- set _live_tags = _live_metadata.get('tags', []) | default([], true) | list -%}
       {%- set _sensitivity_tag = _k.sensitivity_tag | default('&sensitivity:sensitive') -%}
