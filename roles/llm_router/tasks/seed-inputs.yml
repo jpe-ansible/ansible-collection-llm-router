@@ -1,0 +1,11 @@
+---
+# The live state the key scopes depend on. main.yml records the same facts; a caller that seeds without main.yml
+# loads registry.yml and includes this file first, so that both runs resolve the same scopes.
+- name: Record whether the Draw.io MCP listener can be registered
+  ansible.builtin.import_tasks: drawio-readiness.yml
+
+- name: Record whether this node holds the subscription login
+  ansible.builtin.import_tasks: chatgpt-auth.yml
+
+- name: Verify registry-declared serving endpoints
+  ansible.builtin.import_tasks: verify-servable.yml

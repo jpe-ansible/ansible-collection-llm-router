@@ -1,0 +1,23 @@
+---
+- name: Probe the Draw.io MCP listener from the router network path
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[groups['next_ai_drawio_group'][0]].container_ip }}"
+    port: "{{ hostvars['localhost'].tofu_data.constants.service_ports.next_ai_drawio_mcp }}"
+    state: started
+    connect_timeout: 1
+    timeout: 1
+  register: _llm_router_next_ai_drawio_port_probe
+  failed_when: false
+  changed_when: false
+  when:
+    - llm_router_mcp_next_ai_drawio_activation_enabled | bool
+    - groups.get('next_ai_drawio_group', []) | length == 1
+
+- name: Record Draw.io MCP listener readiness for registration
+  ansible.builtin.set_fact:
+    llm_router_mcp_next_ai_drawio_port_ready: >-
+      {{ _llm_router_next_ai_drawio_port_probe is defined
+         and _llm_router_next_ai_drawio_port_probe.state | default('') == 'started' }}
+  when:
+    - llm_router_mcp_next_ai_drawio_activation_enabled | bool
+    - groups.get('next_ai_drawio_group', []) | length == 1
