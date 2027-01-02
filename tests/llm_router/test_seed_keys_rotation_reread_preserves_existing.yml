@@ -5,7 +5,7 @@
 # `models_authoritative: true` on that key is supposed to force a REPLACE
 # every run (roles/llm_router/defaults/main/56-virtual-keys.yml).
 #
-# ROOT CAUSE. "Re-read the live keys when a rotation delete ran"
+# ROOT CAUSE. "Re-read the live keys when a delete ran"
 # (seed-keys.yml) registers straight onto `llm_router_existing_keys` with
 # `when: (llm_router_rotate_key_aliases | length) > 0`. On an ordinary
 # converge (no rotation requested) that `when:` is false — but a skipped
