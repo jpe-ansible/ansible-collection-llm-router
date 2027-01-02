@@ -8,6 +8,7 @@
     _llm_router_live_key_aliases: [steady, class-only]
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
+    llm_router_mcp_registered_server_ids: []
   tasks:
     - name: Extract the real policy expression
       ansible.builtin.set_fact:

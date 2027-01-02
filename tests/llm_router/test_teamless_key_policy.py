@@ -149,6 +149,7 @@ def test_managed_teamless_key_narrows_before_combined_seed_update(tmp_path):
             "llm_router_api_port": port, "llm_router_master_key": "sk-fixture-master",
             "llm_router_virtual_keys": [desired], "llm_router_existing_keys": {"json": {"keys": [key]}},
             "llm_router_mcp_default_object_permission": {"mcp_servers": []},
+            "llm_router_mcp_registered_server_ids": [],
             "_llm_router_key_trust_metadata": {},
         }
         result = run_tasks(tmp_path, [], "reconcile-teamless-keys.yml", **variables)
@@ -201,6 +202,7 @@ def test_public_key_restores_grants_after_narrowing_in_same_converge(tmp_path, h
             "llm_router_api_port": port, "llm_router_master_key": "sk-fixture-master",
             "llm_router_virtual_keys": [desired], "llm_router_existing_keys": {"json": {"keys": [key]}},
             "llm_router_mcp_default_object_permission": {"mcp_servers": []},
+            "llm_router_mcp_registered_server_ids": [],
             "llm_router_seed_mode": mode,
             "_llm_router_key_trust_metadata": {},
         }
