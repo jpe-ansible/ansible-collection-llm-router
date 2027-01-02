@@ -33,7 +33,7 @@ llm_router_standard_fallback_chain: >-
   {{ llm_router_d1_zdr_ladder_groups }}
 llm_router_critical_fallback_chain: >-
   {{ (llm_router_hermes_cloud_subscription_groups
-      + llm_router_d1_rungs_by_class['paid-zdr']) | unique | list }}
+      + llm_router_opencode_zdr_fallback_groups[:1]) | unique | list }}
 # Purpose aliases project from their registry entries, which keeps them served.
 llm_router_lane_purpose_aliases: >-
   {%- set ns = namespace(aliases={}) -%}
