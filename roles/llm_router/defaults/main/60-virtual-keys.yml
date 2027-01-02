@@ -5,6 +5,8 @@
 # or free member. LiteLLM applies the inherited tag constraint on every hop;
 # enforce_fallback_model_access remains the second layer on the model list.
 _llm_router_model_id_key_exceptions:
+  - model_ids: "{{ llm_router_chatgpt_sol_groups }}"
+    allowed_keys: [litellm-local-fusion, litellm-local-chatgpt-relay]
   - model_ids: "{{ llm_router_sandbox_only_model_ids }}"
     allowed_keys: [sandbox-agent]
   - model_ids: "{{ llm_router_freellmapi_only_model_ids }}"

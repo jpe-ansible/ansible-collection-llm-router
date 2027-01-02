@@ -36,7 +36,8 @@ llm_router_hermes_cloud_subscription_groups: >-
   {%- set ns = namespace(groups=[]) -%}
   {%- for m in _llm_router_m_hermes_cloud_models_credentialed
        | selectattr('price_class', 'equalto', 'subscription')
-       | rejectattr('review_private_only', 'defined') -%}
+       | rejectattr('review_private_only', 'defined')
+       if m.ladder | default(true) | bool -%}
   {%- set group = m.fallback_group | default(m.route_group) -%}
   {#- Sandbox-only entries are reached only by the sandbox key, never as a shared rung. -#}
   {%- if not (m.benchmark_only | default(false) | bool)

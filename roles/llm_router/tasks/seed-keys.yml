@@ -126,7 +126,21 @@
          | list }}
   when: (llm_router_rotate_key_aliases | default([]) | length) > 0
 
-- name: Delete the live key for every alias flagged for rotation
+- name: Assert no retired alias is still declared
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - _llm_router_declared_retired_aliases | length == 0
+    fail_msg: >-
+      Retired key alias(es) {{ _llm_router_declared_retired_aliases | join(', ') }}
+      are still declared in llm_router_virtual_keys.
+  vars:
+    _llm_router_declared_retired_aliases: >-
+      {{ llm_router_retired_key_aliases
+         | select('in', llm_router_virtual_keys | map(attribute='alias') | list)
+         | list }}
+
+- name: Delete the live key for every alias flagged for rotation or retired
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ llm_router_api_port }}/key/delete"
     method: POST
@@ -134,13 +148,13 @@
       Authorization: "Bearer {{ llm_router_master_key }}"
     body_format: json
     body:
-      key_aliases: "{{ llm_router_rotate_key_aliases | default([]) }}"
+      key_aliases: "{{ _llm_router_delete_key_aliases }}"
     status_code: [200, 201, 404]
     timeout: "{{ llm_router_seed_request_timeout }}"
-  when: (llm_router_rotate_key_aliases | default([]) | length) > 0
+  when: _llm_router_delete_key_aliases | length > 0
   no_log: true
 
-# Re-read after a rotation delete, so the alias(es) just removed above are
+# Re-read after a delete, so the alias(es) just removed above are
 # absent from this fact and the create below mints them fresh in the same
 # play. Skipped when nothing was deleted — the first read above is already
 # current.
@@ -151,7 +165,7 @@
 # below on every ordinary (no-rotation) converge. set_fact does not share
 # that failure mode — when its own when: is false it does nothing at all —
 # so the next task only replaces the first read when a rotation actually ran.
-- name: Re-read the live keys when a rotation delete ran
+- name: Re-read the live keys when a delete ran
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ llm_router_api_port }}/key/list?page=1&size=100&return_full_object=true"
     headers:
@@ -159,15 +173,15 @@
     timeout: "{{ llm_router_seed_request_timeout }}"
   register: _llm_router_existing_keys_after_rotation
   when:
-    - (llm_router_rotate_key_aliases | default([]) | length) > 0
+    - _llm_router_delete_key_aliases | length > 0
     - not ansible_check_mode
   no_log: true
 
-- name: Keep the first read when no rotation ran
+- name: Keep the first read when no delete ran
   ansible.builtin.set_fact:
     llm_router_existing_keys: "{{ _llm_router_existing_keys_after_rotation }}"
   when:
-    - (llm_router_rotate_key_aliases | default([]) | length) > 0
+    - _llm_router_delete_key_aliases | length > 0
     - not ansible_check_mode
 
 # CREATE, only for absent aliases. The complete live-key snapshot read above
