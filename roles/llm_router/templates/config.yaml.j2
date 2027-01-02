@@ -35,12 +35,11 @@ router_settings:
     {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
 {# The clerk's public name targets an agent profile model, so it stays out of the registry alias map. #}
-{% for policy in [llm_router_vikunja_clerk_key_policy | default({}), llm_router_slack_clerk_key_policy | default({})]
-      if policy.get('enabled', false) | bool %}
-{% for alias, target in policy.default_aliases | dictsort(case_sensitive=true) %}
+{% if (llm_router_vikunja_clerk_key_policy | default({})).get('enabled', false) | bool %}
+{% for alias, target in llm_router_vikunja_clerk_key_policy.default_aliases | dictsort(case_sensitive=true) %}
     {{ alias | to_json }}: {{ target | to_json }}
 {% endfor %}
-{% endfor %}
+{% endif %}
 {% if _hermes_default_fallback_chain | length > 0
       or _benchmark_fallback_overrides | length > 0
       or llm_router_hermes_agents | length > 0 %}

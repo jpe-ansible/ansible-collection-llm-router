@@ -314,8 +314,14 @@ argument_specs:
       llm_router_request_timeout_seconds:
         description: Per-attempt request timeout, the middle link of the timeout chain.
         type: int
-      llm_router_vllm_first_byte_timeout_seconds:
-        description: First-byte budget for the vllm endpoint, overridable by inventory.
+      llm_router_fast_timeout_seconds:
+        description: Request timeout of the fast class.
+        type: int
+      llm_router_timeout_layer_margin_seconds:
+        description: Seconds by which an inner layer's time limit ends before the layer around it.
+        type: int
+      llm_router_local_fast_timeout_seconds:
+        description: Whole-call bound of one attempt on a deployment of the fast class.
         type: int
       llm_router_admission_budget_seconds:
         description: Seconds a rung may spend on admission before handing over.
@@ -324,7 +330,7 @@ argument_specs:
         description: First-byte bound on every local rung for admitted requests.
         type: int
       llm_router_local_request_timeout_seconds:
-        description: Non-streaming attempt bound on one local rung.
+        description: Whole-call bound of one attempt on one local rung.
         type: int
       llm_router_local_num_retries:
         description: Attempts per local rung before handing over; none.
@@ -549,18 +555,9 @@ argument_specs:
       llm_router_tracker_agent_caller_rows:
         description: Caller, model and expected outcome rows of the tracker agent check.
         type: list
-      llm_router_hermes_slack_clerk_key_enabled:
-        description: Opt-in keeping every Slack clerk caller variant and grant behind one switch.
-        type: bool
       llm_router_hermes_homelab_check_key_enabled:
         description: Opt-in the local-only homelab-check profile key and its read servers.
         type: bool
-      llm_router_hermes_slack_clerk_variants_enabled:
-        description: Opt-in publishing the per-role Slack clerk alias variants.
-        type: bool
-      llm_router_slack_clerk_key_policy:
-        description: Slack clerk policy of default aliases, roles and grants.
-        type: dict
       llm_router_d1_class_order:
         description: Class order the ladder walks, local first and retaining last.
         type: list
@@ -865,17 +862,11 @@ argument_specs:
       llm_router_app_agent_semaphore_mcp_version:
         description: Pinned version of the semaphore MCP package the app agents launch.
         type: str
-      llm_router_slack_clerk_post_channels:
-        description: Comma-separated channel ids the Slack clerk add-message tool posts to.
-        type: str
       llm_router_app_agent_tiers:
         description: Rows of app MCP server tiers with their token fields and tools.
         type: list
       llm_router_vikunja_clerk_app_tiers:
         description: Tracker bot tiers, each with its own bearer and tool set.
-        type: list
-      llm_router_slack_clerk_app_tiers:
-        description: Slack clerk tiers sharing one read and one write token.
         type: list
       llm_router_app_agent_trusted_tiers:
         description: Tier names whose keys may only go to trusted roster entries.

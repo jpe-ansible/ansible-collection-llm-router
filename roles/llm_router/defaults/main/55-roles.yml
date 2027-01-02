@@ -69,13 +69,21 @@ _llm_router_role_deployments_source:
         chat_template_kwargs:
           enable_thinking: true
           reasoning_effort: high
+  # The primary model with the fast class's limits, for a caller that wants to fail fast.
+  - role: medium-fast
+    model: "{{ llm_router_primary_model }}"
+    fallbacks: []
+    litellm_params:
+      timeout: "{{ llm_router_local_fast_timeout_seconds | int }}"
+      stream_timeout: >-
+        {{ [llm_router_local_fast_timeout_seconds | int, llm_router_local_stream_timeout_seconds | int] | min }}
 llm_router_role_deployments: "{{ _llm_router_m_role_deployments }}"
 # large and openhands-local-max serve only while the declared primary's own route
 # group does. With that tier drained they would silently target a small or
 # direct-route model, so they are not seeded.
 _llm_router_roles_off: >-
   {{ [] if _llm_router_primary_local_model.route_group == _llm_router_declared_primary.route_group
-     else ['large', 'openhands-local-max'] }}
+     else ['large', 'openhands-local-max', 'medium-fast'] }}
 
 llm_router_seed_request_timeout: 30
 

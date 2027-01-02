@@ -10,7 +10,7 @@
       api_base: {{ llm_router_gpu_profile_base_urls[m.profile] }}
       api_key: {{ llm_router_light_api_key }}
       use_chat_completions_api: true
-      max_parallel_requests: {{ m.max_parallel_requests | default(1) }}
+      max_parallel_requests: {{ m.max_parallel_requests | default(m.execution_width) | int }}
 {{ local_bounds(m, priority_tier) }}
 {{ local_extra_body(m, priority_tier.priority) }}
       input_cost_per_token: {{ m.input_cost_per_token | default(0) }}

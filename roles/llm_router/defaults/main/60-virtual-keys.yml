@@ -18,6 +18,12 @@ _llm_router_model_id_key_exceptions:
 # classes. While the local models are busy, such a key gets an error.
 llm_router_local_only_key_aliases: []
 
+# Every key with the `&local` tag can use these, because a role name counts as a local route only with that tag.
+# A key that must stay narrow sets `shared_models: false`.
+llm_router_key_shared_models: >-
+  {{ [llm_router_primary_model]
+     + (llm_router_role_deployments | map(attribute='role') | select('equalto', 'medium-fast') | list) }}
+
 _llm_router_virtual_keys_source: >-
   {%- set _ci_only_groups = llm_router_registry_enabled
         | selectattr('review_private_only', 'defined')
@@ -102,6 +108,10 @@ _llm_router_virtual_keys_source: >-
                            else _rungs_by_class[_class]) -%}
   {%- set _rungs.models = _rungs.models + _class_rungs -%}
   {%- endfor -%}
+  {%- if _key.shared_models | default(true) | bool and _key.allowed_routes is not defined
+        and 'no-default-models' not in _key.models and '&local' in _key.tags -%}
+  {%- set _key = _key | combine({'models': _key.models | list + llm_router_key_shared_models}) -%}
+  {%- endif -%}
   {%- set ns = namespace(models=(_key.models | list) + (_rungs.models if _classes | length > 0 else [])) -%}
   {%- for d in _role_deployments if d.role in _key.models -%}
   {%- set ns.models = ns.models + [d.model] + (d.fallbacks | list) -%}
@@ -173,7 +183,7 @@ _llm_router_virtual_keys_source: >-
         _permissions.mcp_servers | reject('in', _owned_elsewhere) | list}, recursive=true) -%}
   {%- endif -%}
   {%- set _key = _key | dict2items
-        | rejectattr('key', 'in', ['owner_filter', 'trust_caller'])
+        | rejectattr('key', 'in', ['owner_filter', 'trust_caller', 'shared_models'])
         | items2dict -%}
   {# The router-wide chains hold hosted steps; a local-only key gets the local set instead. #}
   {%- if _classes == ['local'] and _key.router_settings_ref is not defined -%}

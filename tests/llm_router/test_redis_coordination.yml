@@ -33,7 +33,6 @@
         llm_router_deployment_tags_by_entry:
           fixture: [telemetry_job_example, telemetry_tier_example]
         llm_router_vikunja_clerk_key_policy: {}
-        llm_router_slack_clerk_key_policy: {}
         llm_router_registry_enabled: []
         llm_router_deployment_tags_by_model: {}
         _llm_router_vllm_max_input_tokens_by_model: {}

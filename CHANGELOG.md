@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.29.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.28.0...v0.29.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** give every local key the shared models ([#142](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/142)) ([456c317](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/456c317347e4b35a50be4e3ff060ed23760fc6c9))
+* **llm_router:** give the work-loop key three read tools for converge runs ([#140](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/140)) ([e66a599](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e66a5991a2e076f02bbdec198e15aaaafb4530f9))
+* **llm_router:** let a model name its class of time limit ([#141](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/141)) ([96a0f72](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/96a0f7257697d2ddb8210e92724202d47edff72e))
+
+## [0.28.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.27.0...v0.28.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** compute every time limit from one input per class ([#137](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/137)) ([c3ce798](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/c3ce798a68997d86d8d243bc430e739bb647f44f))
+
+## [0.27.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.26.0...v0.27.0) (2027-01-01)
+
+
+### Features
+
+* **llm_router:** read a GPU model's width through the serving filter ([#135](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/135)) ([3c9b8ed](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/3c9b8ed519c68def6491eb55b8a5e694472ec0fa))
+
 ## [0.26.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.25.0...v0.26.0) (2026-12-31)
 
 
