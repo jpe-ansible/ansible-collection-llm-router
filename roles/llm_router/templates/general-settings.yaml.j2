@@ -19,6 +19,7 @@ general_settings:
     - path: /v1/systemone
       target: {{ llm_router_classifier_url | to_json }}
       auth: true
+      timeout: {{ llm_router_local_fast_timeout_seconds }}
 {% endif %}
 {% if llm_router_zcode_usage_api_key | default('') | trim | length > 0 %}
 {% for endpoint in llm_router_zcode_usage_endpoints %}

@@ -30,8 +30,10 @@
         | default(_llm_router_catalog_model.max_parallel_requests | default('unset'))
       - >-
         item.request_timeout | default('unset') ==
-        _llm_router_catalog_profile.request_timeout
-        | default(_llm_router_catalog_model.request_timeout | default('unset'))
+        (llm_router_local_fast_timeout_seconds | int
+         if item.timeout_class is defined
+         else _llm_router_catalog_profile.request_timeout
+              | default(_llm_router_catalog_model.request_timeout | default('unset')))
       - >-
         item.stream_timeout | default('unset') ==
         _llm_router_catalog_profile.stream_timeout

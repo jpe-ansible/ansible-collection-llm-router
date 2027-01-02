@@ -27,6 +27,11 @@
         ~ ((invalid_overrides + missing_overrides) | unique | list | string)
       ] -%}
       {%- endif -%}
+      {%- if model.timeout_class | default('fast') != 'fast' -%}
+      {%- set ns.errors = ns.errors + [
+        model.client_model_id ~ ': unknown timeout_class ' ~ model.timeout_class
+      ] -%}
+      {%- endif -%}
       {%- set matches = namespace(entries=[]) -%}
       {# Prefer the catalog's canonical client id over compatibility aliases.
          A catalog release can add a canonical row while a registry alias is
@@ -111,6 +116,9 @@
       {%- set _ = limits.values.update({field: target[field]}) -%}
       {%- endif -%}
       {%- endfor -%}
+      {%- if model.timeout_class is defined -%}
+      {%- set _ = limits.values.update({'request_timeout': llm_router_local_fast_timeout_seconds | int}) -%}
+      {%- endif -%}
       {%- set catalog_input_context = model.tier | default('') == 'gpu'
             and (model.context_window is not defined
                  or model.context_window_projection | default('') == 'catalog-minus-output')
