@@ -34,6 +34,7 @@ def test_classifier_pass_through_render():
     template = env.from_string(TEMPLATE.read_text())
     context = {
         "llm_router_classifier_url": "http://classifier.domain:1234/v1/systemone",
+        "llm_router_local_fast_timeout_seconds": 85,
         "llm_router_enforce_fallback_model_access": True,
         "llm_router_background_health_checks": False,
         **QUOTA_CONTEXT,
@@ -45,6 +46,7 @@ def test_classifier_pass_through_render():
         "path": "/v1/systemone",
         "target": "http://" + "classifier" + "." + "domain" + ":1234/v1/systemone",
         "auth": True,
+        "timeout": 85,
     }]
     context["llm_router_classifier_url"] = ""
     text = template.render(**context)
@@ -97,6 +99,7 @@ def test_zcode_usage_pass_through_render():
     # Both optional route groups active: quota first, then classifier, then ZCode.
     context = {
         "llm_router_classifier_url": "http://classifier.domain:1234/v1/systemone",
+        "llm_router_local_fast_timeout_seconds": 85,
         **base,
     }
     text = template.render(**context)
@@ -108,6 +111,7 @@ def test_zcode_usage_pass_through_render():
             "path": "/v1/systemone",
             "target": "http://classifier.domain:1234/v1/systemone",
             "auth": True,
+            "timeout": 85,
         },
         *zcode_entries,
     ]
