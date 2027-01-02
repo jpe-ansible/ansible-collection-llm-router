@@ -37,6 +37,7 @@ _llm_router_static_virtual_keys_core:
          | string | length > 0 and llm_router_direct_route_aliases | length > 0 }}
     allowed_classes: [local]
     models: "{{ llm_router_direct_route_aliases }}"
+    shared_models: false
     models_authoritative: true
     tags: ['&local', '&zdr', '!free', '!retains']
     metadata:
@@ -123,6 +124,7 @@ _llm_router_static_virtual_keys_core:
   - alias: llamaindex
     value: "{{ bao_apps_secrets.llamaindex_llm_router_key | default('', true) }}"
     models: "{{ [llm_router_embedding_model] }}"
+    shared_models: false
     models_authoritative: true
     tags: ['&local', '&zdr', '!free', '!retains']
     router_settings:
@@ -138,6 +140,7 @@ _llm_router_static_virtual_keys_core:
       {{ [llm_router_hindsight_key_model]
          if (hindsight_service_enabled | default(false) | bool)
          else [_llm_router_hindsight_disabled_model_sentinel] }}
+    shared_models: false
     models_authoritative: true
     tags: ['&zdr', '!free', '!retains', '&local']
     router_settings:

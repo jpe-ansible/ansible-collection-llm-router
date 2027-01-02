@@ -27,6 +27,7 @@ INPUTS = {
     "llm_router_d1_group_class_by_name": {"local-model": "local", "hosted-model": "paid-zdr"},
     "_llm_router_private_zdr_model_scope": ["local-model", "hosted-model"],
     "llm_router_pip_packages": ["litellm[proxy]==1.0.0"],
+    "llm_router_key_shared_models": [],
     "llm_router_small_capability_name": "small",
     "llm_router_studio_small_fallback_route": "",
     "llm_router_trace_environment": "test",
@@ -73,6 +74,31 @@ def test_listed_key_reaches_local_models_only(tmp_path):
     assert "router_settings_ref" not in keys["other"]
     assert keys["other"]["models"] == ["local-model", "hosted-model"]
     assert "&local" not in keys["other"]["tags"]
+
+
+def test_every_local_tagged_key_gets_the_shared_models(tmp_path):
+    template = yaml.safe_load((DEFAULTS / "60-virtual-keys.yml").read_text())["_llm_router_virtual_keys_source"]
+    base = {**key("general"), "models": ["local-model"], "zdr_only": False, "tags": ["&local"]}
+    declared = [
+        base,
+        {**base, "alias": "narrow", "shared_models": False},
+        {**base, "alias": "untagged", "tags": []},
+        {**base, "alias": "metadata", "allowed_routes": ["/health"]},
+        {**base, "alias": "no-model", "models": ["no-default-models"]},
+    ]
+    keys = {item["alias"]: item for item in render(tmp_path, template, **{
+        **INPUTS, "_llm_router_declared_virtual_keys": declared,
+        "llm_router_key_shared_models": ["primary", "medium-fast"],
+        "llm_router_priority_effective_key_tiers": {item["alias"]: 0 for item in declared},
+    })}
+    assert {alias: item["models"] for alias, item in keys.items()} == {
+        "general": ["local-model", "primary", "medium-fast"],
+        "narrow": ["local-model"],
+        "untagged": ["local-model"],
+        "metadata": ["local-model"],
+        "no-model": ["no-default-models"],
+    }
+    assert "shared_models" not in keys["narrow"]
 
 
 def test_app_router_keys_are_local_tagged_budgeted_and_skip_missing_values(tmp_path):
