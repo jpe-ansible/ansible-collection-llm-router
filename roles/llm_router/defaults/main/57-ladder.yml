@@ -56,7 +56,7 @@ llm_router_d1_group_class_by_name: >-
   {{ ns.classes }}
 
 llm_router_d1_class_order: [local, sub, paid-zdr, free, retains]
-# Shared fallbacks use local, ZDR subscription, and paid-ZDR groups.
+# Shared fallbacks use local and ZDR subscription groups. A model billed per token answers by name only.
 llm_router_d1_ladder_groups: "{{ llm_router_d1_zdr_ladder_groups }}"
 # Sandbox-only model ids are granted explicitly, never inherited by class keys.
 llm_router_d1_standard_key_groups: >-
@@ -130,5 +130,4 @@ llm_router_d1_zdr_rungs_by_class: >-
   {{ ns.rungs }}
 llm_router_d1_zdr_ladder_groups: >-
   {{ (llm_router_d1_zdr_rungs_by_class['local']
-      + llm_router_d1_zdr_rungs_by_class['sub']
-      + llm_router_d1_zdr_rungs_by_class['paid-zdr']) | unique | list }}
+      + llm_router_d1_zdr_rungs_by_class['sub']) | unique | list }}

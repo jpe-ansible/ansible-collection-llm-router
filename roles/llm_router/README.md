@@ -241,8 +241,8 @@ boundary are documented in
 subscription over OAuth, `reasoning_effort: xhigh`) sits after the free external
 rungs in the chat ladders, always before any metered rung. Every review alias
 falls back to local models only. `codex-api` (the same model on the
-provider API key) is disabled in the registry, so it renders no rung; the paid
-cloud rungs end on `hermes-cloud-openrouter`.
+provider API key) is disabled in the registry, so it renders no rung. No chain
+holds a model billed per token.
 
 Refresh tokens are single-use, so one router node,
 `llm_router_chatgpt_holder` (default: first `llm_router_group` member),
