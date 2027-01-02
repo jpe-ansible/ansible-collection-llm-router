@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.29.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.28.0...v0.29.0) (2027-01-02)
+
+
+### Features
+
+* **llm_router:** give every local key the shared models ([#142](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/142)) ([456c317](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/456c317347e4b35a50be4e3ff060ed23760fc6c9))
+* **llm_router:** give the work-loop key three read tools for converge runs ([#140](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/140)) ([e66a599](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/e66a5991a2e076f02bbdec198e15aaaafb4530f9))
+* **llm_router:** let a model name its class of time limit ([#141](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/141)) ([96a0f72](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/96a0f7257697d2ddb8210e92724202d47edff72e))
+
 ## [0.28.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.27.0...v0.28.0) (2027-01-02)
 
 
