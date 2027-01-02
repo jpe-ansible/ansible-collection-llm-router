@@ -24,8 +24,7 @@ llm_router_priority_team_settings: >-
         + (llm_router_hermes_agent_identities | default({}) | list)
         + (llm_router_gpu_audio_models | map(attribute='client_model_id') | list)
         + (_llm_router_hermes_locked_profile_models | default([]))
-        + (_llm_router_vikunja_clerk_managed_models | default([]))
-        + (_llm_router_slack_clerk_managed_models | default([])))
+        + (_llm_router_vikunja_clerk_managed_models | default([])))
         | list) if _member_models else [] -%}
   {%- set _freellmapi_only_ids = llm_router_freellmapi_only_model_ids | default([]) -%}
   {%- set _ = out.append(team | combine({

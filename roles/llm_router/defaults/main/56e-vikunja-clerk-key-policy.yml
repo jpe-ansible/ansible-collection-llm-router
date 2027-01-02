@@ -28,9 +28,6 @@ _llm_router_vikunja_clerk_roles:
   untrusted:
     aliases: {agent-vikunja-clerk: agent-vikunja-clerk-untrusted}
     models: [agent-vikunja-clerk-untrusted]
-  jobs:
-    aliases: {agent-vikunja-clerk: agent-vikunja-clerk-jobs}
-    models: [agent-vikunja-clerk-jobs, agent-vikunja-windows]
   inbox:
     aliases: {agent-vikunja-clerk: agent-vikunja-clerk-inbox}
     models: [agent-vikunja-clerk-inbox]

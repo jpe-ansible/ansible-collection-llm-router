@@ -99,7 +99,6 @@
         llm_router_mcp_crawl4ai_enabled: false
         _llm_router_app_agent_matrix: []
         llm_router_vikunja_clerk_key_policy: {}
-        llm_router_slack_clerk_key_policy: {}
 
     - name: Compare the same render with a healthy, failed or unreachable gate
       ansible.builtin.include_tasks: tasks/serving_gate_render.yml

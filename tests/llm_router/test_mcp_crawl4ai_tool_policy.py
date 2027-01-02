@@ -3,8 +3,28 @@
 import pytest
 import yaml
 
-from _role_render import render
-from test_slack_agent_tool_tiers import ROUTER, _servers
+from _role_render import defaults_of, render
+from test_price_map_reload import ROLE_ROOT
+
+
+ROUTER = defaults_of("llm_router")
+
+
+def _servers(context: dict) -> dict:
+    context.update(
+        {
+            "llm_router_mcp_zammad_server_id": "zammad",
+            "llm_router_mcp_zammad_command": "/usr/bin/zammad-mcp",
+            "llm_router_mcp_zammad_args": [],
+            "llm_router_mcp_zammad_allowed_tools": [],
+            "llm_router_mcp_slack_enabled": False,
+            "llm_router_mcp_next_ai_drawio_enabled": False,
+            "llm_router_hermes_vikunja_clerk_variants_enabled": False,
+            "ansible_managed": "managed by Ansible",
+        }
+    )
+    template = (ROLE_ROOT / "templates/mcp-servers.yaml.j2").read_text(encoding="utf-8")
+    return yaml.safe_load(render(template, context))["mcp_servers"]
 
 
 @pytest.mark.parametrize("inputs, expected", [
