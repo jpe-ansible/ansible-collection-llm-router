@@ -42,6 +42,24 @@ def test_consumer_play_requires_a_current_rolling_probe(tmp_path, probe_case):
         assert "Cannot seed live keys without this run's completed serving probe." in output
 
 
+def test_keys_and_roles_can_each_be_skipped():
+    tasks = yaml.safe_load(
+        (ROOT / "roles/llm_router/tasks/seed-consumers.yml").read_text()
+    )
+    parts = {}
+    for task in tasks:
+        for tag in {"llm_router_keys", "llm_router_roles"} & set(task.get("tags", [])):
+            parts.setdefault(tag, []).append(task["ansible.builtin.import_tasks"])
+
+    assert parts == {
+        "llm_router_keys": [
+            "seed-keys.yml", "verify-app-agent-probe.yml",
+            "verify-tracker-agent-callers.yml", "reconcile-key-budgets.yml",
+        ],
+        "llm_router_roles": ["seed-roles.yml", "retire-role-deployments.yml"],
+    }
+
+
 def test_load_and_serve_request_is_bounded_and_uses_the_listing_target():
     tasks = yaml.safe_load(
         (ROOT / "roles/llm_router/tasks/verify-servable.yml").read_text()

@@ -7,7 +7,7 @@
       - llm_router_vllm_precheck_passed is defined
     fail_msg: >-
       Cannot seed live keys without this run's completed serving probe.
-      Run again without --skip-tags llm_router_rolling.
+      Include seed-inputs.yml first, or run again without --skip-tags llm_router_rolling.
   tags: [llm_router_seed_probe_gate]
 
 # The caller runs this file in its own run_once play after the rolling converge;
@@ -48,6 +48,7 @@
          if _seeded | selectattr('router_settings_ref', 'defined') | list else {} }}
     _llm_router_m_priority_team_settings: "{{ llm_router_priority_team_settings }}"
     _llm_router_m_virtual_keys_without_values: "{{ _llm_router_virtual_keys_without_values }}"
+    _llm_router_m_freellmapi_only_model_ids: "{{ llm_router_freellmapi_only_model_ids }}"
   vars:
     _seeded: "{{ llm_router_virtual_keys | rejectattr('value', 'equalto', '') | list }}"
   no_log: true
@@ -57,11 +58,13 @@
 
 - name: Seed the per-caller virtual keys that have a value
   ansible.builtin.import_tasks: seed-keys.yml
+  tags: [llm_router_keys]
   vars:
     _llm_router_key_trust_metadata: "{{ _llm_router_m_key_trust_metadata }}"
     llm_router_review_key_router_settings: "{{ _llm_router_m_review_key_router_settings }}"
     llm_router_priority_team_settings: "{{ _llm_router_m_priority_team_settings }}"
     _llm_router_virtual_keys_without_values: "{{ _llm_router_m_virtual_keys_without_values }}"
+    llm_router_freellmapi_only_model_ids: "{{ _llm_router_m_freellmapi_only_model_ids }}"
   when:
     - llm_router_db_host | length > 0
     - llm_router_store_model_in_db | bool
@@ -70,11 +73,11 @@
 # database, and after the rolling role has restarted and verified the servers.
 - name: Probe app-agent tool and server boundaries after converge
   ansible.builtin.import_tasks: verify-app-agent-probe.yml
-  tags: [llm_router_app_agent_probe]
+  tags: [llm_router_keys, llm_router_app_agent_probe]
 
 - name: Verify tracker agent caller identity boundaries
   ansible.builtin.import_tasks: verify-tracker-agent-callers.yml
-  tags: [llm_router_tracker_agent_callers]
+  tags: [llm_router_keys, llm_router_tracker_agent_callers]
   run_once: true  # one router asks; each row creates one tracker task
   when:
     - llm_router_tracker_agent_caller_check_enabled | bool
@@ -85,6 +88,7 @@
 # live budget differs; `seed_mode: rebuild` resends every declared budget.
 - name: Resync budgets on virtual keys that declare one
   ansible.builtin.import_tasks: reconcile-key-budgets.yml
+  tags: [llm_router_keys]
   when:
     - llm_router_db_host | length > 0
     - llm_router_store_model_in_db | bool
@@ -95,6 +99,7 @@
 # contract that keeps a converge from undoing a UI edit.
 - name: Seed the caller-facing roles the first time this proxy carries them
   ansible.builtin.import_tasks: seed-roles.yml
+  tags: [llm_router_roles]
   vars:
     _llm_router_virtual_keys_without_values: "{{ _llm_router_m_virtual_keys_without_values }}"
   when:
@@ -107,6 +112,7 @@
 # still caught if it collides with an alias.
 - name: Retire any live model deployment shadowed by a declared alias
   ansible.builtin.import_tasks: retire-role-deployments.yml
+  tags: [llm_router_roles]
   when:
     - llm_router_db_host | length > 0
     - llm_router_store_model_in_db | bool
