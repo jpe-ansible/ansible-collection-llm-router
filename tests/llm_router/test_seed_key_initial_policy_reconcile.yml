@@ -188,3 +188,23 @@
       loop: "{{ llm_router_virtual_keys }}"
       loop_control:
         label: "{{ item.alias }}"
+
+    - name: Write the real create grant expression as a template
+      ansible.builtin.copy:
+        dest: "{{ _diff_template_file.path }}"
+        content: >-
+          {{ (lookup('ansible.builtin.file', _role_dir ~ '/tasks/seed-keys.yml') | from_yaml
+              | selectattr('name', 'search', '^Create the caller keys') | first)
+             ['ansible.builtin.uri']['body']['object_permission'] }}
+        mode: "0600"
+
+    - name: New keys get the same grant as reconciled keys
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _created.mcp_servers == (['zammad', 'slack'] if item.alias == 'mcp-reader' else ['no-mcp-servers'])
+      vars:
+        _created: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
+      loop: "{{ llm_router_virtual_keys | selectattr('object_permission', 'defined') }}"
+      loop_control:
+        label: "{{ item.alias }}"
