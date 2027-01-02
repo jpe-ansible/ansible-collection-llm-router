@@ -1,7 +1,8 @@
 ---
 # --- chatgpt/ subscription rungs --------------------------------------------
 # The model ids of the subscription routes stand in the registry
-# (llm-models.d/40-hermes-cloud.yml).
+# (llm-models.d/40-hermes-cloud.yml). A registry without them reads this one.
+llm_router_chatgpt_model: gpt-5.3-codex
 llm_router_chatgpt_sol_groups: >-
   {{ _llm_router_m_hermes_cloud_models_credentialed
      | selectattr('provider', 'equalto', 'chatgpt')

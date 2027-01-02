@@ -132,6 +132,7 @@ def test_only_the_setup_key_holds_the_claude_route(tmp_path):
         "_llm_router_model_id_key_exceptions": declared["_llm_router_model_id_key_exceptions"],
         "_llm_router_private_zdr_model_scope": [],
         "llm_router_freellmapi_only_model_ids": [],
+        "llm_router_chatgpt_sol_groups": [],
         "llm_router_claude_setup_only_model_ids": ["hosted-model"],
     })}
     assert keys["claude-setup"]["models"] == ["local-model", "hosted-model"]

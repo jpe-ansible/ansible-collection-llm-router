@@ -237,7 +237,7 @@ boundary are documented in
 
 ## Subscription rung (chatgpt/ provider)
 
-`codex-sub-luna` (`llm_router_chatgpt_luna_model`, `reasoning_effort: xhigh`)
+`codex-sub-luna` (alias `codex-subscription`, `reasoning_effort: xhigh`)
 sits after the free external rungs in the chat ladders, always before any
 metered rung. Every review alias falls back to local models only. `codex-api`
 is disabled in the registry; the paid cloud rungs end on
