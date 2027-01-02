@@ -480,6 +480,9 @@ argument_specs:
       llm_router_rotate_key_aliases:
         description: Key aliases whose live key is deleted and re-minted this converge.
         type: list
+      llm_router_retired_key_aliases:
+        description: Undeclared key aliases whose live key is deleted.
+        type: list
       llm_router_hermes_clerk_caller_key_aliases:
         description: Caller keys allowed the locked clerk models without clerk MCP grants.
         type: list

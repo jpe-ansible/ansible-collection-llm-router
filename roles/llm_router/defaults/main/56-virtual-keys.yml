@@ -191,3 +191,7 @@ llm_router_ci_local_model_aliases: >-
 # openbao_seed_rotate_fields switch) — e.g.
 # -e llm_router_rotate_key_aliases=['n8n'].
 llm_router_rotate_key_aliases: []
+
+# Aliases no longer declared, whose live key every converge deletes. An alias that is already gone is a no-op.
+llm_router_retired_key_aliases: []
+_llm_router_delete_key_aliases: "{{ llm_router_rotate_key_aliases + llm_router_retired_key_aliases }}"
