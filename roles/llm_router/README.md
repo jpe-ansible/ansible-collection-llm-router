@@ -238,8 +238,8 @@ boundary are documented in
 ## Subscription rung (chatgpt/ provider)
 
 `codex-sub-luna` (alias `codex-subscription`, `reasoning_effort: xhigh`)
-sits after the free external rungs in the chat ladders. No chain holds a model
-billed per token. Every review alias falls back to local models only.
+leads the `critical`, `best` and `security-review` chains. No chain holds a
+model billed per token. Every review alias falls back to local models only.
 `codex-api` is disabled in the registry. `codex-sub-sol`
 (`llm_router_chatgpt_sol_model`, medium, vision) answers by name only and has
 no fallback.
