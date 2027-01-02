@@ -34,16 +34,16 @@ def test_delete_task_deletes_by_alias_not_by_token() -> None:
     """key_aliases (not keys/token) — this role never reads a live key's
     token back, only its alias, so deletion must not require one."""
     assert "/key/delete" in SEED_KEYS_SOURCE
-    assert "key_aliases: \"{{ llm_router_rotate_key_aliases | default([]) }}\"" in SEED_KEYS_SOURCE
+    assert "key_aliases: \"{{ _llm_router_delete_key_aliases }}\"" in SEED_KEYS_SOURCE
 
 
-def test_delete_task_is_gated_on_a_non_empty_rotate_list() -> None:
-    assert "when: (llm_router_rotate_key_aliases | default([]) | length) > 0" in SEED_KEYS_SOURCE
+def test_delete_task_is_gated_on_a_non_empty_list() -> None:
+    assert "when: _llm_router_delete_key_aliases | length > 0" in SEED_KEYS_SOURCE
 
 
 def test_delete_task_treats_an_absent_alias_as_done() -> None:
     delete_start = SEED_KEYS_SOURCE.index(
-        "- name: Delete the live key for every alias flagged for rotation"
+        "- name: Delete the live key for every alias flagged for rotation or retired"
     )
     delete_end = SEED_KEYS_SOURCE.index("\n- name:", delete_start + 1)
     delete_task = SEED_KEYS_SOURCE[delete_start:delete_end]
@@ -65,7 +65,7 @@ def test_keys_are_re_read_after_a_rotation_delete() -> None:
     test_seed_key_live_aliases.yml for the create's alias-absent condition."""
     delete_idx = SEED_KEYS_SOURCE.index("/key/delete")
     reread_idx = SEED_KEYS_SOURCE.index(
-        "Re-read the live keys when a rotation delete ran"
+        "Re-read the live keys when a delete ran"
     )
     create_idx = SEED_KEYS_SOURCE.index(
         "Create the caller keys that have a seeded value"
@@ -78,7 +78,7 @@ def test_rotation_refuses_an_alias_it_cannot_re_mint_before_the_delete() -> None
     names = [task.get("name") for task in tasks]
     declared_name = "Assert every alias flagged for rotation is declared"
     format_name = "Assert every replacement value for a rotated alias is a valid LiteLLM custom key"
-    delete_index = names.index("Delete the live key for every alias flagged for rotation")
+    delete_index = names.index("Delete the live key for every alias flagged for rotation or retired")
     assert names.index(declared_name) < names.index(format_name) < delete_index
     gate = "(llm_router_rotate_key_aliases | default([]) | length) > 0"
     environment = Environment()
@@ -96,3 +96,23 @@ def test_rotation_refuses_an_alias_it_cannot_re_mint_before_the_delete() -> None
     assert format_check["when"] == gate
     candidates = environment.compile_expression(format_check["vars"]["_llm_router_unseeded_keys"].strip()[2:-2])
     assert candidates(llm_router_rotate_key_aliases=["first"], llm_router_virtual_keys=keys) == keys[:2]
+
+
+def test_a_retired_alias_is_deleted_unless_it_is_still_declared() -> None:
+    environment = Environment()
+    combined = environment.compile_expression(
+        yaml.safe_load(VIRTUAL_KEYS_DEFAULTS)["_llm_router_delete_key_aliases"][2:-2]
+    )
+    assert combined(llm_router_rotate_key_aliases=["first"], llm_router_retired_key_aliases=["gone"]) == ["first", "gone"]
+
+    tasks = yaml.safe_load(SEED_KEYS_SOURCE)
+    names = [task.get("name") for task in tasks]
+    guard_index = names.index("Assert no retired alias is still declared")
+    assert guard_index < names.index("Delete the live key for every alias flagged for rotation or retired")
+    guard = tasks[guard_index]
+    assert "when" not in guard
+    still_declared = environment.compile_expression(
+        guard["vars"]["_llm_router_declared_retired_aliases"].strip()[2:-2]
+    )
+    keys = [{"alias": "first", "value": ""}]
+    assert still_declared(llm_router_retired_key_aliases=["first", "gone"], llm_router_virtual_keys=keys) == ["first"]
