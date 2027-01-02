@@ -56,7 +56,7 @@ def test_keys_and_roles_can_each_be_skipped():
             "seed-keys.yml", "verify-app-agent-probe.yml",
             "verify-tracker-agent-callers.yml", "reconcile-key-budgets.yml",
         ],
-        "llm_router_roles": ["seed-roles.yml", "retire-role-deployments.yml"],
+        "llm_router_roles": ["seed-roles.yml", "retire-role-deployments.yml", "price-map-reload.yml"],
     }
 
 

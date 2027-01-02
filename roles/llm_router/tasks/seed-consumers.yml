@@ -121,6 +121,7 @@
 # the other consumer API writes in this run_once play.
 - name: Schedule the LiteLLM model cost map reload
   ansible.builtin.import_tasks: price-map-reload.yml
+  tags: [llm_router_roles]
 
 # LiteLLM caps this listing at 100 aliases per page. Keep the first page
 # visible and report when its pagination metadata says the listing is partial.
