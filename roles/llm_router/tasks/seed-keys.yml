@@ -227,7 +227,16 @@
       # Per-key model aliases (requested model name -> model name); the
       # field is omitted unless the seed declares a non-empty map.
       aliases: "{{ item.aliases if (item.aliases | default({}) | length > 0) else omit }}"
-      object_permission: "{{ item.object_permission | default(llm_router_mcp_default_object_permission) }}"
+      # The same grant that reconcile-seeded-key-policy.yml keeps on an existing key.
+      object_permission: >-
+        {%- set _permission = item.object_permission | default(llm_router_mcp_default_object_permission) -%}
+        {%- if _permission.mcp_servers is defined -%}
+        {%- set _permission = _permission | combine({'mcp_servers':
+              _permission.mcp_servers | select('in', llm_router_mcp_registered_server_ids
+                + llm_router_mcp_default_object_permission.mcp_servers) | unique | list
+              or llm_router_mcp_default_object_permission.mcp_servers}) -%}
+        {%- endif -%}
+        {{ _permission }}
       # Key attribution carries the consumer alias and numeric priority tier.
       # Device, agent, session, and privacy fields come from request metadata.
       metadata: >-

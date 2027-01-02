@@ -79,7 +79,7 @@
               mcp_servers: [no-mcp-servers]
           - key_alias: no-registered-mcp
             object_permission:
-              mcp_servers: []
+              mcp_servers: [no-mcp-servers]
           - key_alias: sentinel-with-unregistered
             object_permission:
               mcp_servers: [no-mcp-servers]
@@ -102,7 +102,7 @@
           - _llm_router_drift_expected_keys[1].flags.object_permission.mcp_tool_search_enabled
           - _llm_router_drift_expected_keys[3].flags.object_permission.mcp_servers == ['zammad']
           - _llm_router_drift_expected_keys[4].flags.object_permission.mcp_servers == ['no-mcp-servers']
-          - _llm_router_drift_expected_keys[5].flags.object_permission.mcp_servers == []
+          - _llm_router_drift_expected_keys[5].flags.object_permission.mcp_servers == ['no-mcp-servers']
           - _llm_router_drift_expected_keys[6].flags.object_permission.mcp_servers == ['no-mcp-servers']
 
     - name: Compare projected expected and live key flags

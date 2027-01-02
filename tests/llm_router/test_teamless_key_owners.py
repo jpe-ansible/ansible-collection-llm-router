@@ -99,6 +99,8 @@ def test_skipped_managed_key_is_not_retried_by_seed_reconciliation(tmp_path):
             tmp_path, [], "reconcile-seeded-key-policy.yml",
             llm_router_api_port=port, llm_router_master_key="sk-fixture-master",
             llm_router_virtual_keys=[key], _llm_router_teamless_skipped_aliases=[key["alias"]],
+            llm_router_mcp_registered_server_ids=[],
+            llm_router_mcp_default_object_permission={"mcp_servers": ["no-mcp-servers"]},
             llm_router_existing_keys={"json": {"keys": [{"key_alias": key["alias"]}]}},
         )
     assert result.returncode == 0, result.stdout + result.stderr

@@ -22,7 +22,8 @@
 #
 # In rebuild mode routes are replaced outright with the seed value, and only
 # for a key that declares allowed_routes at all. Object permissions are always
-# replaced with the seeded value. A seed entry that declares an `aliases` map
+# replaced with the seeded value, less the MCP servers the router does not
+# register. A seed entry that declares an `aliases` map
 # (requested model name -> model name) has that map replaced in every mode;
 # an empty map clears it, and entries without the field leave the live map
 # untouched.
@@ -34,31 +35,22 @@
   ansible.builtin.set_fact:
     _llm_router_key_updates: >-
       {%- set _out = [] -%}
+      {%- set _storable_mcp_servers = llm_router_mcp_registered_server_ids
+            + llm_router_mcp_default_object_permission.mcp_servers -%}
       {%- for _k in (llm_router_virtual_keys
                      | rejectattr('value', 'equalto', '')
                      | rejectattr('alias', 'in', _llm_router_teamless_skipped_aliases | default([]))
                      | selectattr('alias', 'in', _llm_router_live_key_aliases) | list) -%}
-      {#- The outer default()'s `, true` form also fires on a live record whose
-         allowed_routes/models key is PRESENT but JSON null (map(attribute=...,
-         default=...) only substitutes for a MISSING key), so null compares the
-         same as missing instead of crashing the difference() calls below. -#}
-      {%- set _live_routes = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='allowed_routes', default=none) | first | default(none, true)) -%}
-      {%- set _live_models = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='models', default=[]) | first | default([], true)) -%}
-      {%- set _live_router_settings = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='router_settings', default={}) | first | default({}, true)) -%}
+      {%- set _live = llm_router_existing_keys.json['keys']
+            | selectattr('key_alias', 'equalto', _k.alias) | first -%}
+      {#- A field of a live record can be present but JSON null; `true` makes null compare as missing. -#}
+      {%- set _live_routes = _live.get('allowed_routes') | default(none, true) -%}
+      {%- set _live_models = _live.get('models') | default([], true) -%}
+      {%- set _live_router_settings = _live.get('router_settings') | default({}, true) -%}
       {%- set _authoritative = _k.models_authoritative | default(true) -%}
-      {%- set _live_team = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='team_id', default=none) | first | default(none, true)) -%}
+      {%- set _live_team = _live.get('team_id') | default(none, true) -%}
       {%- set _team_changed = _k.team_id is defined and _live_team != _k.team_id -%}
-      {%- set _live_metadata = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='metadata', default={}) | first | default({}, true)) -%}
+      {%- set _live_metadata = _live.get('metadata') | default({}, true) -%}
       {%- set _previous = _live_metadata.get('priority_policy', {}) -%}
       {%- set _policy = llm_router_priority_policy_by_tier.get(_k.priority_tier | string, {})
             if _k.priority_tier is defined else {} -%}
@@ -93,11 +85,16 @@
       {%- set _routes_changed = (_k.allowed_routes is defined) and (_live_routes != _k.allowed_routes) -%}
       {%- set _routes_owned = _k.allowed_routes is defined
             and (llm_router_seed_mode == 'rebuild' or (_k.routes_authoritative | default(false) | bool)) -%}
-      {%- set _live_permission = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='object_permission', default={}) | first | default({}, true)) -%}
+      {%- set _live_permission = _live.get('object_permission') | default({}, true) -%}
       {%- set _permission_target = _k.object_permission
               | default(llm_router_mcp_default_object_permission) -%}
+      {#- LiteLLM drops a server it has not registered, so such a name would differ on every converge.
+          With an empty list a key takes the servers of its team, so the default grant stands in for it. -#}
+      {%- if _permission_target.mcp_servers is defined -%}
+      {%- set _permission_target = _permission_target | combine({'mcp_servers':
+            _permission_target.mcp_servers | select('in', _storable_mcp_servers) | unique | list
+            or llm_router_mcp_default_object_permission.mcp_servers}) -%}
+      {%- endif -%}
       {%- set _live_tags = _live_metadata.get('tags', []) | default([], true) | list -%}
       {%- set _sensitivity_tag = _k.sensitivity_tag | default('&sensitivity:sensitive') -%}
       {%- set _authoritative_class_tags_changed = false -%}
@@ -174,9 +171,7 @@
       {%- set _permission_changed = _grant_changes | length > 0 -%}
       {%- set _aliases_changed = false -%}
       {%- if _k.aliases is defined -%}
-      {%- set _live_aliases = (llm_router_existing_keys.json['keys'] | default([])
-              | selectattr('key_alias', 'equalto', _k.alias)
-              | map(attribute='aliases', default={}) | first | default({}, true)) -%}
+      {%- set _live_aliases = _live.get('aliases') | default({}, true) -%}
       {%- set _aliases_changed = _live_aliases != _k.aliases -%}
       {%- endif -%}
       {%- set _rebuild_fields_changed = (_models_changed or _routes_changed or _metadata_changed) -%}

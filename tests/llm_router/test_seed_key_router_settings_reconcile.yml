@@ -16,6 +16,7 @@
     _diff_task_name: "Compute the key policy update each live key still needs, if any"
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
+    llm_router_mcp_registered_server_ids: []
     llm_router_review_key_router_settings:
       fixture: {fallbacks: [{fixture-small: [fixture-large]}]}
     llm_router_virtual_keys:

@@ -15,6 +15,7 @@
     llm_router_seed_mode: initial
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
+    llm_router_mcp_registered_server_ids: [zammad, slack]
 
     llm_router_existing_keys:
       json:
@@ -34,6 +35,10 @@
             models: [fixture-small]
             metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
             object_permission: {object_permission_id: row, mcp_servers: null}
+          - key_alias: only-unregistered
+            models: [fixture-small]
+            metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
+            object_permission: {mcp_servers: []}
           - key_alias: undeclared-grant
             models: [fixture-small]
             metadata: {tags: ['&zdr', '&sensitivity:sensitive']}
@@ -55,11 +60,15 @@
       - alias: mcp-reader
         value: "sk-{{ 'c' * 20 }}"
         models: [fixture-small]
-        object_permission: {mcp_servers: [zammad, slack]}
+        object_permission: {mcp_servers: [zammad, slack, slack, not-registered]}
       - alias: declared-off
         value: "sk-{{ 'e' * 20 }}"
         models: [fixture-small]
         object_permission: {mcp_servers: []}
+      - alias: only-unregistered
+        value: "sk-{{ 'g' * 20 }}"
+        models: [fixture-small]
+        object_permission: {mcp_servers: [not-registered]}
       - alias: undeclared-grant
         value: "sk-{{ 'f' * 20 }}"
         models: [fixture-small]
@@ -73,6 +82,7 @@
       - malformed-live
       - mcp-reader
       - declared-off
+      - only-unregistered
       - undeclared-grant
       - public-opt-in
 
@@ -107,8 +117,10 @@
           - >-
             _initial_updates | map(attribute='alias') | sort
             == ['authoritative-narrow', 'declared-off', 'malformed-live', 'mcp-reader',
-                'public-opt-in', 'undeclared-grant']
+                'only-unregistered', 'public-opt-in', 'undeclared-grant']
           - "_initial_mcp.body.object_permission == {'mcp_servers': ['zammad', 'slack']}"
+          - "_initial_off.body.object_permission == {'mcp_servers': ['no-mcp-servers']}"
+          - "_initial_unregistered.body.object_permission == {'mcp_servers': ['no-mcp-servers']}"
           - "'models' not in _initial_mcp.body"
           - "'allowed_routes' not in _initial_mcp.body"
           - "'metadata' not in _initial_mcp.body"
@@ -124,6 +136,10 @@
       vars:
         _initial_mcp: >-
           {{ _initial_updates | selectattr('alias', 'equalto', 'mcp-reader') | first }}
+        _initial_off: >-
+          {{ _initial_updates | selectattr('alias', 'equalto', 'declared-off') | first }}
+        _initial_unregistered: >-
+          {{ _initial_updates | selectattr('alias', 'equalto', 'only-unregistered') | first }}
         _initial_narrow: >-
           {{ _initial_updates | selectattr('alias', 'equalto', 'authoritative-narrow') | first }}
         _initial_malformed: >-
@@ -170,5 +186,25 @@
           {{ ['&sensitivity:public'] if item.sensitivity_tag | default('') == '&sensitivity:public'
              else ['&sensitivity:sensitive', '&zdr'] }}
       loop: "{{ llm_router_virtual_keys }}"
+      loop_control:
+        label: "{{ item.alias }}"
+
+    - name: Write the real create grant expression as a template
+      ansible.builtin.copy:
+        dest: "{{ _diff_template_file.path }}"
+        content: >-
+          {{ (lookup('ansible.builtin.file', _role_dir ~ '/tasks/seed-keys.yml') | from_yaml
+              | selectattr('name', 'search', '^Create the caller keys') | first)
+             ['ansible.builtin.uri']['body']['object_permission'] }}
+        mode: "0600"
+
+    - name: New keys get the same grant as reconciled keys
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - _created.mcp_servers == (['zammad', 'slack'] if item.alias == 'mcp-reader' else ['no-mcp-servers'])
+      vars:
+        _created: "{{ lookup('ansible.builtin.template', _diff_template_file.path) }}"
+      loop: "{{ llm_router_virtual_keys | selectattr('object_permission', 'defined') }}"
       loop_control:
         label: "{{ item.alias }}"

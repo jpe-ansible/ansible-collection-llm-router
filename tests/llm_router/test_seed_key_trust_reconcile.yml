@@ -10,6 +10,7 @@
     _llm_router_live_key_aliases: [unmarked, marked]
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
+    llm_router_mcp_registered_server_ids: []
     _llm_router_key_trust_metadata:
       unmarked: {trust_tier: untrusted}
       marked: {trust_tier: trusted}

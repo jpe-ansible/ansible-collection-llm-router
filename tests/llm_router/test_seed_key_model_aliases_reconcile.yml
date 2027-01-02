@@ -15,6 +15,7 @@
     llm_router_seed_mode: initial
     llm_router_mcp_default_object_permission:
       mcp_servers: [no-mcp-servers]
+    llm_router_mcp_registered_server_ids: []
     llm_router_existing_keys:
       json:
         keys:
