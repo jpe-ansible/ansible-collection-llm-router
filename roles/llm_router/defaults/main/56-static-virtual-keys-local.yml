@@ -61,6 +61,7 @@ _llm_router_static_virtual_keys_local:
     daily_budget: "{{ _llm_router_key_daily_budget }}"
   # The Hatchet work-loop worker: clerk, Pepper, and reading a converge.
   - alias: hatchet-work-loop
+    owner_filter: false  # It only reads runs, so the owner of that server stays the one agent that starts them.
     value: >-
       {{ (bao_apps_secrets | default({})).get(
            {'service': 'llm-router', 'instance': 'hatchet-work-loop',
@@ -78,7 +79,8 @@ _llm_router_static_virtual_keys_local:
     metadata:
       allowed_passthrough_routes: ["/v1/systemone"]
     object_permission:
-      mcp_servers: [semaphore_read]
+      mcp_servers: [semaphore_write]
+      # The read tools of that server, and not run_task.
       mcp_tool_permissions:
-        semaphore_read: [list_tasks, get_task, get_task_raw_output]
+        semaphore_write: [list_tasks, get_task, get_task_raw_output]
     daily_budget: "{{ _llm_router_key_daily_budget }}"
