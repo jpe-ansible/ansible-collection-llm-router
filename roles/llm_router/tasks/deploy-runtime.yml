@@ -39,6 +39,15 @@
     mode: "0640"
   notify: Restart litellm
 
+- name: Deploy the not-found LiteLLM callback for tool results
+  ansible.builtin.copy:
+    src: callbacks/mcp_not_found.py
+    dest: "{{ llm_router_config_dir }}/mcp_not_found.py"
+    owner: root
+    group: "{{ llm_router_group }}"
+    mode: "0640"
+  notify: Restart litellm
+
 - name: Deploy the CI effort-pin LiteLLM callback
   ansible.builtin.import_tasks: ci-effort-pin.yml
 

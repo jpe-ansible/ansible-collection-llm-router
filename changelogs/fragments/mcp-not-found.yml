@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - llm_router - return a ticket that does not exist as a normal tool result, so a client does not pause the server.

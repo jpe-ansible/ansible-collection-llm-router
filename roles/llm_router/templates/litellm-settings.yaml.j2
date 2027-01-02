@@ -33,13 +33,18 @@ litellm_settings:
   # whose text a local classifier does not label public. Trusted keys are not
   # read. files/callbacks/untrusted_classify.py.
   #
+  # mcp_not_found returns a ticket that does not exist as a normal tool result,
+  # because an MCP client pauses a tool server after several error results.
+  # files/callbacks/mcp_not_found.py.
+  #
   # A flow sequence on the key's own line. Under a folded scalar (`>-`) the
   # JSON text became one YAML STRING and LiteLLM tried to import a module
   # literally named `["prometheus", ...` — every router crash-looped.
   # Apply authenticated identity defaults before OTel captures request baggage.
   callbacks: {{ (['request_metrics.proxy_handler_instance', 'hermes_job_tags.proxy_handler_instance', 'otel']
         + (['prometheus'] if llm_router_prometheus_enabled | bool else [])
-        + ['system_merge.proxy_handler_instance', 'ci_effort_pin.proxy_handler_instance']
+        + ['system_merge.proxy_handler_instance', 'ci_effort_pin.proxy_handler_instance',
+           'mcp_not_found.proxy_handler_instance']
         + (['untrusted_classify.proxy_handler_instance'] if llm_router_untrusted_classify_enabled | bool else []))
        | to_json }}
   callback_settings:

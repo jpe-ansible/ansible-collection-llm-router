@@ -21,6 +21,7 @@
       - "'request_metrics.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
       - "'hermes_job_tags.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
       - "'ci_effort_pin.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
+      - "'mcp_not_found.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
       - "'untrusted_classify.proxy_handler_instance' in _rendered[item].litellm_settings.callbacks"
       - "'fast_subagent_lock.proxy_handler_instance' not in _rendered[item].litellm_settings.callbacks"
   loop: [without, with]
