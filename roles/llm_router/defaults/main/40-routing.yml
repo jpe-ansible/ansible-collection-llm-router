@@ -39,10 +39,11 @@ llm_router_enable_tag_filtering: true
 # their interaction with fallbacks and the external wall-clock ceiling.
 llm_router_num_retries: 0
 llm_router_request_timeout_seconds: "{{ ai_router_request_timeout_seconds }}"
-# Inventory may override the longer prefill budget for this endpoint. Keep a
-# role fallback so standalone renders and contract fixtures have a complete
-# timeout chain before inventory group vars load.
-llm_router_vllm_first_byte_timeout_seconds: 40
+# The fast class and the margin by which an inner layer ends before the layer
+# around it. With the request timeout above and the first-byte bound below,
+# these are the only inputs: every other limit on the path is computed from them.
+llm_router_fast_timeout_seconds: "{{ ai_router_fast_timeout_seconds | default(90) }}"
+llm_router_timeout_layer_margin_seconds: "{{ ai_router_timeout_layer_margin_seconds | default(5) }}"
 
 # --- ADMISSION BUDGET: never hold for a model that is already busy ----------
 # A rung at capacity is handed over, not waited on. Both local gates reject an
@@ -70,30 +71,19 @@ llm_router_vllm_first_byte_timeout_seconds: 40
 llm_router_admission_budget_seconds: 4
 # First-byte bound on every local rung, for the ADMITTED request whose backend
 # never starts answering (a hung or wedged slot, not a busy one — busy is the
-# instant 429 above). First byte on a local rung is the prefill: at the
-# measured ~160-275 s time-to-first-token for a ~26k-token prompt on the
-# studio 27B, 90 keeps prompts up to roughly the 10k-token class local and
-# hands longer ones to cloud. It must stay BELOW the ingress's response-header
-# timeout (ai_ingress_response_header_timeout_seconds, 120) or the caller sees
-# a 504 before the fallback can fire; the assert holds that inequality. The
-# whole-call `timeout` is separate and stays generation-sized.
-llm_router_local_stream_timeout_seconds: 90
-# NON-streaming counterpart to the stream bound above. LiteLLM's Router
-# resolves `timeout` for a non-streaming call independently of
-# `stream_timeout` (litellm/router.py _get_timeout / _get_non_stream_timeout,
-# 1.98.0) and falls back to the generation-sized 2400s request_timeout when a
-# deployment sets neither — the gap behind two live 2026-09-19 incidents
-# where a non-streaming review-oss call had no local-rung bound at all
-# (model-list.yaml.j2 local_bounds).
-#
-# Its OWN mandatory literal, never derived from the ingress var: the router
-# is the single bound on this path (the ingress response-header timeout is
-# being taken OUT of the router route entirely, homelab-contracts #78), so
-# deriving from a ceiling this route no longer enforces would silently drift
-# the moment that ceiling changes for an unrelated reason. Bounds ONE attempt
-# on ONE local rung — the caller's worst-case wall time is this value times
-# the ladder's length, not this value alone.
-llm_router_local_request_timeout_seconds: 90
+# instant 429 above). First byte on a local rung is the prefill. The
+# whole-call `timeout` is separate.
+llm_router_local_stream_timeout_seconds: "{{ ai_router_first_byte_timeout_seconds | default(120) }}"
+# Whole-call bound of ONE attempt on ONE local rung. LiteLLM's Router resolves
+# `timeout` for a non-streaming call independently of `stream_timeout`
+# (litellm/router.py _get_timeout / _get_non_stream_timeout), so every local
+# deployment renders it (model-list.yaml.j2 local_bounds). It ends the margin
+# before the router's own request timeout.
+llm_router_local_request_timeout_seconds: >-
+  {{ (llm_router_request_timeout_seconds | int) - (llm_router_timeout_layer_margin_seconds | int) }}
+# The same bound for a deployment of the fast class.
+llm_router_local_fast_timeout_seconds: >-
+  {{ (llm_router_fast_timeout_seconds | int) - (llm_router_timeout_layer_margin_seconds | int) }}
 # Attempts per local rung before handing over: none. A failed or stalled
 # local rung is handed to the ladder, and the budget assert bounds the product.
 llm_router_local_num_retries: 0

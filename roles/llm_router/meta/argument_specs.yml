@@ -317,8 +317,14 @@ argument_specs:
       llm_router_request_timeout_seconds:
         description: Per-attempt request timeout, the middle link of the timeout chain.
         type: int
-      llm_router_vllm_first_byte_timeout_seconds:
-        description: First-byte budget for the vllm endpoint, overridable by inventory.
+      llm_router_fast_timeout_seconds:
+        description: Request timeout of the fast class.
+        type: int
+      llm_router_timeout_layer_margin_seconds:
+        description: Seconds by which an inner layer's time limit ends before the layer around it.
+        type: int
+      llm_router_local_fast_timeout_seconds:
+        description: Whole-call bound of one attempt on a deployment of the fast class.
         type: int
       llm_router_admission_budget_seconds:
         description: Seconds a rung may spend on admission before handing over.
@@ -327,7 +333,7 @@ argument_specs:
         description: First-byte bound on every local rung for admitted requests.
         type: int
       llm_router_local_request_timeout_seconds:
-        description: Non-streaming attempt bound on one local rung.
+        description: Whole-call bound of one attempt on one local rung.
         type: int
       llm_router_local_num_retries:
         description: Attempts per local rung before handing over; none.
