@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.32.0...v0.32.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **llm_router:** compare key grants with the registered MCP servers ([#152](https://github.com/jpe-ansible/ansible-collection-llm-router/issues/152)) ([41a5a2f](https://github.com/jpe-ansible/ansible-collection-llm-router/commit/41a5a2f51644c51039966b6a9a2232c55dbf6839))
+
 ## [0.32.0](https://github.com/jpe-ansible/ansible-collection-llm-router/compare/v0.31.0...v0.32.0) (2027-01-02)
 
 
