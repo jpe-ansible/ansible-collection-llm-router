@@ -78,6 +78,7 @@ _llm_router_hermes_profile_keys: >-
         'allowed_classes': ['local'],
         'models': [_profile_config.model
           | default(llm_router_review_aliases.local, true)],
+        'shared_models': false,
         'object_permission': ({'mcp_servers': (_locked_profile.mcp
           | difference([] if _name == 'web-reader' and llm_router_mcp_crawl4ai_enabled | bool
                        else [llm_router_mcp_crawl4ai_server_id]) | unique | list)

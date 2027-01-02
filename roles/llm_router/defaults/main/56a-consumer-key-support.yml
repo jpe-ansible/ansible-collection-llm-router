@@ -217,6 +217,7 @@ _llm_router_agent_keys: >-
         'enabled': (_app_agent is none or (_value | string | length > 0)),
         'allowed_classes': _scope.classes,
         'models': _models,
+        'shared_models': _app_agent is none,
         'models_authoritative': true,
         'metadata': {
           'router_key_class': 'agent',

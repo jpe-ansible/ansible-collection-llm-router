@@ -671,6 +671,9 @@ argument_specs:
       llm_router_local_only_key_aliases:
         description: Aliases of keys reaching local models only, errored while local is busy.
         type: list
+      llm_router_key_shared_models:
+        description: Models of every key with the &local tag, unless the key sets shared_models to false.
+        type: list
       llm_router_trace_environment:
         description: Deployment environment label on every router span.
         type: str
